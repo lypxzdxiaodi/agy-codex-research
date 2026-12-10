@@ -15,3 +15,6 @@
 For issues provide OS, Antigravity/Codex/Node versions, upstream commit, sanitized tool error, reproduction, expected/actual result; never upload secrets or raw personal history.
 
 - Release additionally requires remediation of critical production dependency advisories; inspect audit JSON from CI. See DEVELOPMENT_ROADMAP.md for session and UI gates.
+
+## Dependency and test isolation gate
+Root tests must enumerate only root test/*.test.mjs, never vendor E2E fixtures. Assembled package applies cross-spawn ^7.1.1 override; run npm install --package-lock-only --ignore-scripts --no-audit --no-fund before npm ci until a verified derived lock is committed. Production audit must pass; capture and pin the resolved lock before release. Vendor tree remains unchanged.

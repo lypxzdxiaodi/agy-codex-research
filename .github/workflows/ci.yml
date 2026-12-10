@@ -34,6 +34,8 @@ jobs:
         with:
           node-version: 22
       - run: npm run assemble
+      - run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+        working-directory: dist/codex
       - run: npm ci --ignore-scripts
         working-directory: dist/codex
       - run: node ../../scripts/prepare-bridge-tests.mjs
@@ -43,4 +45,4 @@ jobs:
       - if: always()
         run: npm audit --omit=dev --json
         working-directory: dist/codex
-        continue-on-error: true
+

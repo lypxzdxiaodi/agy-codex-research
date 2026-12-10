@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.2.0-dev
+- Scope root test discovery to governance tests; assembled bridge tests remain separate. Apply cross-spawn security override in assembled package and regenerate lock in CI before install; audit failures now fail CI. Exact resolved lock still requires verification and pinning before release.
 - Fix Windows Node 20 test discovery; adapt only assembled upstream test fixture initialization deadline for slower macOS runners; capture dependency audit diagnostics. Verification pending.
 - Vendor exact upstream codex-antigravity-plugin 0.2.1, commit ebdbfadab300f50eb6b9e0535767bfc57dbcafab; original LICENSE and NOTICE retained.
 - Default local assembly from pinned vendor, preserve build provenance, restore gitignore.

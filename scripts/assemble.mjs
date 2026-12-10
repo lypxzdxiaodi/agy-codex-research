@@ -38,6 +38,9 @@ try {
   config.mcpServers.research={command:'node',args:['${PLUGIN_ROOT}/research-governance/server.mjs'],timeoutSeconds:60,tools:{research_status:{eager:true},research_plan:{eager:true},research_prepare:{eager:true},research_record:{eager:true}}};
   const write=(p,x)=>fs.writeFileSync(path.join(tmp,p),JSON.stringify(x,null,2)+'\n');
   write('mcp_config.json',config);
+  // Apply security override only to assembled package; regenerate its lock before npm ci.
+  pkg.overrides={...pkg.overrides,'cross-spawn':'^7.1.1'};
+  write('package.json',pkg);
   write('RESEARCH-BUILD.json',{extension:'0.2.0-dev',upstreamVersion:pkg.version,upstreamCommit:pin?.commit??(rev.status===0?rev.stdout.trim():null),upstreamDirty:dirty.status===0?Boolean(dirty.stdout.trim()):null,windowsLauncher:win});
   fs.renameSync(tmp,dest);
  }finally{if(fs.existsSync(tmp))fs.rmSync(tmp,{recursive:true,force:true});}
