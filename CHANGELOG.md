@@ -1,6 +1,10 @@
 # Changelog
 
-## 0.1.0 — development preview
-- Original governance ledger and CLI, four MCP tools, opt-in Skill/Rule.
-- Assembly script for separately obtained upstream 0.2.1, preserving notices, optional Windows launcher.
-- Offline tests and CI matrix; real client and upstream integration pending.
+## 0.2.0-dev
+- Vendor exact upstream codex-antigravity-plugin 0.2.1, commit ebdbfadab300f50eb6b9e0535767bfc57dbcafab; original LICENSE and NOTICE retained.
+- Default local assembly from pinned vendor, preserve build provenance, restore gitignore.
+- Implement conversation policy storage, default-native mode, revision-based routing messages, and hook policy tests. Not yet registered as a live hook or UI.
+- Add cross-platform governance CI and POSIX assembled bridge integration CI. Results must be inspected before declaring success.
+
+## 0.1.0
+- Initial project ledger, Codex thread binding, task approvals, task lifecycle, MCP tools, rules, skills, assembly and offline tests.

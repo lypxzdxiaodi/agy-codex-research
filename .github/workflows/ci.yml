@@ -1,0 +1,40 @@
+name: Plugin CI
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  governance:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        node: [20, 22]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm test
+      - run: npm run assemble
+      - run: node -e "const x=require('./dist/codex/RESEARCH-BUILD.json'); if(x.upstreamCommit!=='ebdbfadab300f50eb6b9e0535767bfc57dbcafab') process.exit(1)"
+  bridge-integration:
+    # Upstream fake-Codex tests rely on a POSIX executable script and /tmp.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm run assemble
+      - run: npm ci --ignore-scripts
+        working-directory: dist/codex
+      - run: npm test
+        working-directory: dist/codex
