@@ -13,3 +13,5 @@
 6. Review security boundaries: direct tools bypass, user CLI not authenticated, ledger path scope, stale locks, sensitive data, history context and preexisting sandbox permissions. Do not advertise hard enforcement until proxy and access controls exist.
 
 For issues provide OS, Antigravity/Codex/Node versions, upstream commit, sanitized tool error, reproduction, expected/actual result; never upload secrets or raw personal history.
+
+- Release additionally requires remediation of critical production dependency advisories; inspect audit JSON from CI. See DEVELOPMENT_ROADMAP.md for session and UI gates.
