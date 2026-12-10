@@ -1,0 +1,15 @@
+# Release gates / acceptance
+
+## Offline CI
+- node --test: state transitions, approval gate, duplicate dispatch, canonical Git root, wrong thread, new thread reuse, independent review, model profile, crash uncertainty, protocol errors, assembly fixture and no overwrite.
+- CI matrix Linux/Windows/macOS, Node 20/22. No paid models, no credentials.
+
+## Before release (not yet performed)
+1. Clone and inspect actual upstream pinned commit; preserve licenses, run npm ci and upstream npm test. Inspect any npm lifecycle scripts; never paste auth tokens into CI.
+2. Install in a test Antigravity profile with temporary Git repo. Ensure both native and governance tools load. Check actual tool schema and name prefix. Test old conversation reload, not deleting existing sessions.
+3. Start one small approved code task, verify no edits before approval, actual model/effort and diff, thread ID, follow-up same thread. Verify read-only fresh lane and approval UX. Confirm local ChatGPT account is used without extra API key.
+4. Try invalid thread/cwd, transport timeout, abort, quota exhaustion, restart MCP/IDE; check manual reconciliation, no duplicate turn. Verify long training survives only when explicitly launched under a separate process manager.
+5. Validate Windows PATH/launcher and remote SSH home, root, Node/Codex binaries, auth. No concurrent IDE Codex turns on same thread. Verify git status before/after; no real ledger files tracked.
+6. Review security boundaries: direct tools bypass, user CLI not authenticated, ledger path scope, stale locks, sensitive data, history context and preexisting sandbox permissions. Do not advertise hard enforcement until proxy and access controls exist.
+
+For issues provide OS, Antigravity/Codex/Node versions, upstream commit, sanitized tool error, reproduction, expected/actual result; never upload secrets or raw personal history.

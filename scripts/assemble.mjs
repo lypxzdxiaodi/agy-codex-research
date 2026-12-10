@@ -1,0 +1,40 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {spawnSync} from 'node:child_process';
+const here=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const args=process.argv.slice(2), flag=args.includes('--windows');
+const positional=args.filter(x=>x!=='--windows');
+try {
+ if(positional.length!==2)throw Error('Usage: node scripts/assemble.mjs UPSTREAM_CHECKOUT NEW_OUTPUT_DIRECTORY [--windows]');
+ const source=fs.realpathSync(positional[0]), dest=path.resolve(positional[1]);
+ if(fs.existsSync(dest)||path.relative(source,dest)===''||!path.relative(source,dest).startsWith('..'+path.sep)&&path.relative(source,dest)!=='..'&&!path.isAbsolute(path.relative(source,dest)))throw Error('Destination must not exist and must be outside source');
+ for(const f of ['LICENSE','NOTICE','plugin.json','mcp_config.json','package.json','server.mjs'])if(!fs.existsSync(path.join(source,f)))throw Error(`Missing upstream ${f}`);
+ const read=f=>JSON.parse(fs.readFileSync(path.join(source,f),'utf8'));
+ const manifest=read('plugin.json'), config=read('mcp_config.json'), pkg=read('package.json');
+ if(manifest.name!=='codex'||pkg.name!=='codex-antigravity-plugin'||!config.mcpServers?.bridge)throw Error('Unrecognized upstream layout; review compatibility before assembly');
+ if(manifest.version!=='0.2.1'||pkg.version!=='0.2.1')throw Error('Expected upstream 0.2.1; audit new version before changing this gate');
+ for(const p of ['research-governance','skills/research-delegate','rules/research-governance.md','RESEARCH-EXTENSION.md','RESEARCH-THIRD-PARTY.md','RESEARCH-LICENSE','RESEARCH-BUILD.json'])if(fs.existsSync(path.join(source,p)))throw Error(`Upstream path collision: ${p}`);
+ if(config.mcpServers.research)throw Error('MCP server name collision');
+ const rev=spawnSync('git',['-C',source,'rev-parse','HEAD'],{encoding:'utf8'});
+ const dirty=spawnSync('git',['-C',source,'status','--porcelain'],{encoding:'utf8'});
+ if(fs.existsSync(path.join(source,'.git'))&&(rev.status!==0||dirty.status!==0||dirty.stdout.trim()))throw Error('Use a clean upstream checkout; commit or remove local changes before assembling');
+ // Stage beside destination so a failed build does not leave a partially installed plugin.
+ fs.mkdirSync(path.dirname(dest),{recursive:true});const tmp=fs.mkdtempSync(path.join(path.dirname(dest),'.research-build-'));
+ try {
+  fs.cpSync(source,tmp,{recursive:true,filter:p=>!['.git','node_modules'].includes(path.basename(p))&&!/^\.env(?:$|\.)/.test(path.basename(p))});
+  fs.cpSync(path.join(here,'src'),path.join(tmp,'research-governance'),{recursive:true});
+  for(const p of ['skills/research-delegate','rules/research-governance.md'])fs.cpSync(path.join(here,'overlay',p),path.join(tmp,p),{recursive:true});
+  fs.copyFileSync(path.join(here,'README.md'),path.join(tmp,'RESEARCH-EXTENSION.md'));
+  fs.copyFileSync(path.join(here,'THIRD_PARTY.md'),path.join(tmp,'RESEARCH-THIRD-PARTY.md'));
+  fs.copyFileSync(path.join(here,'LICENSE'),path.join(tmp,'RESEARCH-LICENSE'));
+  const win=flag||process.platform==='win32';
+  if(win){config.mcpServers.bridge.command='node';config.mcpServers.bridge.args=['${PLUGIN_ROOT}/server.mjs'];}
+  config.mcpServers.research={command:'node',args:['${PLUGIN_ROOT}/research-governance/server.mjs'],timeoutSeconds:60,tools:{research_status:{eager:true},research_plan:{eager:true},research_prepare:{eager:true},research_record:{eager:true}}};
+  const write=(p,x)=>fs.writeFileSync(path.join(tmp,p),JSON.stringify(x,null,2)+'\n');
+  write('mcp_config.json',config);
+  write('RESEARCH-BUILD.json',{extension:'0.1.0',upstreamVersion:pkg.version,upstreamCommit:rev.status===0?rev.stdout.trim():null,upstreamDirty:dirty.status===0?Boolean(dirty.stdout.trim()):null,windowsLauncher:win});
+  fs.renameSync(tmp,dest);
+ }finally{if(fs.existsSync(tmp))fs.rmSync(tmp,{recursive:true,force:true});}
+ console.log(`Assembled ${dest}. Inspect files and run npm ci / npm test in output before installation.`);
+}catch(e){console.error(e.message);process.exitCode=1;}
