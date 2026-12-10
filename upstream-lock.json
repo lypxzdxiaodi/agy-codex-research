@@ -1,0 +1,123 @@
+{
+  "repository": "https://github.com/liizhuoo/codex-antigravity-plugin",
+  "commit": "ebdbfadab300f50eb6b9e0535767bfc57dbcafab",
+  "tree": "9a1d2a741e4d94391653ab7de52b1c0456e114cb",
+  "version": "0.2.1",
+  "files": [
+    {
+      "path": ".gitignore",
+      "sha": "2b1fcf1d8198703106430260901cc2c598e5d408",
+      "mode": "100644"
+    },
+    {
+      "path": "AGENTS.md",
+      "sha": "4b5f823a0a76f466c2c13dd70a7c4253340e6b19",
+      "mode": "100644"
+    },
+    {
+      "path": "LICENSE",
+      "sha": "9a357b3b04724095777bcdea31e4835a795662ac",
+      "mode": "100644"
+    },
+    {
+      "path": "NOTICE",
+      "sha": "65721772b9e9fe77bc4f894cc24c4ec1542c741f",
+      "mode": "100644"
+    },
+    {
+      "path": "README.md",
+      "sha": "882ffde1947e4ec88838d239c33b7b1644f5c5fc",
+      "mode": "100644"
+    },
+    {
+      "path": "agents/codex.md",
+      "sha": "23f22c5c4e780fce9c1c26225cdf24c5dd68653c",
+      "mode": "100644"
+    },
+    {
+      "path": "assets/logo.svg",
+      "sha": "0aaa2bb6badcca8fdd6e50a8b832aaaa0cf18bd9",
+      "mode": "100644"
+    },
+    {
+      "path": "lib/app-server.mjs",
+      "sha": "9bb79cbba9f9776396c0cfd754402861883b126d",
+      "mode": "100644"
+    },
+    {
+      "path": "lib/bridge.mjs",
+      "sha": "acf79842608afe5302b489ccfdd4c498f44dfb82",
+      "mode": "100644"
+    },
+    {
+      "path": "lib/worktree.mjs",
+      "sha": "1ed1d83932ebfe2b0bd60104a4af6dcc3ea74bf8",
+      "mode": "100644"
+    },
+    {
+      "path": "mcp_config.json",
+      "sha": "34c954d71ba0afe036659dadf2924f28942d3b93",
+      "mode": "100644"
+    },
+    {
+      "path": "package-lock.json",
+      "sha": "a34e6e6915fdf53e7df984d71682bf58c31546e4",
+      "mode": "100644"
+    },
+    {
+      "path": "package.json",
+      "sha": "0a57f947847fb94f821e204856e70b9e389aded3",
+      "mode": "100644"
+    },
+    {
+      "path": "plugin.json",
+      "sha": "b6755bf26ab9473f1ea5f85db098053eab81c70b",
+      "mode": "100644"
+    },
+    {
+      "path": "rules/codex-routing.md",
+      "sha": "b928cc0747d97561c7e38356deeafdeddceb22cc",
+      "mode": "100644"
+    },
+    {
+      "path": "scripts/launch-mcp.sh",
+      "sha": "dfd338561625f7c5f0e4943573b09f1f22354ef7",
+      "mode": "100755"
+    },
+    {
+      "path": "server.mjs",
+      "sha": "ab389fe86203fc81c3d3fd0fe9db7e782d163450",
+      "mode": "100755"
+    },
+    {
+      "path": "skills/codex-delegate/SKILL.md",
+      "sha": "c7cea14bbc01261d7989e43c42668cec74c82204",
+      "mode": "100644"
+    },
+    {
+      "path": "skills/codex-delegate/references/prompt-recipes.md",
+      "sha": "a0ed84346e5796dbbb5eebe1d7c8a77fa6a30d9b",
+      "mode": "100644"
+    },
+    {
+      "path": "skills/codex-review/SKILL.md",
+      "sha": "27b746afb21ba7028d304ff582a6997597710a6f",
+      "mode": "100644"
+    },
+    {
+      "path": "test/e2e.mjs",
+      "sha": "7e7e0d3bea7b832e8d5bc33d4487ea84b1594418",
+      "mode": "100644"
+    },
+    {
+      "path": "test/fake-codex.mjs",
+      "sha": "bf9bec5a7e9cc439753ab449032384802d519a13",
+      "mode": "100755"
+    },
+    {
+      "path": "test/server.test.mjs",
+      "sha": "2fe05c9bc978a49c3937349a59d165740db6890b",
+      "mode": "100644"
+    }
+  ]
+}
