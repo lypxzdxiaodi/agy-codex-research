@@ -1,0 +1,7 @@
+node_modules/
+dist/
+upstream-codex/
+*.local.json
+.env*
+*.log
+coverage/

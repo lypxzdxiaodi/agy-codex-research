@@ -1,0 +1,7 @@
+# Conversation mode contract — development stage
+
+Default native, explicit hybrid per host conversation UUID, persistent revision and compare-and-set updates. Never infer the current conversation from cwd, timestamps, or another conversation's selection. Disable blocks future starts, not monitoring or interruption of existing work. Governance and mode are separate.
+
+Official references: https://antigravity.google/docs/hooks/ and https://antigravity.google/docs/mcp-apps/. Manual panel launches have empty parameters; require explicit selection from host-observed UUIDs until a reliable host context binding is verified. Hook events supply conversationId. PreInvocation injection is revision-based because injected messages persist. Lazy and eager MCP tool naming are handled explicitly. Hooks fail open if the host cannot execute them; a later bridge-side gate and real host tests are release requirements. This commit implements/test-specifies policy only; hooks are not registered by default, no UI or live gate is claimed yet.
+
+State is in a separate user-local sessions-v1 directory shared by hooks and MCP (AGY_RESEARCH_SESSION_HOME override, otherwise ~/.agy-codex-research/sessions-v1), outside the installed plugin and project. The official docs guarantee PLUGIN_DATA only for MCP processes; migration to a shared host-provided path requires verifying hook environment. Do not store transcript, prompt, credentials or commit local state. No backend should accept an unobserved conversation ID.
