@@ -38,7 +38,11 @@ function validate(r){
 }
 test('development register has one dependency-respecting cursor and documented evidence',()=>validate(register));
 test('rejects skipped dependency, duplicate identity, cycle and unsupported acceptance',()=>{
- const fresh=()=>structuredClone(register);
+ const fresh=()=>({schema:1,activeTask:'AGY-002',tasks:[
+ {id:'AGY-001',status:'accepted',scope:'fixture',dependsOn:[],evidence:[{commit:'a'.repeat(40),run:1,result:'success',scope:'synthetic fixture'}],next:null},
+ {id:'AGY-002',status:'active',scope:'fixture',dependsOn:['AGY-001'],evidence:[],next:'implement'},
+ {id:'AGY-003',status:'pending',scope:'fixture',dependsOn:['AGY-002'],evidence:[],next:'implement'}
+ ]});
  let r=fresh();r.tasks.find(t=>t.id===r.activeTask).status='pending';r.tasks.find(t=>t.id==='AGY-003').status='active';r.activeTask='AGY-003';assert.throws(()=>validate(r),/prerequisite/);
  r=fresh();r.tasks.push(structuredClone(r.tasks[0]));assert.throws(()=>validate(r),/duplicate/);
  r=fresh();r.tasks[0].dependsOn=['AGY-002'];assert.throws(()=>validate(r),/cycle/);
