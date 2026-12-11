@@ -18,3 +18,7 @@ For issues provide OS, Antigravity/Codex/Node versions, upstream commit, sanitiz
 
 ## Dependency and test isolation gate
 Root tests must enumerate only root test/*.test.mjs, never vendor E2E fixtures. Assembled package applies cross-spawn ^7.1.1 override; run npm install --package-lock-only --ignore-scripts --no-audit --no-fund before npm ci until a verified derived lock is committed. Production audit must pass; capture and pin the resolved lock before release. Vendor tree remains unchanged.
+
+## Task governance and progression
+- Require the development register consistency test and review actual evidence at each dependency gate. The structural test does not verify CI remotely or substitute for human acceptance.
+- Runtime governance must satisfy AGY-004 and all checks in TASK_GOVERNANCE.md before preview packaging. No forced session split or automatic task acceptance on archive.

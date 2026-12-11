@@ -1,0 +1,88 @@
+{
+  "schema": 1,
+  "activeTask": "AGY-002",
+  "tasks": [
+    {
+      "id": "AGY-001",
+      "kind": "integration",
+      "milestone": "P1",
+      "status": "accepted",
+      "dependsOn": [],
+      "scope": "Pinned upstream, assembly, isolated governance CI and bridge fixture tests.",
+      "evidence": [
+        {
+          "commit": "c103d107b2192b975e4a6885168bbe82372786e4",
+          "run": 48533209742,
+          "result": "success",
+          "scope": "8 CI jobs; Linux bridge 24/24; production audit zero vulnerabilities; no desktop/model testing"
+        }
+      ],
+      "next": null
+    },
+    {
+      "id": "AGY-002",
+      "kind": "feature",
+      "milestone": "P2",
+      "status": "active",
+      "dependsOn": [
+        "AGY-001"
+      ],
+      "scope": "Session-scoped authorization and host hook integration. Default native; deny new dispatch without verified context; allow reconciliation of existing work.",
+      "evidence": [],
+      "next": "Implement and test a short-lived, single-use dispatch authorization issued only from trusted host hook context, bound to observed conversation, policy revision and exact operation parameters. Test missing, mismatched, replayed, expired and disabled-state authorizations without paid model calls.",
+      "remaining": [
+        "Verify official hook argument and output contracts; do not assume the hook can rewrite tool arguments.",
+        "Integrate authorization into assembled bridge and register hooks; prove both lazy/eager paths and no direct dispatch bypass.",
+        "Verify disabling, independent same-directory sessions, in-flight reconciliation and concurrent-write protection; inspect CI before acceptance."
+      ]
+    },
+    {
+      "id": "AGY-003",
+      "kind": "feature",
+      "milestone": "P3",
+      "status": "pending",
+      "dependsOn": [
+        "AGY-002"
+      ],
+      "scope": "Official MCP Apps UI, explicit conversation selection, durable thread and model settings, authorized UI mutations.",
+      "evidence": [],
+      "next": "Implement control panel against verified MCP Apps SDK and actual server resource/tool schema."
+    },
+    {
+      "id": "AGY-004",
+      "kind": "feature",
+      "milestone": "P4",
+      "status": "pending",
+      "dependsOn": [
+        "AGY-003"
+      ],
+      "scope": "Optional task governance with ordered dependencies, task registration, scoped review gates and handoff records.",
+      "evidence": [],
+      "next": "Implement the versioned local task register and dependency/gate enforcement specified in docs/TASK_GOVERNANCE.md, with migration and negative tests."
+    },
+    {
+      "id": "AGY-005",
+      "kind": "release",
+      "milestone": "P4",
+      "status": "pending",
+      "dependsOn": [
+        "AGY-004"
+      ],
+      "scope": "Pin audited assembled dependency lock; Windows/POSIX install, update, rollback; package and integration checks.",
+      "evidence": [],
+      "next": "Create reproducible installable preview candidate; verify cross-platform packaging and safety tests."
+    },
+    {
+      "id": "AGY-006",
+      "kind": "release",
+      "milestone": "P5",
+      "status": "pending",
+      "dependsOn": [
+        "AGY-005"
+      ],
+      "scope": "Preview delivery with artifact and evidence; real desktop smoke test explicitly outstanding until user verifies.",
+      "evidence": [],
+      "next": "Verify exact candidate commit, CI, package and smoke-test instructions; deliver once, then stop automation."
+    }
+  ]
+}

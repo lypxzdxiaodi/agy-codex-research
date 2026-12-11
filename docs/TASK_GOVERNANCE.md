@@ -1,0 +1,25 @@
+# Task governance contract (planned runtime feature)
+
+Reference design: ssh555/ai-agent-project-template at 30091bfdd456109d318c60481b9120af077c3fe9, reviewed 2026-12-11. The design below is independently authored for this plugin; no upstream template files are copied.
+
+## Separate engineering facts from session history
+
+The project route expresses desired outcomes and dependency order. A local task register owns task identity, scope, priority, prerequisites, approval state, current checkpoint and evidence. A session index owns actual host conversation and Codex thread associations. A task may span multiple sessions, and a session may handle sequential tasks; neither identifier is derived from the other. The native/hybrid switch never advances a task, cancels running work, or changes authorization.
+
+## Intake and scope
+
+Classify each incoming request as continuation within the approved scope, a scope change, an independent task, or a candidate lacking a decision. Reuse the existing task ID for continuation. Record dependency IDs, in/out of scope, acceptance criteria, allowed operations and explicit stop conditions. Scope changes require fresh approval of the changed requirements and invalidate obsolete dispatch reservations. Independent tasks receive their own stable ID. Optional governance must not force the user to open a second Antigravity conversation; task management is a role, not a mandatory new chat.
+
+## Runtime gate and handoff
+
+Extend the existing local Store rather than creating a competing task ledger. Introduce a versioned schema and a reversible migration for v1 records; do not label legacy tasks approved under new criteria without evidence. Reject circular/missing dependencies and dispatch before required predecessors are accepted. An archived task satisfies a dependency only if its historical accepted result still applies. A cancelled/failed/uncertain task cannot satisfy it. Record approval scope and revision; plan registration is not permission to run, commit, deploy or release. Keep existing manual approval and project write exclusion. Every stage transition needs evidence appropriate to that stage, not just successful command execution. Session continuation records actual thread identity, actual work, failed/unrun checks, remaining approvals, and exact resume point; archiving a conversation does not imply task acceptance. Preserve history when switching modes or recovering. Record suggested model separately from observed actual model and its source; unknown is valid. No credentials, raw transcripts, or personal routing configuration in public project files.
+
+## Runtime acceptance (AGY-004, not implemented yet)
+
+- Existing v1 data migrates without discarding IDs, evidence or thread bindings.
+- Reject duplicate dispatch, missing/cyclic dependency and dispatch before dependency acceptance; preserve failed, cancelled and archived outcomes.
+- Scope revision invalidates prior approval; stopping/restarting a session cannot fabricate a completed stage.
+- Native and hybrid modes both support optional task management, independently of Codex delegation.
+- Task manager cannot self-authorize execution or silently create/change a host conversation.
+- Session handoff contains an evidence-backed next checkpoint and does not leak private data.
+- UI presents route and task status from the authoritative store, not model-generated status. Tests cover rejection paths and recovery; actual host test remains separate.
