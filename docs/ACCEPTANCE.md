@@ -22,3 +22,5 @@ Root tests must enumerate only root test/*.test.mjs, never vendor E2E fixtures. 
 ## Task governance and progression
 - Require the development register consistency test and review actual evidence at each dependency gate. The structural test does not verify CI remotely or substitute for human acceptance.
 - Runtime governance must satisfy AGY-004 and all checks in TASK_GOVERNANCE.md before preview packaging. No forced session split or automatic task acceptance on archive.
+
+- P2 transport gate: verify the staged GuardedTransport with the actual pinned SDK and assembled fake-Codex bridge. Callback fixtures alone do not establish SDK compatibility or host transport. Cancellation and reconciliation must be scoped to owned work; unknown protocol operations fail closed.

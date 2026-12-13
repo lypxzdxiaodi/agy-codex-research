@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.2.0-dev
+- Add staged MCP transport decorator with mandatory synchronous admission, sanitized forwarding and fail-closed protocol fixtures. No live assembly change; real SDK integration and ownership remain pending. Raw adapter CI 49097209736 passed all 8 jobs.
 - Stage a host overwrite and raw MCP receipt-consumption adapter with fail-closed fixtures; not registered or connected to the assembled bridge. Existing receipt primitive CI passed (49091519593). New adapter CI pending; real host argument transport and ownership/reconciliation remain open.
 - Add an internal short-lived single-use dispatch receipt primitive with policy revision, host call and exact raw argument binding; local tests cover rejection, replay and lock contention. Not connected to hooks or the bridge; no runtime security claim. CI pending.
 - Adopt an evidence-based development task register and dependency consistency test; record P1 hosted CI evidence and exact P2 next action. Extend planned runtime governance to task dependencies, scope revision, migration and handoff. No runtime governance feature or host UI is claimed by this change.

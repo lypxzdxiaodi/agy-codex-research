@@ -34,13 +34,19 @@
           "run": 49091519593,
           "result": "success",
           "scope": "8 CI jobs passed; receipt primitive only, no runtime hook or bridge enforcement"
+        },
+        {
+          "commit": "46a432734a6311752b8d4eebe90b3d54ddabd8b8",
+          "run": 49097209736,
+          "result": "success",
+          "scope": "All 8 CI jobs passed; staged receipt and raw request adapter, not runtime integration"
         }
       ],
-      "next": "Inspect CI for the staged hook/raw MCP boundary adapter. Integrate it at the assembled bridge transport before SDK argument parsing; wire the trusted host hook and verify actual schema/overwrite transport without leaking receipt material. Implement thread ownership and canonical workspace exclusion, plus ownership-scoped reconciliation (including disabled mode), before registering/enabling the live hook and bridge.",
+      "next": "Inspect CI for staged GuardedTransport. Test it with the pinned real SDK StdioServerTransport and McpServer in the assembled integration fixture, using authorizeBridgeRequest; then implement atomic canonical workspace/thread admission and ownership-scoped reconciliation before registering/enabling the live hook and bridge. Verify host overwrite/schema transport without leaking receipts.",
       "remaining": [
-        "Receipt primitive CI passed; staged hook/raw request adapter local Node 22 tests 3/3 passed, new commit CI pending. No runtime enforcement or desktop testing claimed.",
+        "Receipt primitive and staged raw adapter CI passed. GuardedTransport fixture tests 3/3 on Node 22 locally; CI pending. No assembly activation or real SDK/desktop evidence.",
         "Verify actual eager/lazy payload and overwrite behavior, including whether the host preserves the reserved field and whether it can be kept out of model-visible output; current fixture only models object-valued Arguments. Fail closed for unsupported forms.",
-        "Wire raw transport adapter and hook; audit all upstream operations. Staged adapter blocks all except run/review/steer with receipts and public model discovery; reconciliation, thread access, worktree, respond and compact must be implemented with proper ownership and mode rules before activation.",
+        "Wire GuardedTransport to actual SDK with authorization and mandatory ownership admission; audit all upstream operations. Staged adapter blocks all except run/review/steer with receipts and public model discovery; reconciliation, thread access, worktree, respond and compact must be implemented with proper ownership and mode rules before activation. Cancellation notifications also require ownership before forwarding.",
         "Implement canonical workspace exclusion, bound thread ownership, disable without killing existing work, independent same-directory sessions, in-flight reconciliation, and no direct dispatch bypass; verify assembled integration and CI before P2 acceptance."
       ]
     },
