@@ -52,7 +52,7 @@ test('missing, forged, modified, expired, disabled and cross-session receipts fa
 });
 test('all remaining bridge tools explicitly blocked until ownership, unrelated host tools unaffected', t => {
   const p = setup(t);
-  for (const name of ['codex_worktree','codex_respond','codex_compact','codex_threads','future_tool']) {
+  for (const name of ['codex_worktree','codex_compact','codex_threads','future_tool']) {
     assert.equal(authorizeHook(p, event(a, `mcp_codex_bridge_${name}`, {})).decision, 'deny');
     assert.throws(() => authorizeBridgeRequest(p, request(name, {})));
   }
@@ -73,4 +73,28 @@ test('native owned-work receipt path carries only scoped context; backend must s
   assert.deepEqual(authorizeBridgeRequest(p, request('codex_status', { ...input, ...hook.overwrite }), 1001),
     { conversationId: b, revision: 0, message: request('codex_status', input) });
   assert.equal(authorizeHook(p, event(b, 'mcp_codex_bridge_codex_steer', { thread_id: 'owned', prompt: 'new instruction' }, 'steer'), 1001).decision, 'deny');
+});
+
+test('respond needs a single-use scoped receipt in either mode; receipt does not grant response authority', t => {
+  const p = setup(t);
+  const input = { request_id: 'owned-request', decision: 'decline' };
+  for (const session of [a, b]) {
+    for (const lazy of [false, true]) {
+      const name = 'codex_respond';
+      const hook = authorizeHook(p, event(session, lazy ? 'call_mcp_tool' : 'mcp_codex_bridge_' + name,
+        lazy ? { ServerName: 'codex_bridge', ToolName: name, Arguments: input } : input,
+        session + '-respond-' + lazy), 1000);
+      assert.equal(hook.decision, 'allow');
+      const raw = lazy ? hook.overwrite.Arguments : { ...input, ...hook.overwrite };
+      const receipt = raw[RECEIPT_KEY];
+      assert.throws(() => authorizeBridgeRequest(p, request(name, input), 1001));
+      assert.throws(() => authorizeBridgeRequest(p, request(name, { ...raw, decision: 'accept' }), 1001));
+      assert.throws(() => authorizeBridgeRequest(p, request(name, { ...raw, [RECEIPT_KEY]: {
+        ...receipt, conversationId: session === a ? b : a
+      } }), 1001));
+      assert.deepEqual(authorizeBridgeRequest(p, request(name, raw), 1001),
+        { conversationId: session, revision: session === a ? 1 : 0, message: request(name, input) });
+      assert.throws(() => authorizeBridgeRequest(p, request(name, raw), 1002));
+    }
+  }
 });

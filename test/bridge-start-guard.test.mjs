@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BridgeStartGuard } from '../src/bridge-start-guard.mjs';
 
-function fixture() {
+function fixture({ deferTerminal = false } = {}) {
   const calls = [], records = new Map(), app = {
     handlers: { onNotification() {}, onExit() {}, onServerRequest() { calls.push(['request']); } },
     respondError() { calls.push(['reject']); },
@@ -11,21 +11,27 @@ function fixture() {
       if (method === 'thread/start') return { thread: { id: 'thread' }, cwd: params.cwd };
       if (method === 'thread/resume') return { thread: { id: params.threadId }, cwd: params.cwd };
       if (method === 'turn/start' || method === 'review/start') {
-        app.handlers.onNotification('turn/completed', { threadId: params.threadId, turn: { id: 'turn', status: 'completed' } });
+        if (!deferTerminal) app.handlers.onNotification('turn/completed', { threadId: params.threadId, turn: { id: 'turn', status: 'completed' } });
         return { turn: { id: 'turn' }, reviewThreadId: params.threadId };
       }
+      if (method === 'turn/interrupt' && deferTerminal) return {};
       throw Error('unexpected method');
     }
   };
   const bridge = { app, defaults: { sandbox: 'workspace-write', approval: 'on-request' }, threads: new Map(), requests: new Map(), pendingFor() { return []; }, respond() {} };
   const reservations = {
-    reserve(a) { const r = { id: 'r', threadId: a.threadId, turnId: null, workspace: { cwd: '/canonical' } }; records.set(r.id, r); return { ...r }; },
+    reserve(a) { const r = { id: 'r', conversationId: a.conversationId, threadId: a.threadId, turnId: null, workspace: { cwd: '/canonical' } }; records.set(r.id, r); return { ...r }; },
     bindThread(id, threadId) { const r = records.get(id); r.threadId = threadId; return { ...r }; },
     bindTurn(id, threadId, turnId) { const r = records.get(id); assert.equal(r.threadId, threadId); r.turnId = turnId; return { ...r }; },
-    settle(id, threadId, turnId, status) { assert.equal(records.get(id).turnId, turnId); assert.equal(status, 'completed'); records.delete(id); },
-    markUncertain(id) { records.get(id).uncertain = true; }
+    settle(id, threadId, turnId, status) { assert.equal(records.get(id).turnId, turnId); assert.equal(status, deferTerminal ? 'interrupted' : 'completed'); records.delete(id); },
+    markUncertain(id) { records.get(id).uncertain = true; },
+    owned(conversationId, threadId) {
+      const active = records.get('r');
+      assert.equal(active.conversationId, conversationId); assert.equal(active.threadId, threadId);
+      return { active: { ...active } };
+    }
   };
-  const guard = new BridgeStartGuard(bridge, {}, reservations);
+  const guard = new BridgeStartGuard(bridge, { mutate(id, fn) { return fn({ observed: true, revision: 1, mode: 'native' }); } }, reservations);
   const invoke = (name, args, handler) => guard.context.run({ used: false, authorized: { conversationId: 'session', revision: 1,
     message: { params: { name, arguments: args } } } }, () => guard.wrap(name, handler)(args));
   return { app, bridge, guard, invoke, calls, records };
@@ -65,4 +71,24 @@ test('missing context, unsafe policy, wrong thread, unknown RPC and exit fail cl
   g.bridge.threads.set('review', { approval: 'never' });
   g.app.handlers.onServerRequest(1, 'approval', { threadId: 'review' });
   assert.deepEqual(g.calls, [['reject']]);
+});
+
+test('interrupt acknowledgement retains the exact reservation until a trusted matching terminal event', async () => {
+  const f = fixture({ deferTerminal: true });
+  await f.invoke('codex_run', { cwd: '/alias' }, async args => {
+    const r = await f.app.call('thread/start', { cwd: args.cwd, sandbox: 'workspace-write' });
+    await f.app.call('turn/start', { threadId: r.thread.id });
+    return 'ok';
+  });
+  f.bridge.threads.set('thread', {});
+  const reply = await f.invoke('codex_interrupt', { thread_id: 'thread' }, async () => {
+    await f.app.call('turn/interrupt', { threadId: 'thread', turnId: 'turn' });
+    return { content: [{ text: JSON.stringify({ thread_id: 'thread', turn_id: 'turn', status: 'waitingForInput' }) }] };
+  });
+  assert.equal(JSON.parse(reply.content[0].text).agy_reservation_state, 'active');
+  assert.equal(f.records.get('r').turnId, 'turn');
+  f.app.handlers.onNotification('turn/completed', { threadId: 'thread', turn: { id: 'wrong-turn', status: 'interrupted' } });
+  assert.equal(f.records.size, 1);
+  f.app.handlers.onNotification('turn/completed', { threadId: 'thread', turn: { id: 'turn', status: 'interrupted' } });
+  assert.equal(f.records.size, 0);
 });

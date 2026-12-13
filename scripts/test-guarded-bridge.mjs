@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
+import { setTimeout as delay } from 'node:timers/promises';
 import { SessionPolicy } from './session-policy.mjs';
 import { WorkspaceReservations } from './workspace-reservations.mjs';
 import { authorizeHook, RECEIPT_KEY } from './dispatch-boundary.mjs';
@@ -72,6 +73,26 @@ test('assembled guarded server executes original run/review callbacks with real 
     return JSON.parse(r.result.content[0].text);
   };
   const denied = r => assert.ok(r.error || r.result?.isError, JSON.stringify(r));
+  // Upstream wait() may return immediately on pending user input. An interrupt
+  // RPC acknowledgement is not a terminal notification. Poll explicit owned
+  // status, bounded to avoid hiding a missing terminal event or leaking receipts.
+  const awaitInterrupted = async (report, active) => {
+    for (let attempt = 0; attempt <= 8; attempt++) {
+      assert.equal(report.thread_id, active.threadId);
+      assert.equal(report.turn_id, active.turnId);
+      if (report.status === 'interrupted') {
+        assert.equal(report.agy_reservation_state, 'none');
+        assert.equal(reservations.read().active.length, 0);
+        return;
+      }
+      assert.ok(['inProgress', 'waitingForInput'].includes(report.status), JSON.stringify(report));
+      assert.notEqual(report.agy_reservation_state, 'uncertain');
+      if (attempt === 8) break;
+      await delay(250);
+      [report] = success(await call('codex_status', issue('codex_status', { thread_ids: [active.threadId] })));
+    }
+    assert.fail('Exact interrupted terminal report was not observed: ' + JSON.stringify(report));
+  };
   assert.ok((await request('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'fixture', version: '0.1.0' } })).result);
   write({ method: 'notifications/initialized' });
   const run = { cwd, prompt: 'echo guarded', wait_seconds: 2 };
@@ -114,8 +135,7 @@ test('assembled guarded server executes original run/review callbacks with real 
   } }).decision, 'deny');
   denied(await call('codex_interrupt', issue('codex_interrupt', { thread_id: tid }, B)));
   const stopped = success(await call('codex_interrupt', issue('codex_interrupt', { thread_id: tid })));
-  assert.equal(stopped.status, 'interrupted'); assert.equal(stopped.agy_reservation_state, 'none');
-  assert.equal(reservations.read().active.length, 0);
+  await awaitInterrupted(stopped, pendingStart);
   policy.setMode(A, 'hybrid', 2);
   const another = success(await call('codex_run', issue('codex_run', { thread_id: tid, prompt: 'slow', wait_seconds: 0 })));
   assert.equal(another.status, 'inProgress');
@@ -145,7 +165,9 @@ test('assembled guarded server executes original run/review callbacks with real 
   const question = success(await call('codex_run', issue('codex_run', { thread_id: tid, prompt: 'ask', wait_seconds: 2 })));
   assert.equal(question.status, 'waitingForInput');
   denied(await call('codex_respond', issue('codex_respond', { request_id: question.pending_requests[0].request_id, answers: { color: 'red' } })));
+  const questionActive = reservations.read().active[0];
+  assert.equal(questionActive.threadId, tid);
+  assert.equal(questionActive.turnId, question.turn_id);
   const cancel = success(await call('codex_interrupt', issue('codex_interrupt', { thread_id: tid })));
-  assert.equal(cancel.status, 'interrupted');
-  assert.equal(reservations.read().active.length, 0);
+  await awaitInterrupted(cancel, questionActive);
 });
