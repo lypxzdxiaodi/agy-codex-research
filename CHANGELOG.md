@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.2.0-dev
+- Stage canonical workspace identity and overlap checks, including symlink escape, nested repositories and linked worktrees; local tests 4/4. No persistent lock or active admission yet. Transport CI 49102702379 and actual installed SDK fixture CI 49102828085 both passed all 8 jobs.
 - Exercise the staged authorization decorator with the actual installed SDK stdio transport and a fixture McpServer in assembled POSIX CI. Local syntax check only; hosted result pending. No actual Codex process or host, and no production activation.
 - Add staged MCP transport decorator with mandatory synchronous admission, sanitized forwarding and fail-closed protocol fixtures. No live assembly change; real SDK integration and ownership remain pending. Raw adapter CI 49097209736 passed all 8 jobs.
 - Stage a host overwrite and raw MCP receipt-consumption adapter with fail-closed fixtures; not registered or connected to the assembled bridge. Existing receipt primitive CI passed (49091519593). New adapter CI pending; real host argument transport and ownership/reconciliation remain open.

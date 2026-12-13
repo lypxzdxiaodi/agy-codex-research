@@ -40,14 +40,26 @@
           "run": 49097209736,
           "result": "success",
           "scope": "All 8 CI jobs passed; staged receipt and raw request adapter, not runtime integration"
+        },
+        {
+          "commit": "023a2618477195287853f7ad03938052dbf492a9",
+          "run": 49102702379,
+          "result": "success",
+          "scope": "All 8 jobs passed; staged transport decorator callback fixtures, not active runtime"
+        },
+        {
+          "commit": "7b1db865793543b7e63eee1150dc064d65b15a87",
+          "run": 49102828085,
+          "result": "success",
+          "scope": "All 8 jobs passed; actual installed MCP SDK stdio fixture 1/1 on Linux and macOS; upstream fake-Codex tests 24/24 on each; audit clean; no active upstream gate or desktop"
         }
       ],
-      "next": "Inspect CI for GuardedTransport and the assembled real-SDK stdio fixture, fixing any errors. Implement atomic canonical workspace/thread admission and ownership-scoped reconciliation before registering/enabling the live hook and bridge. Verify actual assembled fake-Codex server integration and host overwrite/schema transport without leaking receipts.",
+      "next": "Inspect CI for canonical workspace identity helper. Implement durable atomic workspace reservation and trusted thread ownership, bind and reconcile from actual upstream lifecycle events (not user/model-provided reports); handle crashes/uncertainty without releasing live work, disable/new-dispatch race, and scope reconciliation including disabled mode. Integrate the verified transport and trusted hook only after these controls. Verify actual assembled fake-Codex bridge and host overwrite/schema without leaking receipts.",
       "remaining": [
-        "Receipt primitive and staged raw adapter CI passed. GuardedTransport fixture tests 3/3 on Node 22 locally; CI 49102702379 pending at last check. Real SDK stdio fixture added to assembled integration CI, syntax checked locally only (dependencies unavailable); inspect exact new commit CI. No assembly activation, upstream bridge enforcement or desktop evidence.",
+        "Receipt primitive, raw boundary, transport decorator and actual installed SDK stdio fixture CI passed. Canonical workspace identity helper local Node 22 tests 4/4 passed; new commit CI pending. Actual upstream bridge enforcement and host desktop evidence still missing.",
         "Verify actual eager/lazy payload and overwrite behavior, including whether the host preserves the reserved field and whether it can be kept out of model-visible output; current fixture only models object-valued Arguments. Fail closed for unsupported forms.",
         "Wire GuardedTransport to actual SDK with authorization and mandatory ownership admission; audit all upstream operations. Staged adapter blocks all except run/review/steer with receipts and public model discovery; reconciliation, thread access, worktree, respond and compact must be implemented with proper ownership and mode rules before activation. Cancellation notifications also require ownership before forwarding.",
-        "Implement canonical workspace exclusion, bound thread ownership, disable without killing existing work, independent same-directory sessions, in-flight reconciliation, and no direct dispatch bypass; verify assembled integration and CI before P2 acceptance."
+        "Canonical workspace identity is staged; conservatively conflict on overlapping directories and Git common dir, reject unobserved nested repo/worktree and symlink escape. Still need atomic persistent exclusion, thread ownership, disable without killing existing work, independent same-directory sessions, in-flight reconciliation, no direct bypass, and assembled integration/CI. Identity alone is not a lock and cannot prevent native Gemini or unrelated processes from writing."
       ]
     },
     {
