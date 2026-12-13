@@ -58,14 +58,20 @@
           "run": 49103055775,
           "result": "success",
           "scope": "All 8 jobs passed; canonical workspace helper and prior staged checks, not active bridge enforcement"
+        },
+        {
+          "commit": "fea2bb4d56a737193092bd4acff9f4e3ba7918de",
+          "run": 49108412063,
+          "result": "success",
+          "scope": "All 8 jobs passed; persistent reservation/ownership primitive, not live bridge enforcement"
         }
       ],
-      "next": "Inspect CI for persistent workspace reservations. Carry the consumed receipt's policy revision through the raw boundary into admission; then integrate the reservation/ownership primitive with trusted upstream thread/start, turn/start and turn/completed lifecycle (including notification-before-response, failed starts and restart reconciliation). Scope steer, status, wait, interrupt and approval responses to owned work; deny unsupported paths. Preserve canonical cwd, no automatic release on ambiguous failure; verify actual assembled fake-Codex bridge and host overwrite/schema before activating hook.",
+      "next": "Inspect CI for receipt revision propagation and staged lifecycle coordinator. Connect actual assembled bridge request context (after schema validation) to admitStart and canonical cwd forwarding, then correlate actual app-server RPC responses and turn/completed notifications, including inline review, uncertain starts and restart reconciliation. Scope owned steer, status, wait, interrupt and approval responses; deny unsupported operations and cancellation. Verify assembled fake-Codex integration and host overwrite/schema before activating hook.",
       "remaining": [
-        "Receipt primitive, raw boundary, transport decorator, installed SDK fixture and canonical workspace helper CI passed. Persistent reservation and ownership primitive added; local Node 22 tests 5/5 including competing processes. New CI pending; actual upstream enforcement and desktop evidence still missing.",
+        "All prior staged components including persistent reservations passed CI. Receipt revision now propagated and lifecycle coordinator added; local isolated coordinator fixtures 4/4 passed. Real-store integration test added for CI, not locally run. Current CI pending; actual upstream enforcement and desktop evidence still missing.",
         "Verify actual eager/lazy payload and overwrite behavior, including whether the host preserves the reserved field and whether it can be kept out of model-visible output; current fixture only models object-valued Arguments. Fail closed for unsupported forms.",
         "Wire GuardedTransport to actual SDK with authorization and mandatory ownership admission; audit all upstream operations. Staged adapter blocks all except run/review/steer with receipts and public model discovery; reconciliation, thread access, worktree, respond and compact must be implemented with proper ownership and mode rules before activation. Cancellation notifications also require ownership before forwarding.",
-        "Persistent global exclusion and thread/turn binding primitive staged, not connected to dispatch. One active reservation per conversation and conflicting workspace; exact terminal event required to release. Need receipt revision propagation, actual trusted lifecycle correlation, pre-start failure and crash recovery, disabled-mode reconciliation, canonical cwd forwarding, no direct bypass and assembled integration/CI. Cannot constrain native Gemini or external writers. Stale lock or uncertain work without verified terminal evidence remains blocked; no automatic reaping."
+        "Persistent exclusion and ownership remain staged. Coordinator consumes captured revision, canonicalizes forwarded cwd, and correlates exact turn response with bounded early terminal notifications. Actual trusted RPC wiring, schema validation, crash recovery, native-mode reconciliation and assembled integration are missing. No automatic reaping; uncertain reservations retained. Cannot constrain native Gemini or external writers."
       ]
     },
     {

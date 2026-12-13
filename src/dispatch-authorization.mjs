@@ -57,7 +57,7 @@ export function consumeDispatch(policy, authorization, tool, args, now = Date.no
   if (!authorization || typeof authorization.nonce !== 'string' || !/^[a-f0-9]{64}$/.test(authorization.nonce)) fail();
   const { conversationId, callId, nonce } = authorization;
   const op = operationHash(tool, args), call = callHash(callId), token = digest(nonce);
-  policy.mutate(conversationId, s => {
+  const consumed = policy.mutate(conversationId, s => {
     if (!s.observed || s.mode !== 'hybrid') fail();
     const list = receipts(s, now);
     const receipt = list.find(r => r.token === token && r.call === call);
@@ -65,5 +65,5 @@ export function consumeDispatch(policy, authorization, tool, args, now = Date.no
         now < receipt.issued || now >= receipt.expires) fail();
     return { ...s, dispatchReceipts: list.map(r => r === receipt ? { ...r, consumed: true } : r) };
   });
-  return { conversationId: conversationId.toLowerCase() };
+  return { conversationId: consumed.id, revision: consumed.revision };
 }

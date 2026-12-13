@@ -29,7 +29,7 @@ test('eager and lazy shallow overwrite reach raw boundary, strip receipt, reject
       const raw = lazy ? merged.Arguments : merged;
       const m = request('codex_run', raw);
       const result = authorizeBridgeRequest(new SessionPolicy(p.base), m, 1001);
-      assert.deepEqual(result, { conversationId: a, message: request('codex_run', args) });
+      assert.deepEqual(result, { conversationId: a, revision: 1, message: request('codex_run', args) });
       assert.ok(!JSON.stringify(result).includes(raw[RECEIPT_KEY].nonce));
       assert.throws(() => authorizeBridgeRequest(p, m, 1002));
     }

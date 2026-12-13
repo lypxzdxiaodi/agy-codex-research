@@ -56,7 +56,7 @@ export function authorizeBridgeRequest(policy, message, now = Date.now()) {
   if (!Object.hasOwn(raw, RECEIPT_KEY)) return fail();
   const { [RECEIPT_KEY]: receipt, ...args } = raw;
   try {
-    const { conversationId } = consumeDispatch(policy, receipt, name, args, now);
-    return { conversationId, message: { ...message, params: { ...message.params, arguments: args } } };
+    const context = consumeDispatch(policy, receipt, name, args, now);
+    return { ...context, message: { ...message, params: { ...message.params, arguments: args } } };
   } catch { return fail(); }
 }

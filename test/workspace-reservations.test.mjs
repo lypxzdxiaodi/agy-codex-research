@@ -7,6 +7,8 @@ import { spawnSync, execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { SessionPolicy } from '../src/session-policy.mjs';
 import { WorkspaceReservations } from '../src/workspace-reservations.mjs';
+import { DispatchLifecycle } from '../src/dispatch-lifecycle.mjs';
+import { authorizeHook, authorizeBridgeRequest } from '../src/dispatch-boundary.mjs';
 const a = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', b = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 function setup(t) {
   const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'agy-reservations-')));
@@ -97,4 +99,31 @@ test('linked worktrees share exclusion across independent observed sessions', t 
   git('worktree','add','--detach',sibling,'HEAD'); p.observe(b, sibling);
   r.reserve(input(a,cwd));
   assert.throws(() => r.reserve(input(b,sibling)));
+});
+
+test('consumed revision survives boundary and rejects mode cycling before actual reservation', t => {
+  const { p, cwd, r } = setup(t), c = new DispatchLifecycle(r);
+  const authorize = callId => {
+    const args = { cwd, prompt: 'fixture' };
+    const hook = authorizeHook(p, { hookEventName: 'PreToolUse', conversationId: a,
+      toolCall: { id: callId, name: 'mcp_codex_bridge_codex_run', args } }, 1000);
+    assert.equal(hook.decision, 'allow');
+    return authorizeBridgeRequest(p, { jsonrpc: '2.0', id: 1, method: 'tools/call',
+      params: { name: 'codex_run', arguments: { ...args, ...hook.overwrite } } }, 1001);
+  };
+  const stale = authorize('first');
+  p.setMode(a, 'native', 1); p.setMode(a, 'hybrid', 2);
+  assert.throws(() => c.admitStart(stale));
+  assert.equal(r.read().active.length, 0);
+  const fresh = authorize('second');
+  assert.equal(fresh.revision, 3);
+  const admitted = c.admitStart(fresh);
+  assert.equal(admitted.message.params.arguments.cwd, cwd);
+  c.threadResponse(admitted.reservationId, { thread: { id: 'thread' } });
+  c.beforeTurn(admitted.reservationId);
+  p.setMode(a, 'native', 3);
+  c.notification('turn/completed', { threadId: 'thread', turn: { id: 'turn', status: 'completed' } });
+  assert.equal(r.read().active.length, 1);
+  c.turnResponse(admitted.reservationId, { turn: { id: 'turn' } });
+  assert.equal(r.owned(a, 'thread').active, null);
 });

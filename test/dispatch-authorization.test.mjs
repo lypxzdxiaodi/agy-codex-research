@@ -41,7 +41,7 @@ test('exact operation, call and conversation binding; atomic consumption persist
     [auth, event.tool, { ...args, options: { z: [false, 1], a: null } }]
   ]) assert.throws(() => consumeDispatch(q, context, tool, input, 1001));
   assert.throws(() => issueDispatch(q, event, 1001));
-  assert.deepEqual(consumeDispatch(q, auth, event.tool, { options: { a: null, z: [1, false] }, prompt: args.prompt }, 1002), { conversationId: a });
+  assert.deepEqual(consumeDispatch(q, auth, event.tool, { options: { a: null, z: [1, false] }, prompt: args.prompt }, 1002), { conversationId: a, revision: 1 });
   assert.throws(() => consumeDispatch(p, auth, event.tool, args, 1003));
   assert.throws(() => issueDispatch(p, event, 1003));
   const state = fs.readFileSync(p.file(a), 'utf8');
@@ -57,7 +57,7 @@ test('expiry, backwards time and disable/re-enable invalidate outstanding receip
   p.setMode(a, 'hybrid', 2);
   assert.throws(() => consumeDispatch(p, next, event.tool, args, 2002));
   const fresh = issueDispatch(p, { ...event, callId: 'third' }, 2003);
-  assert.deepEqual(consumeDispatch(p, fresh, event.tool, args, 2004), { conversationId: a });
+  assert.deepEqual(consumeDispatch(p, fresh, event.tool, args, 2004), { conversationId: a, revision: 3 });
 });
 test('lock contention fails closed, bounded receipts prune expired entries', t => {
   const p = enabled(t), auth = issueDispatch(p, event, 1000);
