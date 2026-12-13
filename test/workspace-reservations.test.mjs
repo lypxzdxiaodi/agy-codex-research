@@ -1,0 +1,100 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync, execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { SessionPolicy } from '../src/session-policy.mjs';
+import { WorkspaceReservations } from '../src/workspace-reservations.mjs';
+const a = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', b = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+function setup(t) {
+  const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'agy-reservations-')));
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  const cwd = path.join(base, 'project'), sibling = path.join(base, 'other');
+  fs.mkdirSync(cwd); fs.mkdirSync(sibling);
+  const p = new SessionPolicy(path.join(base, 'state'));
+  for (const id of [a, b]) { p.observe(id, cwd); p.setMode(id, 'hybrid', 0); }
+  return { p, cwd, sibling, r: new WorkspaceReservations(p) };
+}
+const input = (conversationId, cwd, revision = 1) => ({ conversationId, cwd, revision });
+
+test('reservation survives restart and mode changes; only matching terminal turn releases', t => {
+  const { p, cwd, r } = setup(t), first = r.reserve(input(a, cwd));
+  const q = new WorkspaceReservations(new SessionPolicy(p.base));
+  assert.throws(() => q.reserve(input(b, cwd)));
+  assert.throws(() => q.reserve(input(a, cwd)));
+  assert.throws(() => q.settle(first.id, null, null, 'completed'));
+  q.bindThread(first.id, 'thread-a');
+  q.bindTurn(first.id, 'thread-a', 'turn-a');
+  q.markUncertain(first.id);
+  p.setMode(a, 'native', 1);
+  assert.equal(q.owned(a, 'thread-a').active.uncertain, true);
+  assert.throws(() => q.owned(b, 'thread-a'));
+  assert.throws(() => q.reserve(input(b, cwd)));
+  for (const [thread, turn, status] of [['thread-a','wrong','completed'], ['wrong','turn-a','completed'], ['thread-a','turn-a','inProgress']])
+    assert.throws(() => q.settle(first.id, thread, turn, status));
+  q.settle(first.id, 'thread-a', 'turn-a', 'completed');
+  assert.equal(q.owned(a, 'thread-a').active, null);
+  assert.throws(() => q.reserve({ ...input(b, cwd), threadId: 'thread-a' }));
+  assert.throws(() => q.reserve({ ...input(a, cwd, 2), threadId: 'thread-a' }));
+  p.setMode(a, 'hybrid', 2);
+  assert.throws(() => q.reserve({ ...input(a, cwd), threadId: 'thread-a' }));
+  const next = q.reserve({ conversationId: a, revision: 3, threadId: 'thread-a' });
+  assert.equal(next.threadId, 'thread-a'); assert.notEqual(next.id, first.id);
+  assert.throws(() => q.settle(first.id, 'thread-a', 'turn-a', 'completed'));
+});
+
+test('uncertainty without thread or turn never releases, unrelated workspace can proceed', t => {
+  const { p, cwd, sibling, r } = setup(t), first = r.reserve(input(a, cwd));
+  r.markUncertain(first.id);
+  p.observe(b, sibling);
+  const second = r.reserve(input(b, sibling));
+  r.bindThread(first.id, 'one');
+  assert.throws(() => r.bindThread(second.id, 'one'));
+  r.bindThread(second.id, 'two');
+  assert.throws(() => r.bindTurn(second.id, 'one', 'turn'));
+  assert.throws(() => r.settle(first.id, 'one', 'unknown', 'failed'));
+  r.bindTurn(second.id, 'two', 'turn');
+  r.settle(second.id, 'two', 'turn', 'interrupted');
+  assert.equal(r.owned(a, 'one').active.uncertain, true);
+  p.observe(b, cwd);
+  assert.throws(() => r.reserve(input(b, cwd)));
+  assert.throws(() => r.reserve({ ...input(b, cwd), threadId: 'two' }));
+});
+
+test('global lock, corrupt records and unobserved or stale policy deny admission', t => {
+  const { p, cwd, r } = setup(t);
+  assert.throws(() => r.reserve(input('cccccccc-cccc-4ccc-8ccc-cccccccccccc', cwd)));
+  assert.throws(() => r.reserve(input(a, cwd, 0)));
+  fs.writeFileSync(r.lock, '', { flag: 'wx' });
+  assert.throws(() => r.reserve(input(a, cwd)));
+  fs.unlinkSync(r.lock);
+  fs.writeFileSync(r.file, '{"version":1,"owners":[],"active":[{}]}');
+  assert.throws(() => r.reserve(input(a, cwd)));
+  assert.equal(fs.readFileSync(r.file, 'utf8'), '{"version":1,"owners":[],"active":[{}]}');
+  fs.unlinkSync(r.file);
+  assert.throws(() => r.reserve(input(a, path.dirname(cwd))));
+  assert.ok(r.reserve(input(a, cwd)).id);
+});
+
+test('concurrent independent processes cannot both reserve the same workspace', async t => {
+  const { p, cwd, r } = setup(t);
+  const script = `import {SessionPolicy} from ${JSON.stringify(new URL('../src/session-policy.mjs', import.meta.url).href)};
+import {WorkspaceReservations} from ${JSON.stringify(new URL('../src/workspace-reservations.mjs', import.meta.url).href)};
+const [base,id,cwd]=process.argv.slice(1); try {new WorkspaceReservations(new SessionPolicy(base)).reserve({conversationId:id,cwd,revision:1}); console.log('reserved')} catch {console.log('denied')}`;
+  const run = promisify(execFile);
+  const results = await Promise.all([a,b].map(id => run(process.execPath, ['--input-type=module','-e',script,p.base,id,cwd])));
+  assert.deepEqual(results.map(x => x.stdout.trim()).sort(), ['denied','reserved']);
+  assert.equal(r.read().active.length, 1);
+});
+
+test('linked worktrees share exclusion across independent observed sessions', t => {
+  const { p, cwd, sibling, r } = setup(t);
+  fs.rmdirSync(sibling);
+  const git = (...args) => { const x = spawnSync('git', ['-C', cwd, ...args], {encoding:'utf8',windowsHide:true}); assert.equal(x.status, 0, x.stderr); };
+  git('init','-q'); git('-c','user.name=fixture','-c','user.email=fixture@example.invalid','commit','--allow-empty','-qm','fixture');
+  git('worktree','add','--detach',sibling,'HEAD'); p.observe(b, sibling);
+  r.reserve(input(a,cwd));
+  assert.throws(() => r.reserve(input(b,sibling)));
+});

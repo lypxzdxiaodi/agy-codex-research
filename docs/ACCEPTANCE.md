@@ -24,3 +24,5 @@ Root tests must enumerate only root test/*.test.mjs, never vendor E2E fixtures. 
 - Runtime governance must satisfy AGY-004 and all checks in TASK_GOVERNANCE.md before preview packaging. No forced session split or automatic task acceptance on archive.
 
 - P2 transport gate: verify the staged GuardedTransport with the actual pinned SDK and assembled fake-Codex bridge. Callback fixtures alone do not establish SDK compatibility or host transport. Cancellation and reconciliation must be scoped to owned work; unknown protocol operations fail closed.
+
+- P2 reservation gate: verify persistent exclusion across independent processes, mode changes and linked worktrees; correlate exact trusted upstream lifecycle events before releasing a reservation. Unknown outcomes retain exclusion. Test early notification ordering, restart recovery, canonical cwd forwarding and owned reconciliation while disabled. The reservation primitive is not runtime enforcement and cannot constrain native or external processes.

@@ -52,14 +52,20 @@
           "run": 49102828085,
           "result": "success",
           "scope": "All 8 jobs passed; actual installed MCP SDK stdio fixture 1/1 on Linux and macOS; upstream fake-Codex tests 24/24 on each; audit clean; no active upstream gate or desktop"
+        },
+        {
+          "commit": "91d6967a0a1844f44fd883490302fb0a99aea81e",
+          "run": 49103055775,
+          "result": "success",
+          "scope": "All 8 jobs passed; canonical workspace helper and prior staged checks, not active bridge enforcement"
         }
       ],
-      "next": "Inspect CI for canonical workspace identity helper. Implement durable atomic workspace reservation and trusted thread ownership, bind and reconcile from actual upstream lifecycle events (not user/model-provided reports); handle crashes/uncertainty without releasing live work, disable/new-dispatch race, and scope reconciliation including disabled mode. Integrate the verified transport and trusted hook only after these controls. Verify actual assembled fake-Codex bridge and host overwrite/schema without leaking receipts.",
+      "next": "Inspect CI for persistent workspace reservations. Carry the consumed receipt's policy revision through the raw boundary into admission; then integrate the reservation/ownership primitive with trusted upstream thread/start, turn/start and turn/completed lifecycle (including notification-before-response, failed starts and restart reconciliation). Scope steer, status, wait, interrupt and approval responses to owned work; deny unsupported paths. Preserve canonical cwd, no automatic release on ambiguous failure; verify actual assembled fake-Codex bridge and host overwrite/schema before activating hook.",
       "remaining": [
-        "Receipt primitive, raw boundary, transport decorator and actual installed SDK stdio fixture CI passed. Canonical workspace identity helper local Node 22 tests 4/4 passed; new commit CI pending. Actual upstream bridge enforcement and host desktop evidence still missing.",
+        "Receipt primitive, raw boundary, transport decorator, installed SDK fixture and canonical workspace helper CI passed. Persistent reservation and ownership primitive added; local Node 22 tests 5/5 including competing processes. New CI pending; actual upstream enforcement and desktop evidence still missing.",
         "Verify actual eager/lazy payload and overwrite behavior, including whether the host preserves the reserved field and whether it can be kept out of model-visible output; current fixture only models object-valued Arguments. Fail closed for unsupported forms.",
         "Wire GuardedTransport to actual SDK with authorization and mandatory ownership admission; audit all upstream operations. Staged adapter blocks all except run/review/steer with receipts and public model discovery; reconciliation, thread access, worktree, respond and compact must be implemented with proper ownership and mode rules before activation. Cancellation notifications also require ownership before forwarding.",
-        "Canonical workspace identity is staged; conservatively conflict on overlapping directories and Git common dir, reject unobserved nested repo/worktree and symlink escape. Still need atomic persistent exclusion, thread ownership, disable without killing existing work, independent same-directory sessions, in-flight reconciliation, no direct bypass, and assembled integration/CI. Identity alone is not a lock and cannot prevent native Gemini or unrelated processes from writing."
+        "Persistent global exclusion and thread/turn binding primitive staged, not connected to dispatch. One active reservation per conversation and conflicting workspace; exact terminal event required to release. Need receipt revision propagation, actual trusted lifecycle correlation, pre-start failure and crash recovery, disabled-mode reconciliation, canonical cwd forwarding, no direct bypass and assembled integration/CI. Cannot constrain native Gemini or external writers. Stale lock or uncertain work without verified terminal evidence remains blocked; no automatic reaping."
       ]
     },
     {
