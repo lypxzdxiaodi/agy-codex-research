@@ -54,6 +54,33 @@ export function userResponse(prompt, result) {
   return { answers: Object.fromEntries(entries) };
 }
 
+// Recovery is not an approval of execution: it acknowledges that the
+// local operator verified all remaining writers have stopped.
+export function recoveryPrompt(scope) {
+  const uuid = v => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v);
+  const id = v => plain(v, 512) && !/[\s\0]/.test(v);
+  const absolute = v => plain(v, 4096) && path.isAbsolute(v) && !/[\r\n\0]/.test(v);
+  const w = scope?.workspace;
+  if (!object(scope) || !uuid(scope.conversationId) || !uuid(scope.reservationId) ||
+      !uuid(scope.generation) || !id(scope.threadId) || !id(scope.turnId) ||
+      !object(w) || !absolute(w.root) || !absolute(w.cwd) ||
+      !(w.commonDir === null || absolute(w.commonDir)) ||
+      !['completed', 'failed', 'interrupted'].includes(scope.status) ||
+      scope.requiresExternalWritersStopped !== true) fail();
+  const prompt = { kind: 'recovery', conversationId: scope.conversationId,
+    reservationId: scope.reservationId, threadId: scope.threadId, turnId: scope.turnId,
+    generation: scope.generation, status: scope.status,
+    workspace: { root: w.root, cwd: w.cwd, commonDir: w.commonDir },
+    requiresExternalWritersStopped: true };
+  if (Buffer.byteLength(JSON.stringify(prompt)) > 16384) fail();
+  return prompt;
+}
+
+export function recoveryResponse(result) {
+  if (!object(result) || Object.keys(result).length !== 1 || result.decision !== 'release') fail();
+  return true;
+}
+
 // Constant script: no request text is interpolated into executable code or
 // passed as a command-line argument. The child receives JSON on its own stdin.
 // Only an explicit click emits a response; close/cancel/timeout emits none.
@@ -83,7 +110,11 @@ $answer.Visible = ($p.kind -eq 'question')
 if ($p.kind -eq 'question') {
   $label.Text = 'Type JSON mapping each question id to your own answer string. Review all details before submitting.'
 } else {
-  $label.Text = 'Review the complete command and context. Approve only this single execution; no session grant.'
+  if ($p.kind -eq 'recovery') {
+    $label.Text = 'Release only after you personally verified that all descendant and external writers have stopped. This does not stop any process.'
+  } else {
+    $label.Text = 'Review the complete command and context. Approve only this single execution; no session grant.'
+  }
 }
 $buttons = New-Object Windows.Forms.FlowLayoutPanel
 $buttons.Dock = 'Bottom'; $buttons.Height = 34
@@ -91,7 +122,7 @@ $cancel = New-Object Windows.Forms.Button
 $cancel.Text = 'Cancel'; $cancel.DialogResult = 'Cancel'
 $ok = New-Object Windows.Forms.Button
 $ok.AutoSize = $true
-if ($p.kind -eq 'question') { $ok.Text = 'Submit my answers' } else { $ok.Text = 'Approve once' }
+if ($p.kind -eq 'question') { $ok.Text = 'Submit my answers' } elseif ($p.kind -eq 'recovery') { $ok.Text = 'Writers stopped - release' } else { $ok.Text = 'Approve once' }
 $ok.DialogResult = 'OK'
 [void]$buttons.Controls.Add($cancel); [void]$buttons.Controls.Add($ok)
 [void]$bottom.Controls.Add($answer); [void]$bottom.Controls.Add($label); [void]$bottom.Controls.Add($buttons)
@@ -102,11 +133,13 @@ try {
   if ($f.ShowDialog() -ne [Windows.Forms.DialogResult]::OK) { exit 1 }
   if ($p.kind -eq 'question') {
     [Console]::WriteLine($answer.Text)
-  } else { [Console]::WriteLine('{"decision":"accept"}') }
+  } elseif ($p.kind -eq 'recovery') { [Console]::WriteLine('{"decision":"release"}') }
+  else { [Console]::WriteLine('{"decision":"accept"}') }
 } finally { $f.Dispose() }
 `;
 
 export async function windowsUserPresenter(prompt) {
+  if (!['command', 'question', 'recovery'].includes(prompt?.kind)) fail();
   if (process.platform !== 'win32' || !process.env.SystemRoot || !path.win32.isAbsolute(process.env.SystemRoot)) fail();
   const exe = path.win32.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
   // Escape formatting controls in displayed JSON, not in the actual request.

@@ -3,12 +3,13 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { DispatchLifecycle } from './dispatch-lifecycle.mjs';
 import { AppServerExitWitness } from './app-server-exit-witness.mjs';
 import { StoredThreadRecovery } from './stored-thread-recovery.mjs';
+import { recoveryPrompt, recoveryResponse } from './local-user-prompt.mjs';
 import { OwnedServerRequests } from './owned-server-requests.mjs';
 import { GuardedTransport } from './guarded-transport.mjs';
 import { authorizeBridgeRequest } from './dispatch-boundary.mjs';
 
 const starts = new Set(['codex_run', 'codex_review']);
-const reconcile = new Set(['codex_status', 'codex_wait', 'codex_interrupt', 'codex_steer', 'codex_respond']);
+const reconcile = new Set(['codex_status', 'codex_wait', 'codex_interrupt', 'codex_steer', 'codex_respond', 'codex_recover']);
 const control = new Set(['codex_interrupt', 'codex_steer']);
 const validId = id => typeof id === 'string' && id.length > 0 && id.length <= 512 && !/[\s\0]/.test(id);
 const fail = () => { throw Error('Codex session authorization unavailable.'); };
@@ -19,7 +20,15 @@ export class BridgeStartGuard {
     this.policy = policy;
     this.lifecycle = new DispatchLifecycle(reservations);
     this.context = new AsyncLocalStorage();
-    this.requests = new OwnedServerRequests(bridge, this.lifecycle, { presenter: userPresenter });
+    // Shared gate for approval and recovery dialogs; trusted launcher only.
+    let dialogBusy = false;
+    const present = typeof userPresenter === 'function' ? async p => {
+      if (dialogBusy) fail();
+      dialogBusy = true;
+      try { return await userPresenter(p); }
+      finally { dialogBusy = false; }
+    } : null;
+    this.requests = new OwnedServerRequests(bridge, this.lifecycle, { presenter: present });
     const pendingFor = bridge.pendingFor.bind(bridge);
     bridge.pendingFor = id => this.requests.visible(pendingFor(id));
     const respond = bridge.respond.bind(bridge);
@@ -55,7 +64,9 @@ export class BridgeStartGuard {
       };
     }
     const call = app.call.bind(app);
-    this.recovery = new StoredThreadRecovery(policy, reservations, call);
+    this.recovery = new StoredThreadRecovery(policy, reservations, call, {
+      confirmRecovery: present ? async scope => recoveryResponse(await present(recoveryPrompt(scope))) : null
+    });
     app.call = (method, params, ...rest) => this.rpc(call, method, params, rest);
     const notify = app.handlers.onNotification;
     app.handlers.onNotification = (method, params) => {
@@ -87,6 +98,23 @@ export class BridgeStartGuard {
   uncertainAll() {
     for (const id of this.lifecycle.pending.keys()) this.uncertain(id);
   }
+  // Another bridge may have settled an old uncertain reservation. Drop only
+  // absent durable IDs; never forward stale raw request IDs to a new process.
+  pruneDetached() {
+    const stale = [...this.lifecycle.pending].filter(([, p]) => p.phase === 'uncertain');
+    if (!stale.length) return;
+    const active = new Set(this.lifecycle.reservations.read().active.map(r => r.id));
+    for (const [id, p] of stale) {
+      if (active.has(id)) continue;
+      this.lifecycle.pending.delete(id);
+      for (const [key, request] of this.bridge.requests)
+        if (request.agyScope?.reservationId === id) this.bridge.requests.delete(key);
+      const state = this.bridge.threads.get(p.reservation.threadId);
+      if (state && ![...this.lifecycle.pending.values()].some(x => x.reservation.threadId === p.reservation.threadId))
+        state.loaded = false;
+    }
+    this.exitWitness.prune(id => this.lifecycle.pending.has(id));
+  }
   transport(inner) {
     const guard = this;
     return new (class extends GuardedTransport {
@@ -104,6 +132,7 @@ export class BridgeStartGuard {
       ctx.used = true;
       if (name === 'codex_models' && ctx.authorized.conversationId === null) return handler(args, ...extra);
       if (!ctx.authorized.conversationId) fail();
+      this.pruneDetached();
       if (reconcile.has(name)) return this.reconcile(ctx, name, args, handler, extra);
       if (!starts.has(name)) fail();
       if (name === 'codex_run' && (args.worktree || (args.approval ?? this.bridge.defaults.approval) === 'never' ||
@@ -130,6 +159,16 @@ export class BridgeStartGuard {
   async reconcile(ctx, name, args, handler, extra) {
     const { conversationId, revision } = ctx.authorized;
     if (name === 'codex_respond') return this.reply(ctx, args, handler, extra);
+    if (name === 'codex_recover') {
+      // Exactly one owned thread ID; no caller-provided decision or evidence.
+      const raw = ctx.authorized.message.params.arguments;
+      if (Object.keys(raw).length !== 1 || !validId(args.thread_id) || raw.thread_id !== args.thread_id) fail();
+      const report = await this.recovery.settle({ conversationId, revision, threadId: args.thread_id });
+      // Settlement is committed; retry cleanup at next guarded operation if
+      // reading the durable state now fails.
+      try { this.pruneDetached(); } catch { /* no new dispatch on invalid state */ }
+      return { content: [{ type: 'text', text: JSON.stringify(report, null, 2) }] };
+    }
     let ids;
     if (name === 'codex_status') ids = args.thread_ids;
     else if (name === 'codex_wait') {
@@ -145,7 +184,7 @@ export class BridgeStartGuard {
     this.policy.mutate(conversationId, p => {
       if (!p.observed || p.revision !== revision || (name === 'codex_steer' && p.mode !== 'hybrid')) fail();
       owned = ids.map(id => store.owned(conversationId, id));
-      detached = ids.some((id, i) => !this.bridge.threads.has(id) ||
+      detached = ids.some((id, i) => !this.bridge.threads.has(id) || this.bridge.threads.get(id)?.loaded === false ||
         (owned[i].active && (!this.lifecycle.pending.has(owned[i].active.id) ||
           this.lifecycle.pending.get(owned[i].active.id).phase === 'uncertain')));
       if (detached && (name !== 'codex_status' || ids.length !== 1)) fail();

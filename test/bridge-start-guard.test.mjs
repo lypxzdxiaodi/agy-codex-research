@@ -22,6 +22,7 @@ function fixture({ deferTerminal = false, presenter = null, stored = null } = {}
   };
   const bridge = { app, defaults: { sandbox: 'workspace-write', approval: 'on-request' }, threads: new Map(), requests: new Map(), pendingFor() { return []; }, changed() {}, respond(id, input) { calls.push(['reply', id, input]); this.requests.delete(id); return Promise.resolve('thread'); } };
   const reservations = {
+    read() { return { active: [...records.values()] }; },
     reserve(a) { const r = { id: 'r', conversationId: a.conversationId, threadId: a.threadId, turnId: null, workspace: { cwd: '/canonical' } }; records.set(r.id, r); return { ...r }; },
     bindThread(id, threadId) { const r = records.get(id); r.threadId = threadId; return { ...r }; },
     bindTurn(id, threadId, turnId) { const r = records.get(id); assert.equal(r.threadId, threadId); r.turnId = turnId; return { ...r }; },

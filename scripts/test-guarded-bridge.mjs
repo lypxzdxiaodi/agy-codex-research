@@ -25,11 +25,14 @@ function makeGuardedFixture(fixture) {
     "import { WorkspaceReservations } from './research-governance/workspace-reservations.mjs';",
     'const policy = new SessionPolicy();',
     // Test-only presenter, deliberately not the real Windows dialog.
-    "const guard = new BridgeStartGuard(bridge, policy, new WorkspaceReservations(policy), { userPresenter: async p => p.kind === 'command' ? { decision: 'accept' } : { answers: { color: 'fixture-user-answer' } } });",
+    "const guard = new BridgeStartGuard(bridge, policy, new WorkspaceReservations(policy), { userPresenter: async p => p.kind === 'recovery' ? { decision: 'release' } : p.kind === 'command' ? { decision: 'accept' } : { answers: { color: 'fixture-user-answer' } } });",
     'const registerGuardedTool = (name, config, handler) => server.registerTool(name, config, guard.wrap(name, handler));',
     'const json = '
   ].join('\n'));
-  once('await server.connect(new StdioServerTransport());', 'await server.connect(guard.transport(new StdioServerTransport()));');
+  once('await server.connect(new StdioServerTransport());', [
+    "registerGuardedTool('codex_recover', { description: 'Request explicit local confirmation to release an uncertain owned reservation; does not stop writers.', inputSchema: { thread_id: z.string() } }, () => { throw Error('Guard required'); });",
+    'await server.connect(guard.transport(new StdioServerTransport()));'
+  ].join('\n'));
   fs.writeFileSync(fixture, source, { flag: 'wx' });
 }
 
@@ -345,5 +348,29 @@ test('assembled restart reads owned persistent history without resuming or relea
   assert.deepEqual(methods().slice(prefix.length), ['thread/read', 'thread/turns/list', 'thread/read']);
   assert.deepEqual(reservations.read().active, [afterExit]);
   denied(await second.call('codex_run', issue('codex_run', run, B)));
+  const recover = { thread_id: active.threadId };
+  denied(await second.call('codex_recover', recover));
+  denied(await second.call('codex_recover', issue('codex_recover', recover, B)));
+  denied(await second.call('codex_recover', issue('codex_recover', { ...recover, decision: 'release' })));
+  denied(await second.call('codex_recover', issue('codex_recover', recover))); // non-idle
+  assert.deepEqual(reservations.read().active, [afterExit]);
+  fs.writeFileSync(history, JSON.stringify(persisted));
+  if (exitChildFirst) {
+    const receipt = issue('codex_recover', recover, A, true);
+    const recovered = success(await second.call('codex_recover', receipt));
+    assert.equal(recovered.agy_recovery_state, 'explicitly_settled');
+    assert.equal(recovered.agy_reservation_state, 'none');
+    assert.equal(recovered.thread_id, active.threadId);
+    assert.equal(recovered.turn_id, active.turnId);
+    assert.equal(reservations.read().active.length, 0);
+    assert.equal(reservations.owned(A, active.threadId).active, null);
+    denied(await second.call('codex_recover', receipt));
+    denied(await second.call('codex_recover', issue('codex_recover', recover)));
+    const [settled] = success(await second.call('codex_status', issue('codex_status', args)));
+    assert.equal(settled.agy_recovery_state, 'no_active_reservation');
+  } else if (afterExit.processWitness?.exited !== true) {
+    denied(await second.call('codex_recover', issue('codex_recover', recover)));
+    assert.deepEqual(reservations.read().active, [afterExit]);
+  }
 });
 }

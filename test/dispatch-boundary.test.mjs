@@ -98,3 +98,20 @@ test('respond needs a single-use scoped receipt in either mode; receipt does not
     }
   }
 });
+
+test('recovery receipts bind exact thread in either mode and are not user consent', t => {
+  const p = setup(t), name = 'codex_recover', input = { thread_id: 'owned' };
+  for (const session of [a, b]) for (const lazy of [false, true]) {
+    const e = event(session, lazy ? 'call_mcp_tool' : 'mcp_codex_bridge_' + name,
+      lazy ? { ServerName: 'codex_bridge', ToolName: name, Arguments: input } : input,
+      session + '-recover-' + lazy);
+    const hook = authorizeHook(p, e, 1000);
+    assert.equal(hook.decision, 'allow');
+    const raw = lazy ? hook.overwrite.Arguments : { ...input, ...hook.overwrite };
+    assert.throws(() => authorizeBridgeRequest(p, request(name, input), 1001));
+    assert.throws(() => authorizeBridgeRequest(p, request(name, { ...raw, thread_id: 'foreign' }), 1001));
+    assert.deepEqual(authorizeBridgeRequest(p, request(name, raw), 1001),
+      { conversationId: session, revision: session === a ? 1 : 0, message: request(name, input) });
+    assert.throws(() => authorizeBridgeRequest(p, request(name, raw), 1002));
+  }
+});

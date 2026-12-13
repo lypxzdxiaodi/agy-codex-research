@@ -2,7 +2,7 @@
 import { issueDispatch, consumeDispatch } from './dispatch-authorization.mjs';
 
 export const RECEIPT_KEY = '__agy_dispatch_receipt';
-const scoped = new Set(['codex_run', 'codex_review', 'codex_steer', 'codex_status', 'codex_wait', 'codex_interrupt', 'codex_respond']);
+const scoped = new Set(['codex_run', 'codex_review', 'codex_steer', 'codex_status', 'codex_wait', 'codex_interrupt', 'codex_respond', 'codex_recover']);
 const servers = ['codex_bridge', 'agy-codex-research_bridge'];
 const object = v => v !== null && typeof v === 'object' && !Array.isArray(v) &&
   [Object.prototype, null].includes(Object.getPrototypeOf(v));

@@ -1,5 +1,5 @@
 // Restart diagnostics and an internal, staged recovery coordinator.
-// No resumption, model invocation, history output, or model-facing settlement.
+// No resumption, model invocation, or history output. Settlement requires local confirmation.
 // Only trusted local code may inject a confirmation presenter.
 import { isDeepStrictEqual } from 'node:util';
 const fail = () => { throw Error('Codex session authorization unavailable.'); };
@@ -16,7 +16,7 @@ export class StoredThreadRecovery {
   async inspect(args) {
     return (await this.#inspect(args)).report;
   }
-  // Internal only; intentionally not wired to bridge or a model-callable tool.
+  // Guarded callers can request settlement; only the local presenter decides.
   async settle({ conversationId, revision, threadId }) {
     if (typeof this.confirmRecovery !== 'function' || this.settling) fail();
     const args = { conversationId, revision, threadId };

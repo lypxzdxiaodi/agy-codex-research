@@ -32,3 +32,5 @@
 - AGY-002: process witness CI 49164857988 passed 8/8; added staged assembled observed fake AppServer exit while MCP bridge survives, same-bridge and restarted owned diagnostics with retained exclusion. New CI pending.
 
 - AGY-002: staged internal explicit recovery coordinator with exact snapshot CAS, fresh terminal evidence before/after trusted local consent, and durable-store regression. No runtime activation; CI pending.
+
+- Staged explicit owned recovery tool, shared trusted local confirmation and stale uncertain lifecycle cleanup; observed-child-exit and internal recovery CI 8/8 each, new assembled regression pending CI.
