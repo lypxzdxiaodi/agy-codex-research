@@ -14,12 +14,7 @@ import { authorizeHook, RECEIPT_KEY } from './dispatch-boundary.mjs';
 const A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 
-test('assembled guarded server executes original run/review callbacks with real SDK and fake Codex', { timeout: 25000 }, async t => {
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-bridge-'));
-  const cwd = fs.realpathSync.native(base), state = path.join(cwd, 'state');
-  const policy = new SessionPolicy(state), reservations = new WorkspaceReservations(policy);
-  for (const id of [A, B]) { policy.observe(id, cwd); policy.setMode(id, 'hybrid', 0); }
-  const fixture = path.resolve('guarded-test-server.mjs');
+function makeGuardedFixture(fixture) {
   let source = fs.readFileSync('server.mjs', 'utf8');
   const once = (a, b) => { assert.equal(source.split(a).length, 2, 'pinned server anchor changed'); source = source.replace(a, b); };
   assert.equal(source.split('server.registerTool(').length, 12);
@@ -36,6 +31,15 @@ test('assembled guarded server executes original run/review callbacks with real 
   ].join('\n'));
   once('await server.connect(new StdioServerTransport());', 'await server.connect(guard.transport(new StdioServerTransport()));');
   fs.writeFileSync(fixture, source, { flag: 'wx' });
+}
+
+test('assembled guarded server executes original run/review callbacks with real SDK and fake Codex', { timeout: 25000 }, async t => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-bridge-'));
+  const cwd = fs.realpathSync.native(base), state = path.join(cwd, 'state');
+  const policy = new SessionPolicy(state), reservations = new WorkspaceReservations(policy);
+  for (const id of [A, B]) { policy.observe(id, cwd); policy.setMode(id, 'hybrid', 0); }
+  const fixture = path.resolve('guarded-test-server.mjs');
+  makeGuardedFixture(fixture);
   const fake = path.resolve('test/fake-codex.mjs'); fs.chmodSync(fake, 0o755);
   const child = spawn(process.execPath, [fixture], { env: { ...process.env,
     AGY_RESEARCH_SESSION_HOME: state, CODEX_BIN: fake, CODEX_SANDBOX: 'workspace-write',
@@ -187,4 +191,123 @@ test('assembled guarded server executes original run/review callbacks with real 
   const answered = success(await call('codex_respond', issue('codex_respond', { request_id: questionId, wait_seconds: 2 }, A, true)));
   assert.equal(answered.status, 'completed'); assert.equal(answered.latest_message, 'answer=fixture-user-answer');
   assert.equal(answered.agy_reservation_state, 'none');
+});
+
+
+// Separate actual MCP/SDK bridge processes and separate fake AppServer
+// processes. The fake history file is independent of the durable guard state.
+test('assembled restart reads owned persistent history without resuming or releasing exclusion', { timeout: 25000 }, async t => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-restart-'));
+  const cwd = fs.realpathSync.native(base), state = path.join(cwd, 'state');
+  const history = path.join(cwd, 'fake-history.json'), trace = path.join(cwd, 'fake-rpc.log');
+  const policy = new SessionPolicy(state), reservations = new WorkspaceReservations(policy);
+  for (const id of [A, B]) { policy.observe(id, cwd); policy.setMode(id, 'hybrid', 0); }
+  const fixture = path.resolve('guarded-restart-test-server.mjs');
+  const fake = path.join(cwd, 'fake-codex.mjs');
+  const clients = [];
+  t.after(async () => {
+    for (const client of clients) await client.close();
+    fs.rmSync(fixture, { force: true });
+    fs.rmSync(base, { recursive: true, force: true });
+  });
+  makeGuardedFixture(fixture);
+  fs.copyFileSync(new URL('./fake-restart-codex.mjs', import.meta.url), fake);
+  fs.chmodSync(fake, 0o755);
+  let hookSeq = 0;
+  const issue = (name, args, session = A, lazy = false) => {
+    const hook = authorizeHook(policy, { hookEventName: 'PreToolUse', conversationId: session, toolCall: {
+      id: 'restart-fixture-' + (++hookSeq), name: lazy ? 'call_mcp_tool' : 'mcp_codex_bridge_' + name,
+      args: lazy ? { ServerName: 'codex_bridge', ToolName: name, Arguments: args } : args
+    } });
+    assert.equal(hook.decision, 'allow');
+    return lazy ? hook.overwrite.Arguments : { ...args, ...hook.overwrite };
+  };
+  const methods = () => fs.readFileSync(trace, 'utf8').trim().split('\n');
+  const denied = r => assert.ok(r.error || r.result?.isError, JSON.stringify(r));
+  const success = r => {
+    assert.ok(r.result && !r.result.isError, JSON.stringify(r));
+    return JSON.parse(r.result.content[0].text);
+  };
+  async function launch() {
+    const child = spawn(process.execPath, [fixture], { env: { ...process.env,
+      AGY_RESEARCH_SESSION_HOME: state, CODEX_BIN: fake, CODEX_SANDBOX: 'workspace-write',
+      CODEX_APPROVAL: 'on-request', CODEX_WAIT_SECONDS: '2', CODEX_RPC_TIMEOUT_MS: '5000',
+      AGY_FIXTURE_HISTORY: history, AGY_FIXTURE_TRACE: trace } });
+    let seq = 0, buffer = '', stderr = '';
+    const pending = new Map();
+    const exited = new Promise(resolve => child.once('exit', resolve));
+    const failPending = error => { for (const p of pending.values()) p.reject(error); pending.clear(); };
+    child.on('exit', () => failPending(Error('restart bridge exited: ' + stderr)));
+    child.on('error', failPending);
+    child.stdin.on('error', failPending);
+    child.stderr.setEncoding('utf8'); child.stderr.on('data', s => { stderr += s; });
+    child.stdout.setEncoding('utf8'); child.stdout.on('data', s => {
+      buffer += s; let n;
+      while ((n = buffer.indexOf('\n')) >= 0) {
+        const reply = JSON.parse(buffer.slice(0, n)); buffer = buffer.slice(n + 1);
+        const p = pending.get(reply.id);
+        if (p) { pending.delete(reply.id); p.resolve(reply); }
+      }
+    });
+    const send = obj => child.stdin.write(JSON.stringify({ jsonrpc: '2.0', ...obj }) + '\n');
+    const request = (method, params) => new Promise((resolve, reject) => {
+      const id = ++seq; pending.set(id, { resolve, reject }); send({ id, method, params });
+    });
+    const client = {
+      call: (name, args) => request('tools/call', { name, arguments: args }),
+      close: async () => {
+        if (child.exitCode === null && child.signalCode === null) { child.stdin.end(); child.kill(); }
+        await exited;
+      }
+    };
+    clients.push(client);
+    assert.ok((await request('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'restart-fixture', version: '0.1.0' } })).result);
+    send({ method: 'notifications/initialized' });
+    return client;
+  }
+  const first = await launch();
+  const run = { cwd, prompt: 'offline restart fixture', wait_seconds: 0 };
+  const started = success(await first.call('codex_run', issue('codex_run', run)));
+  assert.equal(started.status, 'inProgress');
+  const [active] = reservations.read().active;
+  const persisted = JSON.parse(fs.readFileSync(history, 'utf8'));
+  assert.equal(active.threadId, persisted.thread.id);
+  assert.equal(active.turnId, persisted.turn.id);
+  assert.deepEqual(methods(), ['initialize', 'thread/start', 'turn/start']);
+  policy.setMode(A, 'native', 1);
+  await first.close();
+  const afterExit = reservations.read().active[0];
+  assert.equal(afterExit.id, active.id);
+  assert.equal(afterExit.uncertain, true);
+
+  const second = await launch(), args = { thread_ids: [active.threadId] };
+  denied(await second.call('codex_status', args));
+  denied(await second.call('codex_status', issue('codex_status', args, B)));
+  denied(await second.call('codex_wait', issue('codex_wait', { thread_id: active.threadId, wait_seconds: 0 })));
+  denied(await second.call('codex_interrupt', issue('codex_interrupt', { thread_id: active.threadId })));
+  denied(await second.call('codex_run', issue('codex_run', run, B)));
+  assert.deepEqual(methods(), ['initialize', 'thread/start', 'turn/start']);
+  const reply = await second.call('codex_status', issue('codex_status', args, A, true));
+  const [report] = success(reply);
+  assert.equal(report.thread_id, active.threadId);
+  assert.equal(report.turn_id, active.turnId);
+  assert.equal(report.status, 'unknown');
+  assert.equal(report.agy_reservation_state, 'uncertain');
+  assert.equal(report.agy_recovery_state, 'exact_terminal_observed');
+  assert.equal(report.agy_observed_terminal_status, 'completed');
+  assert.ok(!JSON.stringify(reply).includes('PRIVATE_FIXTURE_METADATA'));
+  assert.deepEqual(reservations.read().active, [afterExit]);
+  assert.deepEqual(methods(), ['initialize', 'thread/start', 'turn/start', 'initialize', 'thread/read', 'thread/turns/list']);
+
+  // Fixture-controlled mismatching latest turn and non-idle runtime: neither
+  // may be interpreted as terminal evidence, even with an owned receipt.
+  fs.writeFileSync(history, JSON.stringify({ ...persisted, turn: { ...persisted.turn, id: 'different-turn' } }));
+  const [wrong] = success(await second.call('codex_status', issue('codex_status', args)));
+  assert.equal(wrong.agy_recovery_state, 'exact_turn_not_observed');
+  fs.writeFileSync(history, JSON.stringify({ ...persisted, thread: { ...persisted.thread, status: { type: 'active' } } }));
+  const [busy] = success(await second.call('codex_status', issue('codex_status', args)));
+  assert.equal(busy.agy_recovery_state, 'runtime_not_idle');
+  assert.deepEqual(methods().slice(6), ['thread/read', 'thread/turns/list', 'thread/read']);
+  assert.deepEqual(reservations.read().active, [afterExit]);
+  denied(await second.call('codex_run', issue('codex_run', run, B)));
 });

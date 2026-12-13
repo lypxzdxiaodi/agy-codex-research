@@ -45,6 +45,7 @@ jobs:
       - run: |
           cp ../../scripts/test-guarded-sdk.mjs research-governance/test-guarded-sdk.mjs
           node --test research-governance/test-guarded-sdk.mjs
+          cp ../../scripts/fake-restart-codex.mjs research-governance/fake-restart-codex.mjs
           cp ../../scripts/test-guarded-bridge.mjs research-governance/test-guarded-bridge.mjs
           node --test research-governance/test-guarded-bridge.mjs
         working-directory: dist/codex

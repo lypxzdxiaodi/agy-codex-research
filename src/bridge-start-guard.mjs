@@ -126,12 +126,13 @@ export class BridgeStartGuard {
       if (!p.observed || p.revision !== revision || (name === 'codex_steer' && p.mode !== 'hybrid')) fail();
       owned = ids.map(id => store.owned(conversationId, id));
       detached = ids.some((id, i) => !this.bridge.threads.has(id) ||
-        (owned[i].active && !this.lifecycle.pending.has(owned[i].active.id)));
+        (owned[i].active && (!this.lifecycle.pending.has(owned[i].active.id) ||
+          this.lifecycle.pending.get(owned[i].active.id).phase === 'uncertain')));
       if (detached && (name !== 'codex_status' || ids.length !== 1)) fail();
       return p;
     });
     if (detached) {
-      // A fresh bridge cannot use upstream's local report or resume a thread
+      // A fresh bridge or a disconnected uncertain lifecycle cannot use the local report or resume a thread
       // just to inspect it. Only single explicit owned status is supported.
       try {
         const report = await this.recovery.inspect({ conversationId, revision, threadId: ids[0] });

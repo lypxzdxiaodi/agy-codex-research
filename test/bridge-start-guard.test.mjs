@@ -155,7 +155,10 @@ test('detached status reads exact owned stored thread and latest turn, never res
     await f.app.call('turn/start', { threadId: r.thread.id });
     return 'ok';
   });
-  f.guard.lifecycle.pending.clear(); f.bridge.threads.clear();
+  // An AppServer disconnect leaves stale local reports and an uncertain
+  // lifecycle in the same bridge. It must take the read-only recovery path.
+  f.bridge.threads.set('thread', {});
+  f.app.handlers.onExit();
   const unexpected = () => assert.fail('upstream local report or control must not be called');
   await assert.rejects(f.invoke('codex_status', { thread_ids: ['thread'] }, unexpected, 'foreign'));
   await assert.rejects(f.invoke('codex_wait', { thread_id: 'thread' }, unexpected));
@@ -165,10 +168,15 @@ test('detached status reads exact owned stored thread and latest turn, never res
   assert.equal(report.status, 'unknown');
   assert.equal(report.agy_recovery_state, 'exact_terminal_observed');
   assert.equal(report.agy_observed_terminal_status, 'completed');
-  assert.equal(report.agy_reservation_state, 'active');
+  assert.equal(report.agy_reservation_state, 'uncertain');
   assert.ok(!result.content[0].text.includes('hidden'));
+  f.guard.lifecycle.pending.clear(); f.bridge.threads.clear();
+  const detached = await f.invoke('codex_status', { thread_ids: ['thread'] }, unexpected);
+  assert.deepEqual(JSON.parse(detached.content[0].text), [report]);
   assert.equal(f.records.get('r').turnId, 'turn');
   assert.deepEqual(f.calls.slice(2), [
+    ['thread/read', { threadId: 'thread', includeTurns: false }],
+    ['thread/turns/list', { threadId: 'thread', limit: 1, sortDirection: 'desc', itemsView: 'notLoaded' }],
     ['thread/read', { threadId: 'thread', includeTurns: false }],
     ['thread/turns/list', { threadId: 'thread', limit: 1, sortDirection: 'desc', itemsView: 'notLoaded' }]
   ]);
