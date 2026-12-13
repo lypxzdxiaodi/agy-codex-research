@@ -12,18 +12,28 @@ const validId = id => typeof id === 'string' && id.length > 0 && id.length <= 51
 const fail = () => { throw Error('Codex session authorization unavailable.'); };
 
 export class BridgeStartGuard {
-  constructor(bridge, policy, reservations) {
+  constructor(bridge, policy, reservations, { userPresenter = null } = {}) {
     this.bridge = bridge;
     this.policy = policy;
     this.lifecycle = new DispatchLifecycle(reservations);
     this.context = new AsyncLocalStorage();
-    this.requests = new OwnedServerRequests(bridge, this.lifecycle);
+    this.requests = new OwnedServerRequests(bridge, this.lifecycle, { presenter: userPresenter });
     const pendingFor = bridge.pendingFor.bind(bridge);
     bridge.pendingFor = id => this.requests.visible(pendingFor(id));
     const respond = bridge.respond.bind(bridge);
     bridge.respond = (id, input) => {
-      this.requests.verify(this.context.getStore()?.reply, id, input);
-      return respond(id, input);
+      const ctx = this.context.getStore(), scope = ctx?.reply;
+      if (!scope || ctx.authorized.conversationId !== scope.conversationId) fail();
+      let sent;
+      // Recheck revision and exact live ownership immediately before forwarding.
+      // The pinned respond() sends its RPC synchronously before returning its promise.
+      this.policy.mutate(scope.conversationId, p => {
+        if (!p.observed || p.revision !== ctx.authorized.revision) fail();
+        this.requests.verify(scope, id, input);
+        sent = respond(id, input);
+        return p;
+      });
+      return sent;
     };
     const app = bridge.app;
     const call = app.call.bind(app);
@@ -130,13 +140,17 @@ export class BridgeStartGuard {
   async reply(ctx, args, handler, extra) {
     const { conversationId, revision } = ctx.authorized;
     let scope;
+    const promptUser = args.decision === undefined && args.answers === undefined;
     this.policy.mutate(conversationId, p => {
       if (!p.observed || p.revision !== revision) fail();
-      scope = this.requests.admit(conversationId, args);
+      scope = promptUser ? this.requests.beginPrompt(conversationId, args) : this.requests.admit(conversationId, args);
       return p;
     });
     try {
-      const result = await this.context.run({ ...ctx, reply: scope }, () => handler(args, ...extra));
+      // No policy lock is held while the user is deciding. A mode/revision
+      // change or withdrawn request invalidates the response at send time.
+      const input = promptUser ? { ...args, ...await this.requests.confirm(scope) } : args;
+      const result = await this.context.run({ ...ctx, reply: scope }, () => handler(input, ...extra));
       if (!scope.sent) fail();
       const report = JSON.parse(result.content[0].text), id = scope.record.threadId;
       if (report?.thread_id !== id) fail();

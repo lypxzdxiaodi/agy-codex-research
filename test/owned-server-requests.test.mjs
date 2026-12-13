@@ -4,12 +4,12 @@ import { OwnedServerRequests } from '../src/owned-server-requests.mjs';
 
 const approval = 'item/commandExecution/requestApproval';
 const question = 'item/tool/requestUserInput';
-function fixture(phase = 'running') {
+function fixture(phase = 'running', presenter = null) {
   const errors = [], reservation = { id: 'reservation', conversationId: 'A', threadId: 'thread', turnId: 'turn' };
   const p = { reservation, phase }, active = { ...reservation, uncertain: false };
   const bridge = { changed() {}, requests: new Map(), threads: new Map(), app: { respondError(id) { errors.push(id); } } };
   const lifecycle = { pending: new Map([[reservation.id, p]]), reservations: { owned: () => ({ active }) } };
-  const gate = new OwnedServerRequests(bridge, lifecycle);
+  const gate = new OwnedServerRequests(bridge, lifecycle, { presenter });
   let next = 0;
   const receive = (method = approval, params = {}, rawId = 1) => gate.receive(rawId, method,
     { threadId: 'thread', turnId: 'turn', itemId: 'item', ...params }, (rawId, method, params) => {
@@ -50,4 +50,53 @@ test('early requests are hidden until exact turn binding; mismatched candidates 
   const id = f.visible()[1].request_id;
   assert.throws(() => f.gate.admit('A', { request_id: id, answers: { color: 'red' } }));
   assert.throws(() => f.gate.admit('A', { request_id: id, decision: 'decline' }));
+});
+
+test('ID-only request can obtain a single exact trusted response; direct model replies remain denied', async () => {
+  const f = fixture('running', async prompt => {
+    assert.equal(prompt.kind, 'command'); assert.equal(prompt.request.command, 'echo test');
+    assert.equal(prompt.conversationId, 'A'); assert.equal(prompt.turnId, 'turn');
+    return { decision: 'accept' };
+  });
+  f.receive(approval, { command: 'echo test', cwd: '/project' });
+  const request_id = f.visible()[0].request_id;
+  assert.throws(() => f.gate.beginPrompt('B', { request_id }));
+  assert.throws(() => f.gate.beginPrompt('A', { request_id, decision: 'accept' }));
+  assert.throws(() => f.gate.admit('A', { request_id, decision: 'accept' }));
+  const scope = f.gate.beginPrompt('A', { request_id });
+  const input = await f.gate.confirm(scope);
+  assert.deepEqual(input, { decision: 'accept' });
+  await assert.rejects(f.gate.confirm(scope));
+  assert.throws(() => f.gate.verify(scope, request_id, { decision: 'acceptForSession' }));
+  f.gate.verify(scope, request_id, input);
+  assert.throws(() => f.gate.verify(scope, request_id, input));
+});
+test('pending user dialog is exclusive and withdrawn or mutated requests cannot be answered', async () => {
+  let release;
+  const f = fixture('running', () => new Promise(resolve => { release = resolve; }));
+  f.receive(approval, { command: 'echo first', cwd: '/project' });
+  f.receive(approval, { command: 'echo second', cwd: '/project' }, 2);
+  const [a,b] = f.visible().map(x => x.request_id);
+  const scope = f.gate.beginPrompt('A', { request_id: a });
+  const waiting = f.gate.confirm(scope);
+  assert.throws(() => f.gate.beginPrompt('A', { request_id: b }));
+  f.bridge.requests.delete(a); release({ decision: 'accept' });
+  await assert.rejects(waiting);
+  const next = f.gate.beginPrompt('A', { request_id: b });
+  const waiting2 = f.gate.confirm(next);
+  next.record.params.command = 'changed'; release({ decision: 'accept' });
+  await assert.rejects(waiting2);
+});
+test('trusted question answers cannot be substituted or obtained without a presenter', async () => {
+  const params = { questions: [{ id: 'color', question: 'Color?', options: [{ label: 'red' }, { label: 'blue' }] }] };
+  const f = fixture('running', async () => ({ answers: { color: 'blue' } }));
+  f.receive(question, params);
+  const request_id = f.visible()[0].request_id;
+  assert.throws(() => f.gate.admit('A', { request_id, answers: { color: 'red' } }));
+  const scope = f.gate.beginPrompt('A', { request_id });
+  const input = await f.gate.confirm(scope);
+  assert.throws(() => f.gate.verify(scope, request_id, { answers: { color: 'red' } }));
+  f.gate.verify(scope, request_id, input);
+  const g = fixture(); g.receive(question, params);
+  assert.throws(() => g.gate.beginPrompt('A', { request_id: g.visible()[0].request_id }));
 });

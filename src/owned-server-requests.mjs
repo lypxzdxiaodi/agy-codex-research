@@ -1,5 +1,6 @@
 // Internal correlation for modern App Server requests; no approval authority.
 import { randomUUID } from 'node:crypto';
+import { userPrompt, userResponse } from './local-user-prompt.mjs';
 
 const approvals = new Set(['item/commandExecution/requestApproval', 'item/fileChange/requestApproval', 'item/permissions/requestApproval']);
 const question = 'item/tool/requestUserInput';
@@ -7,7 +8,12 @@ const valid = v => typeof v === 'string' && v.length > 0 && v.length <= 512 && !
 const fail = () => { throw Error('Codex session authorization unavailable.'); };
 
 export class OwnedServerRequests {
-  constructor(bridge, lifecycle) { this.bridge = bridge; this.lifecycle = lifecycle; }
+  #issued = new WeakSet();
+  #confirmed = new WeakMap();
+  #busy = false;
+  constructor(bridge, lifecycle, { presenter = null } = {}) {
+    this.bridge = bridge; this.lifecycle = lifecycle; this.presenter = presenter;
+  }
   live(record, early = false) {
     const s = record?.agyScope, p = this.lifecycle.pending.get(s?.reservationId);
     if (!p || p.reservation.threadId !== record.threadId || p.reservation.conversationId !== s.conversationId) return false;
@@ -40,20 +46,62 @@ export class OwnedServerRequests {
       }
     }
   }
-  // Negative approvals only. A dispatch receipt proves neither affirmative
-  // user approval nor user authorship of answers. Never grant permissions.
-  admit(conversationId, args) {
-    if (!valid(args?.request_id) || !['decline', 'cancel'].includes(args.decision) || args.answers !== undefined) fail();
-    const record = this.bridge.requests.get(args.request_id), s = record?.agyScope;
-    if (!s || s.conversationId !== conversationId || !approvals.has(record.method) || !this.live(record)) fail();
+  ownedRecord(conversationId, requestId) {
+    if (!valid(requestId)) fail();
+    const record = this.bridge.requests.get(requestId), s = record?.agyScope;
+    if (!s || s.conversationId !== conversationId || !this.live(record)) fail();
     const active = this.lifecycle.reservations.owned(conversationId, record.threadId).active;
     if (!active || active.uncertain || active.id !== s.reservationId || active.turnId !== s.turnId) fail();
+    return record;
+  }
+  // Model-callable negative replies only. A receipt is not affirmative user
+  // approval, and a model must never provide the user's answers.
+  admit(conversationId, args) {
+    if (!['decline', 'cancel'].includes(args?.decision) || args.answers !== undefined) fail();
+    const record = this.ownedRecord(conversationId, args.request_id);
+    if (!approvals.has(record.method)) fail();
     return { record, requestId: args.request_id, decision: args.decision, conversationId };
   }
+  // An ID-only call can request a native user dialog, not choose its result.
+  // The presenter is injected by the trusted launcher, never selected by MCP.
+  beginPrompt(conversationId, args) {
+    if (typeof this.presenter !== 'function' || this.#busy || args?.decision !== undefined || args?.answers !== undefined) fail();
+    const record = this.ownedRecord(conversationId, args?.request_id);
+    const descriptor = userPrompt(record, args.request_id);
+    const scope = { record, requestId: args.request_id, conversationId, descriptor,
+      snapshot: JSON.stringify(record.params), binding: JSON.stringify(record.agyScope),
+      rawId: record.rawId, method: record.method, sent: false };
+    this.#issued.add(scope);
+    return scope;
+  }
+  currentPrompt(scope) {
+    if (this.ownedRecord(scope.conversationId, scope.requestId) !== scope.record ||
+        JSON.stringify(scope.record.params) !== scope.snapshot ||
+        JSON.stringify(scope.record.agyScope) !== scope.binding ||
+        scope.record.rawId !== scope.rawId || scope.record.method !== scope.method) fail();
+  }
+  async confirm(scope) {
+    if (!this.#issued.delete(scope) || this.#busy) fail();
+    this.currentPrompt(scope);
+    this.#busy = true;
+    try {
+      const input = userResponse(scope.descriptor, await this.presenter(structuredClone(scope.descriptor)));
+      this.currentPrompt(scope);
+      this.#confirmed.set(scope, JSON.stringify(input));
+      return structuredClone(input);
+    } finally { this.#busy = false; }
+  }
   verify(scope, requestId, input) {
-    if (!scope || scope.requestId !== requestId || scope.decision !== input?.decision || scope.sent) fail();
-    const current = this.admit(scope.conversationId, { request_id: requestId, ...input });
-    if (current.record !== scope.record) fail();
+    if (!scope || scope.requestId !== requestId || scope.sent) fail();
+    if (this.#confirmed.has(scope)) {
+      this.currentPrompt(scope);
+      if (this.#confirmed.get(scope) !== JSON.stringify({ decision: input?.decision, answers: input?.answers })) fail();
+      this.#confirmed.delete(scope);
+    } else {
+      if (scope.decision !== input?.decision) fail();
+      const current = this.admit(scope.conversationId, { request_id: requestId, ...input });
+      if (current.record !== scope.record) fail();
+    }
     scope.sent = true;
   }
 }

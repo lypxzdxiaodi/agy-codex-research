@@ -29,7 +29,8 @@ test('assembled guarded server executes original run/review callbacks with real 
     "import { SessionPolicy } from './research-governance/session-policy.mjs';",
     "import { WorkspaceReservations } from './research-governance/workspace-reservations.mjs';",
     'const policy = new SessionPolicy();',
-    'const guard = new BridgeStartGuard(bridge, policy, new WorkspaceReservations(policy));',
+    // Test-only presenter, deliberately not the real Windows dialog.
+    "const guard = new BridgeStartGuard(bridge, policy, new WorkspaceReservations(policy), { userPresenter: async p => p.kind === 'command' ? { decision: 'accept' } : { answers: { color: 'fixture-user-answer' } } });",
     'const registerGuardedTool = (name, config, handler) => server.registerTool(name, config, guard.wrap(name, handler));',
     'const json = '
   ].join('\n'));
@@ -162,6 +163,15 @@ test('assembled guarded server executes original run/review callbacks with real 
     denied(await call('codex_respond', issue('codex_respond', { request_id, decision: 'decline' })));
     policy.setMode(A, 'hybrid', rev + 1);
   }
+  const approved = success(await call('codex_run', issue('codex_run', { thread_id: tid, prompt: 'approve', wait_seconds: 2 })));
+  assert.equal(approved.status, 'waitingForInput');
+  const approveId = approved.pending_requests[0].request_id;
+  denied(await call('codex_respond', issue('codex_respond', { request_id: approveId }, B)));
+  denied(await call('codex_respond', issue('codex_respond', { request_id: approveId, decision: 'accept' })));
+  const confirmed = success(await call('codex_respond', issue('codex_respond', { request_id: approveId, wait_seconds: 2 })));
+  assert.equal(confirmed.status, 'completed'); assert.equal(confirmed.latest_message, 'decision=accept');
+  assert.equal(confirmed.agy_reservation_state, 'none');
+  denied(await call('codex_respond', issue('codex_respond', { request_id: approveId })));
   const question = success(await call('codex_run', issue('codex_run', { thread_id: tid, prompt: 'ask', wait_seconds: 2 })));
   assert.equal(question.status, 'waitingForInput');
   denied(await call('codex_respond', issue('codex_respond', { request_id: question.pending_requests[0].request_id, answers: { color: 'red' } })));
@@ -170,4 +180,11 @@ test('assembled guarded server executes original run/review callbacks with real 
   assert.equal(questionActive.turnId, question.turn_id);
   const cancel = success(await call('codex_interrupt', issue('codex_interrupt', { thread_id: tid })));
   await awaitInterrupted(cancel, questionActive);
+  const q2 = success(await call('codex_run', issue('codex_run', { thread_id: tid, prompt: 'ask', wait_seconds: 2 })));
+  assert.equal(q2.status, 'waitingForInput');
+  const questionId = q2.pending_requests[0].request_id;
+  denied(await call('codex_respond', issue('codex_respond', { request_id: questionId, answers: { color: 'red' } })));
+  const answered = success(await call('codex_respond', issue('codex_respond', { request_id: questionId, wait_seconds: 2 }, A, true)));
+  assert.equal(answered.status, 'completed'); assert.equal(answered.latest_message, 'answer=fixture-user-answer');
+  assert.equal(answered.agy_reservation_state, 'none');
 });

@@ -94,11 +94,17 @@
           "run": 49139182604,
           "result": "success",
           "scope": "All 8 jobs passed; scoped respond regression and asynchronous interrupt/terminal retention tests; no production or desktop activation"
+        },
+        {
+          "commit": "6c89a35682ada9c028e60f9529420acd5e99b98b",
+          "run": 49145680180,
+          "result": "success",
+          "scope": "All 8 CI jobs passed; local presenter request/response validation; real Windows dialog not exercised, no production activation"
         }
       ],
-      "next": "Verify local user presenter CI. Wire request-id-only codex_respond initiation to trusted presenter, with exact owned live request/revision rechecks before and after dialog, reject model-provided affirmative decisions/answers, duplicate/stale/withdrawn prompts; add actual guarded bridge fixture. Then restart reconciliation, cancellation and production assembly/host integration. Verify Windows native GUI in desktop smoke; no positive grants on unsupported/headless hosts.",
+      "next": "Verify guarded local-confirmation integration CI. Add regression for revision change during user confirmation (including withdrawal/cancel and cross-session races), verify exact real Windows GUI behavior during desktop smoke, then persistent restart reconciliation, cancellation handling and guarded production assembly/host integration. Keep positive approvals disabled for unsupported/headless hosts and unsupported approval types; no app-only visibility authority.",
       "remaining": [
-        "Regression-fix CI 49139182604 passed all eight jobs. Windows local presenter and strict request/response validation implemented as a staged module; not wired to bridge yet, no actual desktop test.",
+        "Local presenter CI 49145680180 passed all eight jobs. ID-only codex_respond is now wired in the staged guard with injected trusted presenter, exact owned live request/revision rechecks and one-use confirmation. Expanded assembled fake-presenter integration and root tests pending CI. Production launcher not wired; actual Windows GUI not tested.",
         "Verify actual eager/lazy payload and overwrite behavior, including whether the host preserves the reserved field and whether it can be kept out of model-visible output; current fixture only models object-valued Arguments. Fail closed for unsupported forms.",
         "Guarded fixture allows explicit owned status/wait and negative approval replies in either mode, exact live interrupt in either mode, exact live steer only in hybrid. Modern requests are correlated with reservation/thread/turn; positive approvals and question answers remain blocked pending a trusted explicit user channel. Legacy requests, restart reconciliation, thread listing, worktree, compact and cancellation notifications remain blocked. Production launcher and hook not enabled.",
         "Guarded fixture correlates exact start/turn RPC and persistent reservation; status annotates active/uncertain/none without automatically releasing on exit. Control RPC requires exact owned live turn. Missing trusted affirmative approval/question responses, restart reconciliation, and host integration. Cannot constrain native Gemini or external writers."

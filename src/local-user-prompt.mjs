@@ -27,7 +27,7 @@ export function userPrompt(record, requestId) {
   if (record.method !== QUESTION || !Array.isArray(p.questions) || p.questions.length < 1 || p.questions.length > 3) fail();
   const ids = new Set();
   for (const q of p.questions) {
-    if (!object(q) || !key(q.id) || ids.has(q.id) || !plain(q.question) ||
+    if (!object(q) || !key(q.id) || ids.has(q.id) || q.isSecret === true || !plain(q.question) ||
         (q.options != null && (!Array.isArray(q.options) || q.options.length > 16 ||
           q.options.some(o => !object(o) || !plain(o.label, 512)) || new Set(q.options.map(o => o.label)).size !== q.options.length)) ||
         (!q.options?.length && q.isOther !== true)) fail();
@@ -97,7 +97,7 @@ $ok.DialogResult = 'OK'
 [void]$bottom.Controls.Add($answer); [void]$bottom.Controls.Add($label); [void]$bottom.Controls.Add($buttons)
 [void]$f.Controls.Add($details); [void]$f.Controls.Add($bottom)
 $f.CancelButton = $cancel
-$f.Add_Shown({ $cancel.Focus() })
+$f.Add_Shown({ [void]$cancel.Focus() })
 try {
   if ($f.ShowDialog() -ne [Windows.Forms.DialogResult]::OK) { exit 1 }
   if ($p.kind -eq 'question') {

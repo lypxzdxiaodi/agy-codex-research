@@ -24,6 +24,7 @@ test('question answers require exact user-filled IDs and offered options unless 
     assert.throws(() => userResponse(p, { answers: a }));
   assert.throws(() => userPrompt(record(question, { questions: [questions[0], questions[0]] }), 'request'));
   assert.throws(() => userPrompt(record(question, { questions: [{ id: '__proto__', question: 'x', isOther: true }] }), 'request'));
+  assert.throws(() => userPrompt(record(question, { questions: [{ ...questions[0], isSecret: true }] }), 'request'));
 });
 test('non-Windows desktop presenter fails closed without launching anything', { skip: process.platform === 'win32' }, async () => {
   await assert.rejects(windowsUserPresenter({ kind: 'command' }));
