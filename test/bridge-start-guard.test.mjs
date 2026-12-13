@@ -1,0 +1,68 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { BridgeStartGuard } from '../src/bridge-start-guard.mjs';
+
+function fixture() {
+  const calls = [], records = new Map(), app = {
+    handlers: { onNotification() {}, onExit() {}, onServerRequest() { calls.push(['request']); } },
+    respondError() { calls.push(['reject']); },
+    async call(method, params) {
+      calls.push([method, params]);
+      if (method === 'thread/start') return { thread: { id: 'thread' }, cwd: params.cwd };
+      if (method === 'thread/resume') return { thread: { id: params.threadId }, cwd: params.cwd };
+      if (method === 'turn/start' || method === 'review/start') {
+        app.handlers.onNotification('turn/completed', { threadId: params.threadId, turn: { id: 'turn', status: 'completed' } });
+        return { turn: { id: 'turn' }, reviewThreadId: params.threadId };
+      }
+      throw Error('unexpected method');
+    }
+  };
+  const bridge = { app, defaults: { sandbox: 'workspace-write', approval: 'on-request' }, threads: new Map() };
+  const reservations = {
+    reserve(a) { const r = { id: 'r', threadId: a.threadId, turnId: null, workspace: { cwd: '/canonical' } }; records.set(r.id, r); return { ...r }; },
+    bindThread(id, threadId) { const r = records.get(id); r.threadId = threadId; return { ...r }; },
+    bindTurn(id, threadId, turnId) { const r = records.get(id); assert.equal(r.threadId, threadId); r.turnId = turnId; return { ...r }; },
+    settle(id, threadId, turnId, status) { assert.equal(records.get(id).turnId, turnId); assert.equal(status, 'completed'); records.delete(id); },
+    markUncertain(id) { records.get(id).uncertain = true; }
+  };
+  const guard = new BridgeStartGuard(bridge, {}, reservations);
+  const invoke = (name, args, handler) => guard.context.run({ used: false, authorized: { conversationId: 'session', revision: 1,
+    message: { params: { name, arguments: args } } } }, () => guard.wrap(name, handler)(args));
+  return { app, bridge, guard, invoke, calls, records };
+}
+
+test('guarded start and inline review bind exact RPC responses and forward canonical cwd', async () => {
+  for (const name of ['codex_run', 'codex_review']) {
+    const { invoke, app, calls, records } = fixture();
+    const result = await invoke(name, { cwd: '/alias' }, async args => {
+      assert.equal(args.cwd, '/canonical');
+      const r = await app.call('thread/start', { cwd: args.cwd, sandbox: name === 'codex_review' ? 'read-only' : 'workspace-write' });
+      await app.call(name === 'codex_review' ? 'review/start' : 'turn/start', { threadId: r.thread.id, delivery: 'inline' });
+      return 'ok';
+    });
+    assert.equal(result, 'ok'); assert.equal(records.size, 0);
+    if (name === 'codex_run') assert.equal(calls[1][1].cwd, '/canonical');
+  }
+});
+
+test('missing context, unsafe policy, wrong thread, unknown RPC and exit fail closed', async () => {
+  const f = fixture();
+  await assert.rejects(f.guard.wrap('codex_run', () => {})({ cwd: '/alias' }));
+  await assert.rejects(f.invoke('codex_run', { cwd: '/alias', approval: 'never' }, () => {}));
+  await assert.rejects(f.app.call('thread/start', {}));
+  assert.equal(f.records.size, 0); assert.equal(f.calls.length, 0);
+  await assert.rejects(f.invoke('codex_run', { thread_id: 'owned' }, async () => {
+    await f.app.call('thread/resume', { threadId: 'owned' });
+    await f.app.call('turn/start', { threadId: 'foreign' });
+  }));
+  assert.equal(f.calls.length, 1); assert.equal(f.calls[0][1].cwd, '/canonical');
+  assert.equal(f.records.get('r').uncertain, true);
+  const g = fixture();
+  await assert.rejects(g.invoke('codex_run', { thread_id: 'owned' }, async () => {
+    g.app.handlers.onExit(); await g.app.call('turn/start', { threadId: 'owned' });
+  }));
+  assert.equal(g.calls.length, 0); assert.equal(g.records.get('r').uncertain, true);
+  g.bridge.threads.set('review', { approval: 'never' });
+  g.app.handlers.onServerRequest(1, 'approval', { threadId: 'review' });
+  assert.deepEqual(g.calls, [['reject']]);
+});

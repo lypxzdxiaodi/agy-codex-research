@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.2.0-dev
+- Add guarded start integration over original SDK callbacks and pinned Bridge RPC lifecycle, with exact canonical cwd and inline-review correlation. Isolated local tests 2/2; assembled fake-Codex fixture pending CI. Prior lifecycle CI 49114199249 all 8 jobs passed. Production launcher and hook unchanged.
 - Propagate consumed policy revision into staged admission and add lifecycle coordinator with canonical cwd forwarding, exact RPC response correlation and bounded early terminal buffering. Local isolated fixtures 4/4; real-store integration added for CI. Reservation CI 49108412063 passed all 8 jobs. No active bridge or hook wiring.
 - Stage persistent global workspace exclusion and thread/turn ownership with revision-checked admission and exact terminal settlement; local tests 5/5 including independent-process contention. No active bridge integration or automatic crash recovery. Canonical workspace CI 49103055775 passed all 8 jobs.
 - Stage canonical workspace identity and overlap checks, including symlink escape, nested repositories and linked worktrees; local tests 4/4. No persistent lock or active admission yet. Transport CI 49102702379 and actual installed SDK fixture CI 49102828085 both passed all 8 jobs.

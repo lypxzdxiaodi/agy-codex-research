@@ -1,0 +1,102 @@
+// Assembled POSIX CI only: original pinned server schemas and handlers, real SDK
+// and Bridge/AppServer, offline fake Codex. Never changes production entrypoint.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { SessionPolicy } from './session-policy.mjs';
+import { WorkspaceReservations } from './workspace-reservations.mjs';
+import { authorizeHook, RECEIPT_KEY } from './dispatch-boundary.mjs';
+
+const A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+
+test('assembled guarded server executes original run/review callbacks with real SDK and fake Codex', { timeout: 25000 }, async t => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-bridge-'));
+  const cwd = fs.realpathSync.native(base), state = path.join(cwd, 'state');
+  const policy = new SessionPolicy(state), reservations = new WorkspaceReservations(policy);
+  for (const id of [A, B]) { policy.observe(id, cwd); policy.setMode(id, 'hybrid', 0); }
+  const fixture = path.resolve('guarded-test-server.mjs');
+  let source = fs.readFileSync('server.mjs', 'utf8');
+  const once = (a, b) => { assert.equal(source.split(a).length, 2, 'pinned server anchor changed'); source = source.replace(a, b); };
+  assert.equal(source.split('server.registerTool(').length, 12);
+  source = source.replaceAll('server.registerTool(', 'registerGuardedTool(');
+  once('const json = ', [
+    "import { BridgeStartGuard } from './research-governance/bridge-start-guard.mjs';",
+    "import { SessionPolicy } from './research-governance/session-policy.mjs';",
+    "import { WorkspaceReservations } from './research-governance/workspace-reservations.mjs';",
+    'const policy = new SessionPolicy();',
+    'const guard = new BridgeStartGuard(bridge, policy, new WorkspaceReservations(policy));',
+    'const registerGuardedTool = (name, config, handler) => server.registerTool(name, config, guard.wrap(name, handler));',
+    'const json = '
+  ].join('\n'));
+  once('await server.connect(new StdioServerTransport());', 'await server.connect(guard.transport(new StdioServerTransport()));');
+  fs.writeFileSync(fixture, source, { flag: 'wx' });
+  const fake = path.resolve('test/fake-codex.mjs'); fs.chmodSync(fake, 0o755);
+  const child = spawn(process.execPath, [fixture], { env: { ...process.env,
+    AGY_RESEARCH_SESSION_HOME: state, CODEX_BIN: fake, CODEX_SANDBOX: 'workspace-write',
+    CODEX_APPROVAL: 'on-request', CODEX_WAIT_SECONDS: '2', CODEX_RPC_TIMEOUT_MS: '5000' } });
+  const pending = new Map(); let seq = 0, buffer = '', stderr = '';
+  child.stderr.setEncoding('utf8'); child.stderr.on('data', s => { stderr += s; });
+  child.stdout.setEncoding('utf8'); child.stdout.on('data', s => {
+    buffer += s; let n;
+    while ((n = buffer.indexOf('\n')) >= 0) {
+      const reply = JSON.parse(buffer.slice(0, n)); buffer = buffer.slice(n + 1);
+      const p = pending.get(reply.id);
+      if (p) { pending.delete(reply.id); p.resolve(reply); }
+    }
+  });
+  const exited = new Promise(resolve => child.once('exit', resolve));
+  child.on('exit', () => { for (const p of pending.values()) p.reject(Error('fixture exited: ' + stderr)); pending.clear(); });
+  t.after(async () => {
+    child.stdin.end(); child.kill(); await exited;
+    fs.rmSync(fixture, { force: true }); fs.rmSync(base, { recursive: true, force: true });
+  });
+  const write = obj => child.stdin.write(JSON.stringify({ jsonrpc: '2.0', ...obj }) + '\n');
+  const request = (method, params) => new Promise((resolve, reject) => {
+    const id = ++seq; pending.set(id, { resolve, reject }); write({ id, method, params });
+  });
+  const call = (name, args) => request('tools/call', { name, arguments: args });
+  const issue = (name, args, session = A, lazy = false) => {
+    const hook = authorizeHook(policy, { hookEventName: 'PreToolUse', conversationId: session, toolCall: {
+      id: 'fixture-' + (++seq), name: lazy ? 'call_mcp_tool' : 'mcp_codex_bridge_' + name,
+      args: lazy ? { ServerName: 'codex_bridge', ToolName: name, Arguments: args } : args
+    } });
+    assert.equal(hook.decision, 'allow');
+    return lazy ? hook.overwrite.Arguments : { ...args, ...hook.overwrite };
+  };
+  const success = r => {
+    assert.ok(r.result && !r.result.isError, JSON.stringify(r) + stderr);
+    return JSON.parse(r.result.content[0].text);
+  };
+  const denied = r => assert.ok(r.error || r.result?.isError, JSON.stringify(r));
+  assert.ok((await request('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'fixture', version: '0.1.0' } })).result);
+  write({ method: 'notifications/initialized' });
+  const run = { cwd, prompt: 'echo guarded', wait_seconds: 2 };
+  denied(await call('codex_run', run));
+  denied(await call('codex_run', issue('codex_run', { ...run, prompt: 7 })));
+  assert.equal(reservations.read().active.length, 0);
+  const receipt = issue('codex_run', run);
+  const reply = await call('codex_run', receipt), report = success(reply);
+  assert.equal(report.status, 'completed');
+  assert.ok(!JSON.stringify(reply).includes(receipt[RECEIPT_KEY].nonce));
+  assert.equal(reservations.read().active.length, 0);
+  const thread = reservations.read().owners[0].threadId;
+  assert.equal(reservations.owned(A, thread).workspace.cwd, cwd);
+  denied(await call('codex_run', receipt));
+  denied(await call('codex_run', issue('codex_run', { thread_id: thread, prompt: 'echo denied' }, B)));
+  const next = success(await call('codex_run', issue('codex_run', { thread_id: thread, prompt: 'echo continued', wait_seconds: 2 }, A, true)));
+  assert.equal(next.status, 'completed'); assert.equal(reservations.read().owners.length, 1);
+  const review = success(await call('codex_review', issue('codex_review', { cwd, wait_seconds: 2 })));
+  assert.equal(review.status, 'completed'); assert.equal(reservations.read().owners.length, 2);
+  assert.equal(reservations.read().active.length, 0);
+  denied(await call('codex_status', {}));
+  const slow = success(await call('codex_run', issue('codex_run', { cwd, prompt: 'slow', wait_seconds: 0 })));
+  assert.equal(slow.status, 'inProgress');
+  const pendingStart = reservations.read().active[0]; assert.ok(pendingStart.turnId);
+  policy.setMode(A, 'native', 1);
+  denied(await call('codex_run', issue('codex_run', run, B)));
+  assert.equal(reservations.read().active[0].id, pendingStart.id);
+});

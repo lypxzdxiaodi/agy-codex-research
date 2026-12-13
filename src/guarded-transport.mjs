@@ -47,6 +47,9 @@ export class GuardedTransport {
     } catch { return this.reject(message); }
     // Never pass the original raw message to the SDK; its parser may discard the
     // receipt. The authorization callback supplies the already stripped request.
+    return this.forward(authorized, extra);
+  }
+  forward(authorized, extra) {
     return this.onmessage?.(authorized.message, extra);
   }
 }
