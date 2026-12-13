@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { workspaceFor, workspacesConflict } from './canonical-workspace.mjs';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -158,6 +159,27 @@ export class WorkspaceReservations {
       s.active = s.active.filter(x => x !== r);
       return r;
     });
+  }
+  // Internal recovery coordinator only. Must be called after a trusted local
+  // confirmation and fresh read-only terminal observation of this exact
+  // snapshot. Both policy and reservation are checked under their locks.
+  settleRecovered({ conversationId, revision, snapshot, status }) {
+    if (!snapshot?.active || !terminal.has(status)) fail();
+    let settled;
+    this.policy.mutate(conversationId, p => {
+      if (!p.observed || p.revision !== revision) fail();
+      settled = this.transaction(s => {
+        const owner = s.owners.find(o => o.conversationId === p.id && o.threadId === snapshot.threadId);
+        const active = s.active.find(r => r.threadId === snapshot.threadId);
+        if (!owner || !active || !active.uncertain || !active.turnId ||
+            active.processWitness?.exited !== true ||
+            !isDeepStrictEqual({ ...owner, active }, snapshot)) fail();
+        s.active = s.active.filter(r => r !== active);
+        return active;
+      });
+      return p;
+    });
+    return settled;
   }
   // Ownership is independent of mode; reconciliation may inspect owned work
   // when native. This lookup alone never authorizes a protocol operation.

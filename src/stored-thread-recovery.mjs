@@ -1,17 +1,59 @@
-// Read-only restart diagnostics for explicitly owned persisted threads.
-// No resumption, model invocation, history output, or reservation settlement.
+// Restart diagnostics and an internal, staged recovery coordinator.
+// No resumption, model invocation, history output, or model-facing settlement.
+// Only trusted local code may inject a confirmation presenter.
+import { isDeepStrictEqual } from 'node:util';
 const fail = () => { throw Error('Codex session authorization unavailable.'); };
 const terminal = new Set(['completed', 'failed', 'interrupted']);
 const runtime = new Set(['notLoaded', 'idle', 'active', 'systemError']);
 const validId = v => typeof v === 'string' && v.length > 0 && v.length <= 512 && !/[\s\0]/.test(v);
 
 export class StoredThreadRecovery {
-  constructor(policy, reservations, call) {
+  constructor(policy, reservations, call, { confirmRecovery = null } = {}) {
     this.policy = policy; this.reservations = reservations; this.call = call;
+    this.confirmRecovery = confirmRecovery;
+    this.settling = false;
   }
-  async inspect({ conversationId, revision, threadId }) {
+  async inspect(args) {
+    return (await this.#inspect(args)).report;
+  }
+  // Internal only; intentionally not wired to bridge or a model-callable tool.
+  async settle({ conversationId, revision, threadId }) {
+    if (typeof this.confirmRecovery !== 'function' || this.settling) fail();
+    const args = { conversationId, revision, threadId };
+    this.settling = true;
+    try {
+      const first = await this.#inspect(args);
+      const { report, snapshot } = first;
+      const active = snapshot.active;
+      if (!active?.uncertain || active.processWitness?.exited !== true ||
+          report.agy_recovery_state !== 'exact_terminal_observed') fail();
+      const status = report.agy_observed_terminal_status;
+      // The trusted presenter must show this exact scope and explicitly require
+      // confirmation that no descendants or other external writers remain.
+      // A completed turn and child exit alone cannot prove that condition.
+      const approved = await this.confirmRecovery(structuredClone({
+        conversationId: snapshot.conversationId, reservationId: active.id,
+        threadId: active.threadId, turnId: active.turnId, workspace: snapshot.workspace,
+        generation: active.processWitness.generation, status,
+        requiresExternalWritersStopped: true
+      }));
+      if (approved !== true) fail();
+      // Freshly query the exact same snapshot after the user decision. A mode
+      // cycle, new/latest turn, changed terminal status or reservation denies.
+      const fresh = await this.#inspect(args, snapshot);
+      if (fresh.report.agy_recovery_state !== 'exact_terminal_observed' ||
+          fresh.report.agy_observed_terminal_status !== status) fail();
+      this.reservations.settleRecovered({
+        conversationId: args.conversationId, revision: args.revision, snapshot, status
+      });
+      return { thread_id: active.threadId, turn_id: active.turnId,
+        agy_reservation_state: 'none', agy_recovery_state: 'explicitly_settled',
+        agy_observed_terminal_status: status };
+    } finally { this.settling = false; }
+  }
+  async #inspect({ conversationId, revision, threadId }, expected) {
     if (!validId(threadId)) fail();
-    let snapshot;
+    let snapshot = expected;
     // Revalidate exact ownership, captured revision and unchanged reservation
     // at each RPC boundary and after awaiting. Both modes permit diagnostics.
     const check = (action = () => undefined) => {
@@ -22,7 +64,7 @@ export class StoredThreadRecovery {
         if (owned.threadId !== threadId || owned.conversationId !== p.id ||
             (owned.active && (owned.active.threadId !== threadId || owned.active.conversationId !== p.id))) fail();
         if (!snapshot) snapshot = structuredClone(owned);
-        else if (JSON.stringify(snapshot) !== JSON.stringify(owned)) fail();
+        else if (!isDeepStrictEqual(snapshot, owned)) fail();
         result = action();
         return p;
       });
@@ -32,9 +74,9 @@ export class StoredThreadRecovery {
     const active = snapshot.active;
     const report = evidence => {
       check();
-      return { thread_id: threadId, turn_id: active?.turnId ?? null,
+      return { snapshot, report: { thread_id: threadId, turn_id: active?.turnId ?? null,
         status: 'unknown', agy_reservation_state: active ? (active.uncertain ? 'uncertain' : 'active') : 'none',
-        agy_recovery_state: evidence };
+        agy_recovery_state: evidence } };
     };
     if (!active) return report('no_active_reservation');
     if (!validId(active.turnId)) return report('unbound_turn');
@@ -53,6 +95,8 @@ export class StoredThreadRecovery {
     if (!terminal.has(latest.status)) return report('terminal_not_observed');
     // Persisted terminal evidence is advisory here, not permission to release.
     // Keep exclusion until a separate, explicitly scoped reconciliation step.
-    return { ...report('exact_terminal_observed'), agy_observed_terminal_status: latest.status };
+    const observed = report('exact_terminal_observed');
+    observed.report.agy_observed_terminal_status = latest.status;
+    return observed;
   }
 }

@@ -188,3 +188,64 @@ test('process generation evidence is exact, durable and never itself releases ex
   assert.equal(q.read().active[0].uncertain, true);
   assert.throws(() => q.reserve(input(b, cwd)));
 });
+
+test('explicit recovery requires witnessed exit, trusted consent, fresh exact history and CAS', async t => {
+  const { p, cwd, r } = setup(t), first = r.reserve(input(a, cwd));
+  const g = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+  r.bindThread(first.id, 'thread-a');
+  r.bindProcessGeneration(first.id, 'thread-a', g);
+  r.bindTurn(first.id, 'thread-a', 'turn-a');
+  r.markUncertain(first.id);
+  p.setMode(a, 'native', 1);
+  const q = new WorkspaceReservations(new SessionPolicy(p.base));
+  const args = { conversationId: a, revision: 2, threadId: 'thread-a' };
+  let latest = { id: 'turn-a', status: 'completed' };
+  let calls = [], prompts = [], confirm = async () => true;
+  const call = async method => {
+    calls.push(method);
+    return method === 'thread/read' ?
+      { thread: { id: 'thread-a', cwd, status: { type: 'notLoaded' } } } : { data: [latest] };
+  };
+  const c = new StoredThreadRecovery(q.policy, q, call, {
+    confirmRecovery: async scope => { prompts.push(scope); return confirm(scope); }
+  });
+  await assert.rejects(new StoredThreadRecovery(q.policy, q, call).settle(args));
+  await assert.rejects(c.settle({ ...args, conversationId: b, revision: 1 }));
+  assert.equal(calls.length, 0);
+  await assert.rejects(c.settle(args)); // no actual exit yet
+  assert.equal(prompts.length, 0);
+  q.recordProcessExit(first.id, 'thread-a', g);
+  confirm = async () => false;
+  await assert.rejects(c.settle(args));
+  assert.equal(q.read().active.length, 1);
+  confirm = async () => { latest = { id: 'different', status: 'completed' }; return true; };
+  await assert.rejects(c.settle(args));
+  assert.equal(q.read().active.length, 1);
+  latest = { id: 'turn-a', status: 'completed' };
+  confirm = async () => { p.setMode(a, 'hybrid', 2); p.setMode(a, 'native', 3); return true; };
+  await assert.rejects(c.settle(args));
+  assert.equal(q.read().active.length, 1);
+  const current = { ...args, revision: 4 };
+  const snap = q.owned(a, 'thread-a');
+  const forged = structuredClone(snap); forged.active.id = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+  assert.throws(() => q.settleRecovered({ ...current, snapshot: forged, status: 'completed' }));
+  assert.throws(() => q.settleRecovered({ ...args, snapshot: snap, status: 'completed' }));
+  assert.throws(() => q.reserve(input(b, cwd)));
+  confirm = async scope => {
+    assert.equal(scope.generation, g);
+    assert.equal(scope.reservationId, first.id);
+    assert.equal(scope.workspace.cwd, cwd);
+    assert.equal(scope.requiresExternalWritersStopped, true);
+    await assert.rejects(c.settle(current)); // only one confirmation in this coordinator
+    scope.reservationId = 'untrusted mutation'; // copy cannot alter actual CAS
+    return true;
+  };
+  calls = [];
+  const result = await c.settle(current);
+  assert.deepEqual(calls, ['thread/read', 'thread/turns/list', 'thread/read', 'thread/turns/list']);
+  assert.equal(result.agy_recovery_state, 'explicitly_settled');
+  assert.equal(q.owned(a, 'thread-a').active, null);
+  assert.throws(() => q.settleRecovered({ ...current, snapshot: snap, status: 'completed' }));
+  assert.ok(q.reserve(input(b, cwd)).id);
+  await assert.rejects(c.settle(current)); // no replay against another reservation
+});
