@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.2.0-dev
+- Add an internal short-lived single-use dispatch receipt primitive with policy revision, host call and exact raw argument binding; local tests cover rejection, replay and lock contention. Not connected to hooks or the bridge; no runtime security claim. CI pending.
 - Adopt an evidence-based development task register and dependency consistency test; record P1 hosted CI evidence and exact P2 next action. Extend planned runtime governance to task dependencies, scope revision, migration and handoff. No runtime governance feature or host UI is claimed by this change.
 - Scope root test discovery to governance tests; assembled bridge tests remain separate. Apply cross-spawn security override in assembled package and regenerate lock in CI before install; audit failures now fail CI. Exact resolved lock still requires verification and pinning before release.
 - Fix Windows Node 20 test discovery; adapt only assembled upstream test fixture initialization deadline for slower macOS runners; capture dependency audit diagnostics. Verification pending.

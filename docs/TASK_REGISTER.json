@@ -29,10 +29,11 @@
       ],
       "scope": "Session-scoped authorization and host hook integration. Default native; deny new dispatch without verified context; allow reconciliation of existing work.",
       "evidence": [],
-      "next": "Implement and test a short-lived, single-use dispatch authorization issued only from trusted host hook context, bound to observed conversation, policy revision and exact operation parameters. Test missing, mismatched, replayed, expired and disabled-state authorizations without paid model calls.",
+      "next": "Inspect CI for the receipt primitive commit. Then wire trusted PreToolUse context to issuance and the assembled bridge raw tools/call boundary to consumption; verify lazy/eager argument transport and prevent token exposure or bypass. Audit every mutating upstream tool, not only run/review/steer; bind thread ownership and workspace exclusion before P2 acceptance.",
       "remaining": [
-        "Verify official hook argument and output contracts; do not assume the hook can rewrite tool arguments.",
-        "Integrate authorization into assembled bridge and register hooks; prove both lazy/eager paths and no direct dispatch bypass.",
+        "Receipt primitive implemented; local isolated Node 22 tests 4/4 passed, full commit-specific CI pending. No runtime integration or host enforcement claimed.",
+        "Verify actual lazy/eager payload and overwrite behavior (official Hooks docs document overwrite); keep nonce out of model-visible results and fail closed if host cannot safely convey it.",
+        "Integrate authorization into assembled bridge and register hooks; prove both lazy/eager paths and no direct dispatch bypass. Audit codex_worktree, codex_respond and other mutating tools; protect reconciliation and ownership.",
         "Verify disabling, independent same-directory sessions, in-flight reconciliation and concurrent-write protection; inspect CI before acceptance."
       ]
     },
