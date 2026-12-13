@@ -1,0 +1,126 @@
+// A local desktop presenter, not a model tool or a proof of OS-user isolation.
+import { execFile } from 'node:child_process';
+import path from 'node:path';
+
+const COMMAND = 'item/commandExecution/requestApproval';
+const QUESTION = 'item/tool/requestUserInput';
+const fail = () => { throw Error('Local user confirmation unavailable.'); };
+const plain = (v, max = 4000) => typeof v === 'string' && v.length > 0 && v.length <= max;
+const object = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+const key = v => typeof v === 'string' && /^[A-Za-z0-9_.-]{1,128}$/.test(v) && !['__proto__', 'constructor', 'prototype'].includes(v);
+
+// Build the prompt from trusted App Server data, never model-proposed answers.
+// Initially support only ordinary one-shot command approvals and explicit
+// question answers. Network, extra permissions, policy amendments, and file
+// changes without a verified complete change preview require separate UI.
+export function userPrompt(record, requestId) {
+  const p = record.params, s = record.agyScope;
+  if (!object(p) || !s || !plain(requestId, 512)) fail();
+  const base = { requestId, conversationId: s.conversationId, threadId: record.threadId, turnId: s.turnId, method: record.method, request: structuredClone(p) };
+  if (Buffer.byteLength(JSON.stringify(base)) > 16384) fail();
+  if (record.method === COMMAND) {
+    if (!plain(p.command, 8192) || !plain(p.cwd, 4096) || p.networkApprovalContext != null ||
+        p.additionalPermissions != null || p.proposedExecpolicyAmendment != null || p.proposedNetworkPolicyAmendments != null ||
+        (p.availableDecisions != null && (!Array.isArray(p.availableDecisions) || !p.availableDecisions.includes('accept')))) fail();
+    return { ...base, kind: 'command' };
+  }
+  if (record.method !== QUESTION || !Array.isArray(p.questions) || p.questions.length < 1 || p.questions.length > 3) fail();
+  const ids = new Set();
+  for (const q of p.questions) {
+    if (!object(q) || !key(q.id) || ids.has(q.id) || !plain(q.question) ||
+        (q.options != null && (!Array.isArray(q.options) || q.options.length > 16 ||
+          q.options.some(o => !object(o) || !plain(o.label, 512)) || new Set(q.options.map(o => o.label)).size !== q.options.length)) ||
+        (!q.options?.length && q.isOther !== true)) fail();
+    ids.add(q.id);
+  }
+  return { ...base, kind: 'question' };
+}
+
+export function userResponse(prompt, result) {
+  if (!object(result)) fail();
+  if (prompt.kind === 'command') {
+    if (Object.keys(result).length !== 1 || result.decision !== 'accept') fail();
+    return { decision: 'accept' };
+  }
+  if (prompt.kind !== 'question' || Object.keys(result).length !== 1 || !object(result.answers)) fail();
+  const qs = prompt.request.questions;
+  if (Object.keys(result.answers).length !== qs.length) fail();
+  const entries = qs.map(q => {
+    if (!Object.hasOwn(result.answers, q.id)) fail();
+    const a = result.answers[q.id];
+    if (!plain(a) || (q.isOther !== true && !q.options?.some(o => o.label === a))) fail();
+    return [q.id, a];
+  });
+  return { answers: Object.fromEntries(entries) };
+}
+
+// Constant script: no request text is interpolated into executable code or
+// passed as a command-line argument. The child receives JSON on its own stdin.
+// Only an explicit click emits a response; close/cancel/timeout emits none.
+const SCRIPT = String.raw`
+$ErrorActionPreference = 'Stop'
+[Console]::InputEncoding = [Text.UTF8Encoding]::new($false)
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
+if (-not [Environment]::UserInteractive) { exit 1 }
+$p = [Console]::In.ReadToEnd() | ConvertFrom-Json
+$f = New-Object Windows.Forms.Form
+$f.Text = 'AGY Codex - explicit local user confirmation'
+$f.Width = 850; $f.Height = 680; $f.StartPosition = 'CenterScreen'
+$f.TopMost = $true
+$details = New-Object Windows.Forms.TextBox
+$details.Multiline = $true; $details.ReadOnly = $true
+$details.ScrollBars = 'Both'; $details.WordWrap = $false; $details.Dock = 'Fill'
+$details.Text = $p.display
+$bottom = New-Object Windows.Forms.Panel
+$bottom.Dock = 'Bottom'; $bottom.Height = 115
+$label = New-Object Windows.Forms.Label
+$label.Dock = 'Top'; $label.Height = 34
+$answer = New-Object Windows.Forms.TextBox
+$answer.Dock = 'Top'; $answer.Multiline = $true; $answer.Height = 40
+$answer.Visible = ($p.kind -eq 'question')
+if ($p.kind -eq 'question') {
+  $label.Text = 'Type JSON mapping each question id to your own answer string. Review all details before submitting.'
+} else {
+  $label.Text = 'Review the complete command and context. Approve only this single execution; no session grant.'
+}
+$buttons = New-Object Windows.Forms.FlowLayoutPanel
+$buttons.Dock = 'Bottom'; $buttons.Height = 34
+$cancel = New-Object Windows.Forms.Button
+$cancel.Text = 'Cancel'; $cancel.DialogResult = 'Cancel'
+$ok = New-Object Windows.Forms.Button
+$ok.AutoSize = $true
+if ($p.kind -eq 'question') { $ok.Text = 'Submit my answers' } else { $ok.Text = 'Approve once' }
+$ok.DialogResult = 'OK'
+[void]$buttons.Controls.Add($cancel); [void]$buttons.Controls.Add($ok)
+[void]$bottom.Controls.Add($answer); [void]$bottom.Controls.Add($label); [void]$bottom.Controls.Add($buttons)
+[void]$f.Controls.Add($details); [void]$f.Controls.Add($bottom)
+$f.CancelButton = $cancel
+$f.Add_Shown({ $cancel.Focus() })
+try {
+  if ($f.ShowDialog() -ne [Windows.Forms.DialogResult]::OK) { exit 1 }
+  if ($p.kind -eq 'question') {
+    [Console]::WriteLine($answer.Text)
+  } else { [Console]::WriteLine('{"decision":"accept"}') }
+} finally { $f.Dispose() }
+`;
+
+export async function windowsUserPresenter(prompt) {
+  if (process.platform !== 'win32' || !process.env.SystemRoot || !path.win32.isAbsolute(process.env.SystemRoot)) fail();
+  const exe = path.win32.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  // Escape formatting controls in displayed JSON, not in the actual request.
+  const display = JSON.stringify(prompt, null, 2).replace(/[\u061c\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g,
+    c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+  const encoded = Buffer.from(SCRIPT, 'utf16le').toString('base64');
+  const out = await new Promise((resolve, reject) => {
+    const child = execFile(exe, ['-NoLogo', '-NoProfile', '-NonInteractive', '-STA', '-EncodedCommand', encoded],
+      { windowsHide: true, timeout: 120000, maxBuffer: 65536, encoding: 'utf8' }, (err, stdout) => err ? reject(Error('Local user confirmation unavailable.')) : resolve(stdout));
+    child.stdin.on('error', () => {});
+    child.stdin.end(JSON.stringify({ kind: prompt.kind, display }));
+  });
+  try {
+    const result = JSON.parse(out);
+    return prompt.kind === 'question' ? { answers: result } : result;
+  } catch { return fail(); }
+}

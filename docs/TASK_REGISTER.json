@@ -88,11 +88,17 @@
           "run": 49126748871,
           "result": "failure",
           "scope": "1/8 jobs passed. Six root jobs: stale codex_respond deny assertion; Linux assembled fixture: interrupt acknowledgement returned waitingForInput before terminal notification. macOS assembled job passed. Not accepted."
+        },
+        {
+          "commit": "c462add3df45a5304d7ccf057bc79cad224447a7",
+          "run": 49139182604,
+          "result": "success",
+          "scope": "All 8 jobs passed; scoped respond regression and asynchronous interrupt/terminal retention tests; no production or desktop activation"
         }
       ],
-      "next": "Verify new regression-fix CI for respond receipt scoping and asynchronous interrupt settlement (all eight jobs required). If green, add trusted affirmative user approval and question-answer channel (never infer approval from receipt or model text), then persistent restart reconciliation, cancellation handling, and guarded production assembly/host integration.",
+      "next": "Verify local user presenter CI. Wire request-id-only codex_respond initiation to trusted presenter, with exact owned live request/revision rechecks before and after dialog, reject model-provided affirmative decisions/answers, duplicate/stale/withdrawn prompts; add actual guarded bridge fixture. Then restart reconciliation, cancellation and production assembly/host integration. Verify Windows native GUI in desktop smoke; no positive grants on unsupported/headless hosts.",
       "remaining": [
-        "Owned request correlation CI 49126748871 failed 7/8 jobs. Correct stale root test, add eager/lazy native/hybrid respond receipt negative cases, bounded exact-terminal polling for both interrupt paths and deterministic guard test for reservation retention after acknowledgement. New regression-fix CI pending; no production change.",
+        "Regression-fix CI 49139182604 passed all eight jobs. Windows local presenter and strict request/response validation implemented as a staged module; not wired to bridge yet, no actual desktop test.",
         "Verify actual eager/lazy payload and overwrite behavior, including whether the host preserves the reserved field and whether it can be kept out of model-visible output; current fixture only models object-valued Arguments. Fail closed for unsupported forms.",
         "Guarded fixture allows explicit owned status/wait and negative approval replies in either mode, exact live interrupt in either mode, exact live steer only in hybrid. Modern requests are correlated with reservation/thread/turn; positive approvals and question answers remain blocked pending a trusted explicit user channel. Legacy requests, restart reconciliation, thread listing, worktree, compact and cancellation notifications remain blocked. Production launcher and hook not enabled.",
         "Guarded fixture correlates exact start/turn RPC and persistent reservation; status annotates active/uncertain/none without automatically releasing on exit. Control RPC requires exact owned live turn. Missing trusted affirmative approval/question responses, restart reconciliation, and host integration. Cannot constrain native Gemini or external writers."

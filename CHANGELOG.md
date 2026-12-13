@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.2.0-dev
+- Add staged Windows local confirmation presenter and strict one-shot command/question response validation; prior regression CI 49139182604 passed 8/8. Local tests 3/3; no bridge or desktop activation.
 - Repair owned-request CI regressions: test scoped respond receipts instead of stale blanket deny, and distinguish interrupt acknowledgement from exact terminal settlement with bounded polling and a deterministic guard regression test. Failed CI 49126748871 recorded; new CI pending. No runtime change.
 - Correlate guarded modern App Server requests with exact owned reservation/thread/turn and random request IDs; allow only decline/cancel, not affirmative grants or user answers without a trusted channel. Local helper tests 3/3; assembled fixture CI pending. Scoped control CI 49121118743 passed 8/8.
 - Extend guarded fixture with mode-aware scoped receipts, explicit owned status/wait and exact live interrupt/steer; persistent uncertainty annotation. Prior actual guarded start CI 49120866870 passed all 8 jobs; expanded CI pending. Approval/restart/host integration not enabled.
