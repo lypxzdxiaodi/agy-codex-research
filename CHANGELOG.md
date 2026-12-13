@@ -28,3 +28,5 @@
 
 ## 0.1.0
 - Initial project ledger, Codex thread binding, task approvals, task lifecycle, MCP tools, rules, skills, assembly and offline tests.
+
+- AGY-002: process witness CI 49164857988 passed 8/8; added staged assembled observed fake AppServer exit while MCP bridge survives, same-bridge and restarted owned diagnostics with retained exclusion. New CI pending.

@@ -41,6 +41,18 @@ const handlers = {
     return { data: turn ? [turn] : [], nextCursor: null, backwardsCursor: null };
   }
 };
+// Test-only externally triggered clean child exit, after the parent has
+// observed the turn acknowledgement. No process IDs, kill calls or real model.
+const exitMarker = process.env.AGY_FIXTURE_EXIT_MARKER;
+if (exitMarker) {
+  const timer = setInterval(() => {
+    if (fs.existsSync(exitMarker)) {
+      fs.unlinkSync(exitMarker); // one-shot: the next AppServer must stay alive
+      process.exit(0);
+    }
+  }, 25);
+  timer.unref();
+}
 const lines = readline.createInterface({ input: process.stdin });
 for await (const line of lines) {
   const request = JSON.parse(line);

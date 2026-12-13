@@ -124,11 +124,17 @@
           "run": 49158406117,
           "result": "success",
           "scope": "All 8 jobs passed; Linux actual assembled guarded SDK/Bridge/AppServer fixture 2/2 including independent fake restart, upstream 24/24, audit clean. No real desktop or Codex persistence."
+        },
+        {
+          "commit": "9582097e4dffa5d2e11e1145349b9b4f5ed09505",
+          "run": 49164857988,
+          "result": "success",
+          "scope": "All 8 CI jobs passed including exact ChildProcess generation binding and durable exit witness; no actual desktop or production activation."
         }
       ],
-      "next": "Verify CI for exact AppServer process-generation witness and durable exit evidence. Extend actual assembled fixture with a child exit while bridge survives, then implement explicit owner-only recovery settlement with fresh terminal evidence, exact snapshot compare-and-set, and a trusted local user confirmation that external/descendant writers have stopped; no automatic release, no PID inference or killing. If no exit witness survives an abrupt bridge crash, keep exclusion and document safe manual recovery. Implement scoped MCP cancellation and guarded production assembly/host integration thereafter.",
+      "next": "Verify hosted CI for the assembled observed-child-exit and existing bridge-shutdown fixtures, especially same-bridge read-only recovery and persisted generation after restart. Then implement explicit owner-only recovery settlement with fresh terminal evidence, exact snapshot compare-and-set, and trusted local user confirmation that external/descendant writers have stopped; no automatic release, PID inference or killing. If no exit witness survives an abrupt bridge crash, retain exclusion and document safe manual recovery. Implement scoped MCP cancellation and guarded production assembly/host integration thereafter.",
       "remaining": [
-        "Assembled restart CI 49158406117 passed 8/8. Staged exact ChildProcess generation is now durably bound before turn/review RPC and actual exit evidence recorded without releasing exclusion; new CI pending. Explicit recovery and actual child-exit assembled fixture still needed. Production launcher not wired; actual Windows GUI not tested.",
+        "Exact ChildProcess generation and durable exit witness CI 49164857988 passed 8/8. Added separate assembled observed-child-exit fixture with original MCP bridge surviving, exact generation persisted, same-bridge and restarted status diagnostics and continued exclusion; hosted CI pending. Explicit settlement still needed. Production launcher not wired; actual Windows GUI not tested.",
         "Verify actual eager/lazy payload and overwrite behavior, including whether the host preserves the reserved field and whether it can be kept out of model-visible output; current fixture only models object-valued Arguments. Fail closed for unsupported forms.",
         "Guarded fixture permits explicit owned status/wait and negative approval replies in either mode, exact live interrupt in either mode, exact live steer only in hybrid. ID-only trusted local presenter supports ordinary command approval and question answers. Legacy requests, restart reconciliation, thread listing, worktree, compact and MCP cancellation notifications remain blocked. Production launcher and hook not enabled.",
         "Guarded fixture correlates exact start/turn RPC and persistent reservation; status annotates active/uncertain/none without automatically releasing on exit. Detached single-thread status supports read-only diagnostic evidence; assembled restart CI passed; process witness increment pending. No automatic settlement or detached wait/control. Cannot constrain native Gemini or external/descendant writers."

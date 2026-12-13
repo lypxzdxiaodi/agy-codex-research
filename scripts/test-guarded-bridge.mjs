@@ -196,13 +196,16 @@ test('assembled guarded server executes original run/review callbacks with real 
 
 // Separate actual MCP/SDK bridge processes and separate fake AppServer
 // processes. The fake history file is independent of the durable guard state.
-test('assembled restart reads owned persistent history without resuming or releasing exclusion', { timeout: 25000 }, async t => {
+for (const exitChildFirst of [false, true]) {
+test('assembled restart reads owned persistent history without resuming or releasing exclusion (' +
+  (exitChildFirst ? 'observed child exit' : 'bridge shutdown') + ')', { timeout: 25000 }, async t => {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-restart-'));
   const cwd = fs.realpathSync.native(base), state = path.join(cwd, 'state');
   const history = path.join(cwd, 'fake-history.json'), trace = path.join(cwd, 'fake-rpc.log');
   const policy = new SessionPolicy(state), reservations = new WorkspaceReservations(policy);
   for (const id of [A, B]) { policy.observe(id, cwd); policy.setMode(id, 'hybrid', 0); }
-  const fixture = path.resolve('guarded-restart-test-server.mjs');
+  const fixture = path.resolve('guarded-restart-test-server-' + Number(exitChildFirst) + '.mjs');
+  const exitMarker = path.join(cwd, 'fixture-exit');
   const fake = path.join(cwd, 'fake-codex.mjs');
   const clients = [];
   t.after(async () => {
@@ -232,7 +235,7 @@ test('assembled restart reads owned persistent history without resuming or relea
     const child = spawn(process.execPath, [fixture], { env: { ...process.env,
       AGY_RESEARCH_SESSION_HOME: state, CODEX_BIN: fake, CODEX_SANDBOX: 'workspace-write',
       CODEX_APPROVAL: 'on-request', CODEX_WAIT_SECONDS: '2', CODEX_RPC_TIMEOUT_MS: '5000',
-      AGY_FIXTURE_HISTORY: history, AGY_FIXTURE_TRACE: trace } });
+      AGY_FIXTURE_HISTORY: history, AGY_FIXTURE_TRACE: trace, AGY_FIXTURE_EXIT_MARKER: exitMarker } });
     let seq = 0, buffer = '', stderr = '';
     const pending = new Map();
     const exited = new Promise(resolve => child.once('exit', resolve));
@@ -277,18 +280,47 @@ test('assembled restart reads owned persistent history without resuming or relea
   assert.equal(active.processWitness.exited, false);
   assert.deepEqual(methods(), ['initialize', 'thread/start', 'turn/start']);
   policy.setMode(A, 'native', 1);
+  const args = { thread_ids: [active.threadId] };
+  const prefix = ['initialize', 'thread/start', 'turn/start'];
+  if (exitChildFirst) {
+    fs.writeFileSync(exitMarker, '', { flag: 'wx' });
+    // The original bridge must remain alive long enough to persist the actual
+    // ChildProcess exit event. Wait for evidence, not an arbitrary sleep.
+    let witnessed;
+    for (let attempt = 0; attempt < 80; attempt++) {
+      witnessed = reservations.read().active[0];
+      assert.equal(witnessed.id, active.id);
+      if (witnessed.processWitness?.exited === true) break;
+      await delay(50);
+    }
+    assert.deepEqual(witnessed.processWitness, { generation: active.processWitness.generation, exited: true });
+    assert.equal(witnessed.uncertain, true);
+    denied(await first.call('codex_run', issue('codex_run', run, B)));
+    denied(await first.call('codex_interrupt', issue('codex_interrupt', { thread_id: active.threadId })));
+    assert.deepEqual(methods(), prefix);
+    // The same MCP bridge can still answer an owned read-only status call via
+    // a fresh AppServer; no history-based release or stale local report.
+    const [same] = success(await first.call('codex_status', issue('codex_status', args)));
+    assert.equal(same.agy_recovery_state, 'exact_terminal_observed');
+    assert.equal(same.agy_reservation_state, 'uncertain');
+    assert.equal(same.turn_id, active.turnId);
+    assert.deepEqual(reservations.read().active, [witnessed]);
+    prefix.push('initialize', 'thread/read', 'thread/turns/list');
+    assert.deepEqual(methods(), prefix);
+  }
   await first.close();
   const afterExit = reservations.read().active[0];
   assert.equal(afterExit.id, active.id);
   assert.equal(afterExit.uncertain, true);
 
-  const second = await launch(), args = { thread_ids: [active.threadId] };
+  if (exitChildFirst) assert.deepEqual(afterExit.processWitness, { generation: active.processWitness.generation, exited: true });
+  const second = await launch();
   denied(await second.call('codex_status', args));
   denied(await second.call('codex_status', issue('codex_status', args, B)));
   denied(await second.call('codex_wait', issue('codex_wait', { thread_id: active.threadId, wait_seconds: 0 })));
   denied(await second.call('codex_interrupt', issue('codex_interrupt', { thread_id: active.threadId })));
   denied(await second.call('codex_run', issue('codex_run', run, B)));
-  assert.deepEqual(methods(), ['initialize', 'thread/start', 'turn/start']);
+  assert.deepEqual(methods(), prefix);
   const reply = await second.call('codex_status', issue('codex_status', args, A, true));
   const [report] = success(reply);
   assert.equal(report.thread_id, active.threadId);
@@ -299,7 +331,8 @@ test('assembled restart reads owned persistent history without resuming or relea
   assert.equal(report.agy_observed_terminal_status, 'completed');
   assert.ok(!JSON.stringify(reply).includes('PRIVATE_FIXTURE_METADATA'));
   assert.deepEqual(reservations.read().active, [afterExit]);
-  assert.deepEqual(methods(), ['initialize', 'thread/start', 'turn/start', 'initialize', 'thread/read', 'thread/turns/list']);
+  prefix.push('initialize', 'thread/read', 'thread/turns/list');
+  assert.deepEqual(methods(), prefix);
 
   // Fixture-controlled mismatching latest turn and non-idle runtime: neither
   // may be interpreted as terminal evidence, even with an owned receipt.
@@ -309,7 +342,8 @@ test('assembled restart reads owned persistent history without resuming or relea
   fs.writeFileSync(history, JSON.stringify({ ...persisted, thread: { ...persisted.thread, status: { type: 'active' } } }));
   const [busy] = success(await second.call('codex_status', issue('codex_status', args)));
   assert.equal(busy.agy_recovery_state, 'runtime_not_idle');
-  assert.deepEqual(methods().slice(6), ['thread/read', 'thread/turns/list', 'thread/read']);
+  assert.deepEqual(methods().slice(prefix.length), ['thread/read', 'thread/turns/list', 'thread/read']);
   assert.deepEqual(reservations.read().active, [afterExit]);
   denied(await second.call('codex_run', issue('codex_run', run, B)));
 });
+}
