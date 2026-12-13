@@ -3,7 +3,9 @@ import { createHash, randomBytes } from 'node:crypto';
 
 const TTL_MS = 30_000;
 const MAX_RECEIPTS = 64;
-const operations = new Set(['codex_run', 'codex_review', 'codex_steer']);
+const starts = new Set(['codex_run', 'codex_review', 'codex_steer']);
+const operations = new Set([...starts, 'codex_status', 'codex_wait', 'codex_interrupt']);
+const modeAllows = (s, tool) => s.observed && (!starts.has(tool) || s.mode === 'hybrid');
 const digest = value => createHash('sha256').update(value).digest('hex');
 const fail = () => { throw Error('Dispatch authorization denied'); };
 
@@ -38,7 +40,7 @@ export function issueDispatch(policy, { conversationId, callId, tool, args }, no
   const nonce = randomBytes(32).toString('hex');
   let authorization;
   policy.mutate(conversationId, s => {
-    if (!s.observed || s.mode !== 'hybrid') fail();
+    if (!modeAllows(s, tool)) fail();
     const list = receipts(s, now);
     if (list.length >= MAX_RECEIPTS || list.some(r => r.call === call)) fail();
     authorization = { conversationId: s.id, callId, nonce };
@@ -58,7 +60,7 @@ export function consumeDispatch(policy, authorization, tool, args, now = Date.no
   const { conversationId, callId, nonce } = authorization;
   const op = operationHash(tool, args), call = callHash(callId), token = digest(nonce);
   const consumed = policy.mutate(conversationId, s => {
-    if (!s.observed || s.mode !== 'hybrid') fail();
+    if (!modeAllows(s, tool)) fail();
     const list = receipts(s, now);
     const receipt = list.find(r => r.token === token && r.call === call);
     if (!receipt || receipt.consumed !== false || receipt.op !== op || receipt.revision !== s.revision ||

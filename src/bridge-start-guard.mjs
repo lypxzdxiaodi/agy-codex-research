@@ -5,6 +5,9 @@ import { GuardedTransport } from './guarded-transport.mjs';
 import { authorizeBridgeRequest } from './dispatch-boundary.mjs';
 
 const starts = new Set(['codex_run', 'codex_review']);
+const reconcile = new Set(['codex_status', 'codex_wait', 'codex_interrupt', 'codex_steer']);
+const control = new Set(['codex_interrupt', 'codex_steer']);
+const validId = id => typeof id === 'string' && id.length > 0 && id.length <= 512 && !/[\s\0]/.test(id);
 const fail = () => { throw Error('Codex session authorization unavailable.'); };
 
 export class BridgeStartGuard {
@@ -47,7 +50,7 @@ export class BridgeStartGuard {
       forward(authorized, extra) {
         return guard.context.run({ authorized, used: false }, () => super.forward(authorized, extra));
       }
-    })(inner, message => authorizeBridgeRequest(this.policy, message), a => starts.has(a.message.params.name));
+    })(inner, message => authorizeBridgeRequest(this.policy, message), a => starts.has(a.message.params.name) || reconcile.has(a.message.params.name));
   }
   // Wrap the original registered callback, not the raw schema. SDK validation
   // happens first, so malformed calls do not create persistent reservations.
@@ -57,7 +60,9 @@ export class BridgeStartGuard {
       if (!ctx || ctx.used || ctx.authorized.message.params.name !== name) fail();
       ctx.used = true;
       if (name === 'codex_models' && ctx.authorized.conversationId === null) return handler(args, ...extra);
-      if (!starts.has(name) || !ctx.authorized.conversationId) fail();
+      if (!ctx.authorized.conversationId) fail();
+      if (reconcile.has(name)) return this.reconcile(ctx, name, args, handler, extra);
+      if (!starts.has(name)) fail();
       if (name === 'codex_run' && (args.worktree || (args.approval ?? this.bridge.defaults.approval) === 'never' ||
           (args.sandbox ?? this.bridge.defaults.sandbox) === 'danger-full-access')) fail();
       const a = ctx.authorized;
@@ -76,9 +81,62 @@ export class BridgeStartGuard {
       }
     };
   }
+  // Existing owned work remains observable when native. Require explicit IDs;
+  // never use upstream's default "all threads" list. Steer remains a new
+  // instruction and requires hybrid. Interrupt is an explicit action only.
+  async reconcile(ctx, name, args, handler, extra) {
+    const { conversationId, revision } = ctx.authorized;
+    let ids;
+    if (name === 'codex_status') ids = args.thread_ids;
+    else if (name === 'codex_wait') {
+      if (args.thread_id !== undefined && args.thread_ids !== undefined) fail();
+      ids = args.thread_ids ?? [args.thread_id];
+    } else ids = [args.thread_id];
+    if (!Array.isArray(ids) || !ids.length || ids.length > 32 ||
+        !ids.every(validId) || new Set(ids).size !== ids.length) fail();
+    const store = this.lifecycle.reservations;
+    let owned;
+    // Admission linearizes against mode changes under the existing policy lock.
+    // The exact active reservation/turn is checked again at control RPC time.
+    this.policy.mutate(conversationId, p => {
+      if (!p.observed || p.revision !== revision || (name === 'codex_steer' && p.mode !== 'hybrid')) fail();
+      owned = ids.map(id => store.owned(conversationId, id));
+      if (ids.some(id => !this.bridge.threads.has(id))) fail();
+      return p;
+    });
+    const active = control.has(name) ? owned[0].active : null;
+    if (control.has(name) && (!active?.turnId || active.uncertain)) fail();
+    const scope = { name, conversationId, ids, active, sent: false };
+    const result = await this.context.run({ ...ctx, reconcile: scope }, () => handler(args, ...extra));
+    if (control.has(name) && !scope.sent) fail();
+    // Explicitly distinguish a persistent uncertain reservation from a
+    // bridge-local failed/idle report after an app-server disconnect.
+    const parsed = JSON.parse(result.content[0].text);
+    const annotate = report => {
+      if (!ids.includes(report?.thread_id)) fail();
+      const r = store.owned(conversationId, report.thread_id).active;
+      return { ...report, agy_reservation_state: r ? (r.uncertain ? 'uncertain' : 'active') : 'none' };
+    };
+    return { ...result, content: [{ ...result.content[0],
+      text: JSON.stringify(Array.isArray(parsed) ? parsed.map(annotate) : annotate(parsed), null, 2) }] };
+  }
+  async controlRpc(scope, call, method, params, rest) {
+    const expected = scope.name === 'codex_interrupt' ? 'turn/interrupt' : 'turn/steer';
+    if (!control.has(scope.name) || scope.sent || method !== expected) fail();
+    const old = scope.active, id = scope.ids[0];
+    const active = this.lifecycle.reservations.owned(scope.conversationId, id).active;
+    const turnId = method === 'turn/interrupt' ? params.turnId : params.expectedTurnId;
+    if (!active || active.uncertain || active.id !== old.id || active.turnId !== old.turnId ||
+        params.threadId !== id || turnId !== active.turnId ||
+        this.lifecycle.pending.get(active.id)?.phase !== 'running') fail();
+    scope.sent = true;
+    try { return await call(method, params, ...rest); }
+    catch { this.uncertain(active.id); return fail(); }
+  }
   async rpc(call, method, params, rest) {
     const ctx = this.context.getStore(), s = ctx?.start;
     if (!s) {
+      if (ctx?.reconcile) return this.controlRpc(ctx.reconcile, call, method, params, rest);
       if (method === 'model/list' && ctx?.used && ctx.authorized.message.params.name === 'codex_models') return call(method, params, ...rest);
       return fail();
     }

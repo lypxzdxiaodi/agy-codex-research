@@ -99,4 +99,28 @@ test('assembled guarded server executes original run/review callbacks with real 
   policy.setMode(A, 'native', 1);
   denied(await call('codex_run', issue('codex_run', run, B)));
   assert.equal(reservations.read().active[0].id, pendingStart.id);
+  const tid = pendingStart.threadId;
+  // No implicit report enumeration, even with a valid native-mode receipt.
+  denied(await call('codex_status', issue('codex_status', {})));
+  denied(await call('codex_status', issue('codex_status', { thread_ids: [tid] }, B)));
+  denied(await call('codex_wait', issue('codex_wait', { thread_id: tid, thread_ids: [tid], wait_seconds: 0 })));
+  const status = success(await call('codex_status', issue('codex_status', { thread_ids: [tid] })));
+  assert.equal(status[0].thread_id, tid);
+  assert.equal(status[0].agy_reservation_state, 'active');
+  const wait = success(await call('codex_wait', issue('codex_wait', { thread_id: tid, wait_seconds: 0 }, A, true)));
+  assert.equal(wait.status, 'inProgress');
+  assert.equal(authorizeHook(policy, { hookEventName: 'PreToolUse', conversationId: A, toolCall: {
+    id: 'native-steer', name: 'mcp_codex_bridge_codex_steer', args: { thread_id: tid, prompt: 'deny' }
+  } }).decision, 'deny');
+  denied(await call('codex_interrupt', issue('codex_interrupt', { thread_id: tid }, B)));
+  const stopped = success(await call('codex_interrupt', issue('codex_interrupt', { thread_id: tid })));
+  assert.equal(stopped.status, 'interrupted'); assert.equal(stopped.agy_reservation_state, 'none');
+  assert.equal(reservations.read().active.length, 0);
+  policy.setMode(A, 'hybrid', 2);
+  const another = success(await call('codex_run', issue('codex_run', { thread_id: tid, prompt: 'slow', wait_seconds: 0 })));
+  assert.equal(another.status, 'inProgress');
+  denied(await call('codex_steer', issue('codex_steer', { thread_id: tid, prompt: 'foreign', wait_seconds: 0 }, B)));
+  const steered = success(await call('codex_steer', issue('codex_steer', { thread_id: tid, prompt: 'owned', wait_seconds: 2 })));
+  assert.equal(steered.status, 'completed'); assert.equal(steered.agy_reservation_state, 'none');
+  assert.equal(reservations.read().active.length, 0);
 });

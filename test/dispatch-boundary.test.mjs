@@ -52,7 +52,7 @@ test('missing, forged, modified, expired, disabled and cross-session receipts fa
 });
 test('all remaining bridge tools explicitly blocked until ownership, unrelated host tools unaffected', t => {
   const p = setup(t);
-  for (const name of ['codex_worktree','codex_respond','codex_compact','codex_interrupt','codex_wait','codex_status','codex_threads','future_tool']) {
+  for (const name of ['codex_worktree','codex_respond','codex_compact','codex_threads','future_tool']) {
     assert.equal(authorizeHook(p, event(a, `mcp_codex_bridge_${name}`, {})).decision, 'deny');
     assert.throws(() => authorizeBridgeRequest(p, request(name, {})));
   }
@@ -62,4 +62,15 @@ test('all remaining bridge tools explicitly blocked until ownership, unrelated h
   assert.equal(authorizeHook(p, event(b, 'call_mcp_tool', { ServerName: 'unrelated', ToolName: 'codex_run' })).decision, 'allow');
   assert.equal(authorizeHook(p, event(a, 'call_mcp_tool', { ServerName: 'codex_bridge', ToolName: 'codex_run', Arguments: '{}' })).decision, 'deny');
   assert.throws(() => authorizeBridgeRequest(p, { ...request('codex_run', {}), id: undefined, params: null }));
+});
+
+test('native owned-work receipt path carries only scoped context; backend must still check ownership', t => {
+  const p = setup(t);
+  const input = { thread_ids: ['owned'] };
+  const hook = authorizeHook(p, event(b, 'mcp_codex_bridge_codex_status', input), 1000);
+  assert.equal(hook.decision, 'allow');
+  assert.throws(() => authorizeBridgeRequest(p, request('codex_status', input), 1001));
+  assert.deepEqual(authorizeBridgeRequest(p, request('codex_status', { ...input, ...hook.overwrite }), 1001),
+    { conversationId: b, revision: 0, message: request('codex_status', input) });
+  assert.equal(authorizeHook(p, event(b, 'mcp_codex_bridge_codex_steer', { thread_id: 'owned', prompt: 'new instruction' }, 'steer'), 1001).decision, 'deny');
 });

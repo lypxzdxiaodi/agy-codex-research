@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.2.0-dev
+- Extend guarded fixture with mode-aware scoped receipts, explicit owned status/wait and exact live interrupt/steer; persistent uncertainty annotation. Prior actual guarded start CI 49120866870 passed all 8 jobs; expanded CI pending. Approval/restart/host integration not enabled.
 - Add guarded start integration over original SDK callbacks and pinned Bridge RPC lifecycle, with exact canonical cwd and inline-review correlation. Isolated local tests 2/2; assembled fake-Codex fixture pending CI. Prior lifecycle CI 49114199249 all 8 jobs passed. Production launcher and hook unchanged.
 - Propagate consumed policy revision into staged admission and add lifecycle coordinator with canonical cwd forwarding, exact RPC response correlation and bounded early terminal buffering. Local isolated fixtures 4/4; real-store integration added for CI. Reservation CI 49108412063 passed all 8 jobs. No active bridge or hook wiring.
 - Stage persistent global workspace exclusion and thread/turn ownership with revision-checked admission and exact terminal settlement; local tests 5/5 including independent-process contention. No active bridge integration or automatic crash recovery. Canonical workspace CI 49103055775 passed all 8 jobs.

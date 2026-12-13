@@ -2,17 +2,17 @@
 import { issueDispatch, consumeDispatch } from './dispatch-authorization.mjs';
 
 export const RECEIPT_KEY = '__agy_dispatch_receipt';
-const starts = new Set(['codex_run', 'codex_review', 'codex_steer']);
+const scoped = new Set(['codex_run', 'codex_review', 'codex_steer', 'codex_status', 'codex_wait', 'codex_interrupt']);
 const servers = ['codex_bridge', 'agy-codex-research_bridge'];
 const object = v => v !== null && typeof v === 'object' && !Array.isArray(v) &&
   [Object.prototype, null].includes(Object.getPrototypeOf(v));
 const deny = () => ({ decision: 'deny', reason: 'Codex session authorization unavailable.' });
 const fail = () => { throw Error('Codex session authorization unavailable.'); };
 
-// Unknown bridge tools and thread-scoped reconciliation are deliberately denied
-// until their ownership contracts are implemented. Model discovery is non-mutating.
+// Unknown bridge tools are deliberately denied until ownership is implemented.
+// All scoped operations need receipts; the bridge still verifies ownership.
 function classify(tool) {
-  return starts.has(tool) ? 'dispatch' : tool === 'codex_models' ? 'public' : 'blocked';
+  return scoped.has(tool) ? 'dispatch' : tool === 'codex_models' ? 'public' : 'blocked';
 }
 function identify(call) {
   if (call?.name === 'call_mcp_tool' && servers.includes(call.args?.ServerName))

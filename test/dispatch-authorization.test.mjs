@@ -25,7 +25,7 @@ test('only observed hybrid conversations can issue; invalid or absent context de
   p.observe(a, process.cwd());
   assert.throws(() => issueDispatch(p, event, 1000));
   p.setMode(a, 'hybrid', 0);
-  for (const change of [{ callId: '' }, { conversationId: '../bad' }, { tool: 'codex_wait' }, { args: [] }])
+  for (const change of [{ callId: '' }, { conversationId: '../bad' }, { tool: 'codex_threads' }, { args: [] }])
     assert.throws(() => issueDispatch(p, { ...event, ...change }, 1000));
   assert.throws(() => consumeDispatch(p, undefined, event.tool, args, 1001));
 });
@@ -70,4 +70,19 @@ test('lock contention fails closed, bounded receipts prune expired entries', t =
   assert.throws(() => issueDispatch(p, { ...event, callId: 'overflow' }, 1004));
   issueDispatch(p, { ...event, callId: 'new' }, 31003);
   assert.equal(p.read(a).dispatchReceipts.length, 1);
+});
+
+test('native reconciliation receipts bind revision, tool and arguments without permitting new instructions', t => {
+  const p = enabled(t);
+  p.setMode(a, 'native', 1);
+  const input = { thread_ids: ['owned'] };
+  const scope = { ...event, tool: 'codex_status', args: input };
+  const auth = issueDispatch(p, scope, 1000);
+  assert.throws(() => consumeDispatch(p, auth, 'codex_wait', input, 1001));
+  assert.throws(() => consumeDispatch(p, auth, scope.tool, { thread_ids: ['foreign'] }, 1001));
+  assert.deepEqual(consumeDispatch(p, auth, scope.tool, input, 1001), { conversationId: a, revision: 2 });
+  assert.throws(() => issueDispatch(p, { ...event, tool: 'codex_steer', callId: 'steer' }, 1002));
+  const stop = issueDispatch(p, { ...event, tool: 'codex_interrupt', args: { thread_id: 'owned' }, callId: 'stop' }, 1002);
+  p.setMode(a, 'hybrid', 2);
+  assert.throws(() => consumeDispatch(p, stop, 'codex_interrupt', { thread_id: 'owned' }, 1003));
 });

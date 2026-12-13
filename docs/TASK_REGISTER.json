@@ -70,14 +70,20 @@
           "run": 49114199249,
           "result": "success",
           "scope": "All 8 jobs passed, including staged lifecycle and real-store integration; not active bridge enforcement"
+        },
+        {
+          "commit": "d6505c39b1dc1ee195c4eecb149a2dddc0d958cb",
+          "run": 49120866870,
+          "result": "success",
+          "scope": "All 8 jobs passed; original pinned server callback + actual SDK + Bridge/AppServer guarded fixture 1/1 on Linux and macOS; upstream fake-Codex 24/24 each; no desktop or production activation"
         }
       ],
-      "next": "Inspect commit-specific CI for original pinned server callback/SDK/Bridge/AppServer guarded integration fixture. Fix any fixture failures before advancing. Complete owned status/wait/interrupt/approval and restart reconciliation, scope steer and cancellation, then activate guarded entrypoint and verified host hook only after all relevant safety gates.",
+      "next": "Verify CI for mode-aware scoped status/wait/interrupt/steer receipts and exact live turn checks. Then implement owned approval/question response with request/turn correlation and explicit user approval constraints, persistent restart reconciliation, cancellation handling and guarded production assembly/host integration; do not activate until gates pass.",
       "remaining": [
-        "Lifecycle CI passed 8/8. New guarded start adapter wraps original server callbacks after schema validation and actual AppServer RPC/notifications; isolated local adapter tests 2/2 passed using mock RPC/store and exact lifecycle source (transport/receipt imports stubbed locally). Actual pinned assembled server with SDK/fake Codex fixture added; CI pending.",
+        "Guarded start integration passed all 8 CI jobs with actual pinned original server callbacks and fake Codex on Linux/macOS. New mode-aware receipt and owned status/wait/interrupt/steer paths added with expanded offline fixture; CI pending.",
         "Verify actual eager/lazy payload and overwrite behavior, including whether the host preserves the reserved field and whether it can be kept out of model-visible output; current fixture only models object-valued Arguments. Fail closed for unsupported forms.",
-        "Guarded start adapter admits only run/review plus public model discovery; existing reconciliation, thread access, worktree, respond and compact remain blocked in guarded fixture pending ownership checks. Cancellation notifications denied. Production launcher and hook still not enabled.",
-        "Guarded fixture correlates thread/start, thread/resume, turn/start and inline review/start with trusted lifecycle; forces canonical cwd and denies unsafe run overrides. Process exit marks active operations uncertain. Restart reconciliation, native-mode owned monitoring/approval and host integration remain missing; uncertain reservations retained. Cannot constrain native Gemini or external writers."
+        "Guarded fixture allows explicit owned status/wait in either mode, exact live interrupt in either mode, exact live steer only in hybrid; raw receipt is not ownership. No implicit all-thread enumeration. Approval responses, restart reconciliation, thread listing, worktree and compact still blocked. Cancellation notifications denied. Production launcher and hook not enabled.",
+        "Guarded fixture correlates exact start/turn RPC and persistent reservation; new status reports annotate active/uncertain/none without automatically releasing on exit. Control RPC requires exact owned live turn and fails closed on uncertainty. Missing restart reconciliation, owned approval responses, and host integration. Cannot constrain native Gemini or external writers."
       ]
     },
     {
