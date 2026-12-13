@@ -1,11 +1,12 @@
 // Staged integration for the pinned Bridge and MCP SDK. No model-facing API.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { DispatchLifecycle } from './dispatch-lifecycle.mjs';
+import { OwnedServerRequests } from './owned-server-requests.mjs';
 import { GuardedTransport } from './guarded-transport.mjs';
 import { authorizeBridgeRequest } from './dispatch-boundary.mjs';
 
 const starts = new Set(['codex_run', 'codex_review']);
-const reconcile = new Set(['codex_status', 'codex_wait', 'codex_interrupt', 'codex_steer']);
+const reconcile = new Set(['codex_status', 'codex_wait', 'codex_interrupt', 'codex_steer', 'codex_respond']);
 const control = new Set(['codex_interrupt', 'codex_steer']);
 const validId = id => typeof id === 'string' && id.length > 0 && id.length <= 512 && !/[\s\0]/.test(id);
 const fail = () => { throw Error('Codex session authorization unavailable.'); };
@@ -16,6 +17,14 @@ export class BridgeStartGuard {
     this.policy = policy;
     this.lifecycle = new DispatchLifecycle(reservations);
     this.context = new AsyncLocalStorage();
+    this.requests = new OwnedServerRequests(bridge, this.lifecycle);
+    const pendingFor = bridge.pendingFor.bind(bridge);
+    bridge.pendingFor = id => this.requests.visible(pendingFor(id));
+    const respond = bridge.respond.bind(bridge);
+    bridge.respond = (id, input) => {
+      this.requests.verify(this.context.getStore()?.reply, id, input);
+      return respond(id, input);
+    };
     const app = bridge.app;
     const call = app.call.bind(app);
     app.call = (method, params, ...rest) => this.rpc(call, method, params, rest);
@@ -29,11 +38,8 @@ export class BridgeStartGuard {
     app.handlers.onExit = () => { this.uncertainAll(); return exit(); };
     const request = app.handlers.onServerRequest;
     app.handlers.onServerRequest = (rawId, method, params) => {
-      // Upstream can auto-accept when local approval is 'never'. Even a
-      // read-only review must not auto-accept an unexpected approval request.
-      const thread = bridge.threads.get(params?.threadId ?? params?.conversationId);
-      if (thread?.approval === 'never') return app.respondError(rawId, 'Approval unavailable in guarded mode');
-      return request(rawId, method, params);
+      try { return this.requests.receive(rawId, method, params, request); }
+      catch { this.uncertainAll(); }
     };
   }
   uncertain(id) {
@@ -86,6 +92,7 @@ export class BridgeStartGuard {
   // instruction and requires hybrid. Interrupt is an explicit action only.
   async reconcile(ctx, name, args, handler, extra) {
     const { conversationId, revision } = ctx.authorized;
+    if (name === 'codex_respond') return this.reply(ctx, args, handler, extra);
     let ids;
     if (name === 'codex_status') ids = args.thread_ids;
     else if (name === 'codex_wait') {
@@ -119,6 +126,27 @@ export class BridgeStartGuard {
     };
     return { ...result, content: [{ ...result.content[0],
       text: JSON.stringify(Array.isArray(parsed) ? parsed.map(annotate) : annotate(parsed), null, 2) }] };
+  }
+  async reply(ctx, args, handler, extra) {
+    const { conversationId, revision } = ctx.authorized;
+    let scope;
+    this.policy.mutate(conversationId, p => {
+      if (!p.observed || p.revision !== revision) fail();
+      scope = this.requests.admit(conversationId, args);
+      return p;
+    });
+    try {
+      const result = await this.context.run({ ...ctx, reply: scope }, () => handler(args, ...extra));
+      if (!scope.sent) fail();
+      const report = JSON.parse(result.content[0].text), id = scope.record.threadId;
+      if (report?.thread_id !== id) fail();
+      const r = this.lifecycle.reservations.owned(conversationId, id).active;
+      return { ...result, content: [{ ...result.content[0], text: JSON.stringify({ ...report,
+        agy_reservation_state: r ? (r.uncertain ? 'uncertain' : 'active') : 'none' }, null, 2) }] };
+    } catch {
+      if (scope.sent) this.uncertain(scope.record.agyScope.reservationId);
+      return fail();
+    }
   }
   async controlRpc(scope, call, method, params, rest) {
     const expected = scope.name === 'codex_interrupt' ? 'turn/interrupt' : 'turn/steer';
@@ -169,6 +197,7 @@ export class BridgeStartGuard {
         const res = await call(method, method === 'turn/start' ? { ...params, cwd: s.cwd } : params, ...rest);
         if (method === 'review/start' && res.reviewThreadId !== s.threadId) fail();
         this.lifecycle.turnResponse(s.id, res);
+        this.requests.prune(s.id);
         s.turnBound = true;
         return res;
       }

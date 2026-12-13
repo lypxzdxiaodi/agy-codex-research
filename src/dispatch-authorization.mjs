@@ -4,7 +4,7 @@ import { createHash, randomBytes } from 'node:crypto';
 const TTL_MS = 30_000;
 const MAX_RECEIPTS = 64;
 const starts = new Set(['codex_run', 'codex_review', 'codex_steer']);
-const operations = new Set([...starts, 'codex_status', 'codex_wait', 'codex_interrupt']);
+const operations = new Set([...starts, 'codex_status', 'codex_wait', 'codex_interrupt', 'codex_respond']);
 const modeAllows = (s, tool) => s.observed && (!starts.has(tool) || s.mode === 'hybrid');
 const digest = value => createHash('sha256').update(value).digest('hex');
 const fail = () => { throw Error('Dispatch authorization denied'); };

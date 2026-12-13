@@ -76,14 +76,20 @@
           "run": 49120866870,
           "result": "success",
           "scope": "All 8 jobs passed; original pinned server callback + actual SDK + Bridge/AppServer guarded fixture 1/1 on Linux and macOS; upstream fake-Codex 24/24 each; no desktop or production activation"
+        },
+        {
+          "commit": "6e6ab6656cffe53ffe58a209bf64b81a8b961d25",
+          "run": 49121118743,
+          "result": "success",
+          "scope": "8/8 CI jobs passed; expanded owned status/wait/interrupt/steer fixture, no production activation or desktop"
         }
       ],
-      "next": "Verify CI for mode-aware scoped status/wait/interrupt/steer receipts and exact live turn checks. Then implement owned approval/question response with request/turn correlation and explicit user approval constraints, persistent restart reconciliation, cancellation handling and guarded production assembly/host integration; do not activate until gates pass.",
+      "next": "Verify CI for owned modern approval/question correlation, early request binding and decline/cancel-only responses. Add trusted affirmative user approval and question-answer channel (never infer approval from receipt or model text), then persistent restart reconciliation, cancellation handling, and guarded production assembly/host integration.",
       "remaining": [
-        "Guarded start integration passed all 8 CI jobs with actual pinned original server callbacks and fake Codex on Linux/macOS. New mode-aware receipt and owned status/wait/interrupt/steer paths added with expanded offline fixture; CI pending.",
+        "Owned status/wait/interrupt/steer CI passed 8/8. New request correlation helper passed local Node 22 tests 3/3; expanded assembled fake-Codex approval fixture CI pending.",
         "Verify actual eager/lazy payload and overwrite behavior, including whether the host preserves the reserved field and whether it can be kept out of model-visible output; current fixture only models object-valued Arguments. Fail closed for unsupported forms.",
-        "Guarded fixture allows explicit owned status/wait in either mode, exact live interrupt in either mode, exact live steer only in hybrid; raw receipt is not ownership. No implicit all-thread enumeration. Approval responses, restart reconciliation, thread listing, worktree and compact still blocked. Cancellation notifications denied. Production launcher and hook not enabled.",
-        "Guarded fixture correlates exact start/turn RPC and persistent reservation; new status reports annotate active/uncertain/none without automatically releasing on exit. Control RPC requires exact owned live turn and fails closed on uncertainty. Missing restart reconciliation, owned approval responses, and host integration. Cannot constrain native Gemini or external writers."
+        "Guarded fixture allows explicit owned status/wait and negative approval replies in either mode, exact live interrupt in either mode, exact live steer only in hybrid. Modern requests are correlated with reservation/thread/turn; positive approvals and question answers remain blocked pending a trusted explicit user channel. Legacy requests, restart reconciliation, thread listing, worktree, compact and cancellation notifications remain blocked. Production launcher and hook not enabled.",
+        "Guarded fixture correlates exact start/turn RPC and persistent reservation; status annotates active/uncertain/none without automatically releasing on exit. Control RPC requires exact owned live turn. Missing trusted affirmative approval/question responses, restart reconciliation, and host integration. Cannot constrain native Gemini or external writers."
       ]
     },
     {

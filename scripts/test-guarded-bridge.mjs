@@ -123,4 +123,29 @@ test('assembled guarded server executes original run/review callbacks with real 
   const steered = success(await call('codex_steer', issue('codex_steer', { thread_id: tid, prompt: 'owned', wait_seconds: 2 })));
   assert.equal(steered.status, 'completed'); assert.equal(steered.agy_reservation_state, 'none');
   assert.equal(reservations.read().active.length, 0);
+  // Both normal and early server requests must correlate with the exact turn.
+  for (const prompt of ['approve', 'approve-early']) {
+    const approval = success(await call('codex_run', issue('codex_run', { thread_id: tid, prompt, wait_seconds: 2 })));
+    assert.equal(approval.status, 'waitingForInput');
+    const request_id = approval.pending_requests[0].request_id;
+    assert.match(request_id, /^[a-f0-9-]{36}$/);
+    denied(await call('codex_respond', { request_id, decision: 'decline' }));
+    denied(await call('codex_respond', issue('codex_respond', { request_id, decision: 'decline' }, B)));
+    for (const decision of ['accept', 'acceptForSession']) {
+      denied(await call('codex_respond', issue('codex_respond', { request_id, decision })));
+    }
+    const rev = policy.read(A).revision;
+    policy.setMode(A, 'native', rev);
+    const decline = success(await call('codex_respond', issue('codex_respond', { request_id, decision: 'decline', wait_seconds: 2 })));
+    assert.equal(decline.status, 'completed'); assert.equal(decline.latest_message, 'decision=decline');
+    assert.equal(decline.agy_reservation_state, 'none');
+    denied(await call('codex_respond', issue('codex_respond', { request_id, decision: 'decline' })));
+    policy.setMode(A, 'hybrid', rev + 1);
+  }
+  const question = success(await call('codex_run', issue('codex_run', { thread_id: tid, prompt: 'ask', wait_seconds: 2 })));
+  assert.equal(question.status, 'waitingForInput');
+  denied(await call('codex_respond', issue('codex_respond', { request_id: question.pending_requests[0].request_id, answers: { color: 'red' } })));
+  const cancel = success(await call('codex_interrupt', issue('codex_interrupt', { thread_id: tid })));
+  assert.equal(cancel.status, 'interrupted');
+  assert.equal(reservations.read().active.length, 0);
 });

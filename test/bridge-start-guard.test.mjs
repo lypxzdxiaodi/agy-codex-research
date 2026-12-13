@@ -17,7 +17,7 @@ function fixture() {
       throw Error('unexpected method');
     }
   };
-  const bridge = { app, defaults: { sandbox: 'workspace-write', approval: 'on-request' }, threads: new Map() };
+  const bridge = { app, defaults: { sandbox: 'workspace-write', approval: 'on-request' }, threads: new Map(), requests: new Map(), pendingFor() { return []; }, respond() {} };
   const reservations = {
     reserve(a) { const r = { id: 'r', threadId: a.threadId, turnId: null, workspace: { cwd: '/canonical' } }; records.set(r.id, r); return { ...r }; },
     bindThread(id, threadId) { const r = records.get(id); r.threadId = threadId; return { ...r }; },

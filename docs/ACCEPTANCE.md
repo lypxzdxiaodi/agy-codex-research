@@ -32,3 +32,5 @@ Root tests must enumerate only root test/*.test.mjs, never vendor E2E fixtures. 
 - P2 staged guarded bridge fixture: lifecycle commit d599074b5763e719c26baedea84af819a0faa27e passed all 8 jobs in run 49114199249. New fixture exercises original pinned server callbacks with actual SDK and Bridge/AppServer using fake Codex, not desktop or paid models; hosted results pending. No production activation or P2 acceptance.
 
 - Guarded start CI 49120866870 for d6505c39b1dc1ee195c4eecb149a2dddc0d958cb passed 8/8, including actual original SDK/Bridge fixture on Linux/macOS and upstream fake-Codex 24/24 each. Extended owned status/wait/interrupt/steer fixture and native-mode receipt tests pending CI. No real host or production claim.
+
+- Scoped control CI 49121118743 for 6e6ab6656cffe53ffe58a209bf64b81a8b961d25 passed 8/8. New owned request helper tests 3/3 locally; expanded original-handler fake-Codex tests for normal/early approvals, negative replies in native, foreign/replay/positive rejection and question blocking pending hosted CI. Trusted affirmative user approval/question response and restart/cancellation remain required. No desktop or production claim.
