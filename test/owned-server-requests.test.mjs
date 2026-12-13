@@ -100,3 +100,25 @@ test('trusted question answers cannot be substituted or obtained without a prese
   const g = fixture(); g.receive(question, params);
   assert.throws(() => g.gate.beginPrompt('A', { request_id: g.visible()[0].request_id }));
 });
+
+test('trusted withdrawal uses exact thread and typed raw ID, invalidates a pending dialog, and retains exclusion', async () => {
+  let release;
+  const f = fixture('running', () => new Promise(resolve => { release = resolve; }));
+  f.receive(approval, { command: 'echo test', cwd: '/project' }, 7);
+  const request_id = f.visible()[0].request_id;
+  const scope = f.gate.beginPrompt('A', { request_id });
+  const waiting = f.gate.confirm(scope);
+  for (const params of [{ requestId: 7 }, { threadId: 'foreign', requestId: 7 },
+    { threadId: 'thread', requestId: '7' }, { threadId: 'thread', requestId: 8 }]) {
+    assert.equal(f.gate.resolved(params), false);
+    assert.equal(f.visible().length, 1);
+  }
+  assert.equal(f.gate.resolved({ threadId: 'thread', requestId: 7 }), true);
+  assert.equal(f.gate.resolved({ threadId: 'thread', requestId: 7 }), false);
+  assert.equal(f.visible().length, 0);
+  assert.equal(f.active.id, 'reservation');
+  release({ decision: 'accept' });
+  await assert.rejects(waiting);
+  assert.throws(() => f.gate.admit('A', { request_id, decision: 'cancel' }));
+  assert.deepEqual(f.errors, []);
+});

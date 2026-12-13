@@ -37,6 +37,18 @@ export class OwnedServerRequests {
     // request IDs alias a later request. Keep raw RPC IDs internal.
     b.requests.delete(old); b.requests.set(randomUUID(), record); b.changed();
   }
+  // The pinned upstream deletes by raw request ID alone. Guarded mode
+  // requires the documented threadId and exact typed requestId, and never
+  // replies to a request the server has already cleared.
+  resolved(params) {
+    if (!valid(params?.threadId) || !(valid(params?.requestId) || Number.isSafeInteger(params?.requestId))) return false;
+    const entry = [...this.bridge.requests].find(([, r]) => r.agyScope &&
+      r.threadId === params.threadId && r.rawId === params.requestId);
+    if (!entry) return false;
+    this.bridge.requests.delete(entry[0]);
+    this.bridge.changed();
+    return true;
+  }
   visible(entries) { return entries.filter(e => this.live(this.bridge.requests.get(e.request_id))); }
   prune(reservationId) {
     for (const [key, r] of this.bridge.requests) {

@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.2.0-dev
+- Handle guarded App Server request withdrawal by exact thread and typed raw request ID; test stale confirmation after policy revisions, explicit cancel, foreign access and withdrawal. Prior confirmation CI 49145903227 passed 8/8; new CI pending. No production activation.
 - Integrate ID-only user confirmation initiation with staged guarded response path, exact request/revision rechecks and single-use result; fake presenter tests added, pending CI. Prior local presenter CI 49145680180 passed 8/8. Production remains disabled.
 - Add staged Windows local confirmation presenter and strict one-shot command/question response validation; prior regression CI 49139182604 passed 8/8. Local tests 3/3; no bridge or desktop activation.
 - Repair owned-request CI regressions: test scoped respond receipts instead of stale blanket deny, and distinguish interrupt acknowledgement from exact terminal settlement with bounded polling and a deterministic guard regression test. Failed CI 49126748871 recorded; new CI pending. No runtime change.

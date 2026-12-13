@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BridgeStartGuard } from '../src/bridge-start-guard.mjs';
 
-function fixture({ deferTerminal = false } = {}) {
+function fixture({ deferTerminal = false, presenter = null } = {}) {
+  let revision = 1, mode = 'native';
   const calls = [], records = new Map(), app = {
-    handlers: { onNotification() {}, onExit() {}, onServerRequest() { calls.push(['request']); } },
+    handlers: { onNotification() {}, onExit() {}, onServerRequest(rawId, method, params) { calls.push(['request']); bridge.requests.set('req_' + rawId, { rawId, method, params, threadId: params.threadId }); } },
     respondError() { calls.push(['reject']); },
     async call(method, params) {
       calls.push([method, params]);
@@ -18,7 +19,7 @@ function fixture({ deferTerminal = false } = {}) {
       throw Error('unexpected method');
     }
   };
-  const bridge = { app, defaults: { sandbox: 'workspace-write', approval: 'on-request' }, threads: new Map(), requests: new Map(), pendingFor() { return []; }, respond() {} };
+  const bridge = { app, defaults: { sandbox: 'workspace-write', approval: 'on-request' }, threads: new Map(), requests: new Map(), pendingFor() { return []; }, changed() {}, respond(id, input) { calls.push(['reply', id, input]); this.requests.delete(id); return Promise.resolve('thread'); } };
   const reservations = {
     reserve(a) { const r = { id: 'r', conversationId: a.conversationId, threadId: a.threadId, turnId: null, workspace: { cwd: '/canonical' } }; records.set(r.id, r); return { ...r }; },
     bindThread(id, threadId) { const r = records.get(id); r.threadId = threadId; return { ...r }; },
@@ -31,10 +32,10 @@ function fixture({ deferTerminal = false } = {}) {
       return { active: { ...active } };
     }
   };
-  const guard = new BridgeStartGuard(bridge, { mutate(id, fn) { return fn({ observed: true, revision: 1, mode: 'native' }); } }, reservations);
-  const invoke = (name, args, handler) => guard.context.run({ used: false, authorized: { conversationId: 'session', revision: 1,
+  const guard = new BridgeStartGuard(bridge, { mutate(id, fn) { return fn({ observed: true, revision, mode }); } }, reservations, { userPresenter: presenter });
+  const invoke = (name, args, handler, conversationId = 'session') => guard.context.run({ used: false, authorized: { conversationId, revision,
     message: { params: { name, arguments: args } } } }, () => guard.wrap(name, handler)(args));
-  return { app, bridge, guard, invoke, calls, records };
+  return { app, bridge, guard, invoke, calls, records, switchMode(next) { mode = next; revision++; } };
 }
 
 test('guarded start and inline review bind exact RPC responses and forward canonical cwd', async () => {
@@ -91,4 +92,53 @@ test('interrupt acknowledgement retains the exact reservation until a trusted ma
   assert.equal(f.records.size, 1);
   f.app.handlers.onNotification('turn/completed', { threadId: 'thread', turn: { id: 'turn', status: 'interrupted' } });
   assert.equal(f.records.size, 0);
+});
+
+test('pending dialog cannot send after revision changes, foreign access, explicit cancel or server withdrawal', async () => {
+  let release;
+  const f = fixture({ deferTerminal: true, presenter: () => new Promise(resolve => { release = resolve; }) });
+  await f.invoke('codex_run', { cwd: '/alias' }, async args => {
+    const r = await f.app.call('thread/start', { cwd: args.cwd, sandbox: 'workspace-write' });
+    await f.app.call('turn/start', { threadId: r.thread.id });
+    return 'ok';
+  });
+  f.bridge.threads.set('thread', {});
+  const issue = rawId => {
+    f.app.handlers.onServerRequest(rawId, 'item/commandExecution/requestApproval',
+      { threadId: 'thread', turnId: 'turn', itemId: 'item', command: 'echo test', cwd: '/canonical' });
+    return [...f.bridge.requests.keys()].at(-1);
+  };
+  const reply = async args => {
+    await f.bridge.respond(args.request_id, { decision: args.decision, answers: args.answers });
+    return { content: [{ text: JSON.stringify({ thread_id: 'thread' }) }] };
+  };
+  const sent = () => f.calls.filter(c => c[0] === 'reply');
+  const first = issue(1);
+  const stale = f.invoke('codex_respond', { request_id: first }, reply);
+  assert.equal(typeof release, 'function');
+  await assert.rejects(f.invoke('codex_respond', { request_id: first, decision: 'cancel' }, reply, 'foreign'));
+  f.switchMode('hybrid'); f.switchMode('native');
+  release({ decision: 'accept' });
+  await assert.rejects(stale);
+  assert.equal(sent().length, 0);
+  assert.equal(f.records.get('r').turnId, 'turn');
+  // A fresh negative reply can supersede a pending dialog.
+  const cancelled = f.invoke('codex_respond', { request_id: first }, reply);
+  await f.invoke('codex_respond', { request_id: first, decision: 'cancel' }, reply);
+  release({ decision: 'accept' });
+  await assert.rejects(cancelled);
+  assert.equal(sent().length, 1);
+  assert.equal(sent()[0][2].decision, 'cancel');
+  // An exact server withdrawal also supersedes a pending dialog without
+  // releasing the workspace reservation. A foreign withdrawal must not.
+  const second = issue(2);
+  const withdrawn = f.invoke('codex_respond', { request_id: second }, reply);
+  f.app.handlers.onNotification('serverRequest/resolved', { threadId: 'foreign', requestId: 2 });
+  assert.ok(f.bridge.requests.has(second));
+  f.app.handlers.onNotification('serverRequest/resolved', { threadId: 'thread', requestId: 2 });
+  assert.ok(!f.bridge.requests.has(second));
+  release({ decision: 'accept' });
+  await assert.rejects(withdrawn);
+  assert.equal(sent().length, 1);
+  assert.equal(f.records.get('r').turnId, 'turn');
 });

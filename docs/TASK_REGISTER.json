@@ -100,14 +100,20 @@
           "run": 49145680180,
           "result": "success",
           "scope": "All 8 CI jobs passed; local presenter request/response validation; real Windows dialog not exercised, no production activation"
+        },
+        {
+          "commit": "e6012ab25bdc865b90fbdcac468ed0a2ba948c08",
+          "run": 49145903227,
+          "result": "success",
+          "scope": "8/8 jobs passed; staged guarded confirmation with actual assembled SDK and fake Codex/presenter; no native GUI or production activation"
         }
       ],
-      "next": "Verify guarded local-confirmation integration CI. Add regression for revision change during user confirmation (including withdrawal/cancel and cross-session races), verify exact real Windows GUI behavior during desktop smoke, then persistent restart reconciliation, cancellation handling and guarded production assembly/host integration. Keep positive approvals disabled for unsupported/headless hosts and unsupported approval types; no app-only visibility authority.",
+      "next": "Verify scoped withdrawal and dialog race regression CI; fix any failures. Then implement persistent restart reconciliation from exact owned thread/turn state without automatic release of uncertain work, scoped MCP cancellation, and guarded production assembly/host integration. Real Windows dialog and actual host payload tests remain required.",
       "remaining": [
-        "Local presenter CI 49145680180 passed all eight jobs. ID-only codex_respond is now wired in the staged guard with injected trusted presenter, exact owned live request/revision rechecks and one-use confirmation. Expanded assembled fake-presenter integration and root tests pending CI. Production launcher not wired; actual Windows GUI not tested.",
+        "Guarded local-confirmation CI 49145903227 passed all eight jobs. Scoped serverRequest/resolved interception plus deterministic guard/helper tests for revision changes, explicit cancel, foreign access and withdrawal are pending hosted CI. Production launcher not wired; actual Windows GUI not tested.",
         "Verify actual eager/lazy payload and overwrite behavior, including whether the host preserves the reserved field and whether it can be kept out of model-visible output; current fixture only models object-valued Arguments. Fail closed for unsupported forms.",
-        "Guarded fixture allows explicit owned status/wait and negative approval replies in either mode, exact live interrupt in either mode, exact live steer only in hybrid. Modern requests are correlated with reservation/thread/turn; positive approvals and question answers remain blocked pending a trusted explicit user channel. Legacy requests, restart reconciliation, thread listing, worktree, compact and cancellation notifications remain blocked. Production launcher and hook not enabled.",
-        "Guarded fixture correlates exact start/turn RPC and persistent reservation; status annotates active/uncertain/none without automatically releasing on exit. Control RPC requires exact owned live turn. Missing trusted affirmative approval/question responses, restart reconciliation, and host integration. Cannot constrain native Gemini or external writers."
+        "Guarded fixture permits explicit owned status/wait and negative approval replies in either mode, exact live interrupt in either mode, exact live steer only in hybrid. ID-only trusted local presenter supports ordinary command approval and question answers. Legacy requests, restart reconciliation, thread listing, worktree, compact and MCP cancellation notifications remain blocked. Production launcher and hook not enabled.",
+        "Guarded fixture correlates exact start/turn RPC and persistent reservation; status annotates active/uncertain/none without automatically releasing on exit. Control RPC requires exact owned live turn. Restart reconciliation and host integration remain missing. Cannot constrain native Gemini or external writers."
       ]
     },
     {

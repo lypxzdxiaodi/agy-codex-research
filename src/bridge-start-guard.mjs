@@ -40,6 +40,11 @@ export class BridgeStartGuard {
     app.call = (method, params, ...rest) => this.rpc(call, method, params, rest);
     const notify = app.handlers.onNotification;
     app.handlers.onNotification = (method, params) => {
+      if (method === 'serverRequest/resolved') {
+        // Do not let upstream's raw-ID-only removal affect another thread.
+        // A withdrawal invalidates a pending user dialog, not the reservation.
+        return this.requests.resolved(params);
+      }
       try { this.lifecycle.notification(method, params); }
       catch { this.uncertainAll(); }
       return notify(method, params);
