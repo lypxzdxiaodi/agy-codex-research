@@ -273,6 +273,8 @@ test('assembled restart reads owned persistent history without resuming or relea
   const persisted = JSON.parse(fs.readFileSync(history, 'utf8'));
   assert.equal(active.threadId, persisted.thread.id);
   assert.equal(active.turnId, persisted.turn.id);
+  assert.match(active.processWitness.generation, /^[0-9a-f-]{36}$/);
+  assert.equal(active.processWitness.exited, false);
   assert.deepEqual(methods(), ['initialize', 'thread/start', 'turn/start']);
   policy.setMode(A, 'native', 1);
   await first.close();

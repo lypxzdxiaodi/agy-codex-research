@@ -1,6 +1,7 @@
 // Staged integration for the pinned Bridge and MCP SDK. No model-facing API.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { DispatchLifecycle } from './dispatch-lifecycle.mjs';
+import { AppServerExitWitness } from './app-server-exit-witness.mjs';
 import { StoredThreadRecovery } from './stored-thread-recovery.mjs';
 import { OwnedServerRequests } from './owned-server-requests.mjs';
 import { GuardedTransport } from './guarded-transport.mjs';
@@ -37,6 +38,22 @@ export class BridgeStartGuard {
       return sent;
     };
     const app = bridge.app;
+    this.exitWitness = new AppServerExitWitness(reservations);
+    // The pinned AppServer.call awaits start() and then calls request().
+    // Bind at the exact synchronous send boundary, not before initialization.
+    // Lightweight unit doubles without request() cannot produce this evidence.
+    if (typeof app.request === 'function') {
+      const rawRequest = app.request.bind(app);
+      app.request = (method, params, ...rest) => {
+        if (method === 'turn/start' || method === 'review/start') {
+          const start = this.context.getStore()?.start;
+          if (!start || start.threadId !== params?.threadId) fail();
+          this.lifecycle.get(start.id, 'starting');
+          this.exitWitness.bind(start.id, start.threadId, app.proc);
+        }
+        return rawRequest(method, params, ...rest);
+      };
+    }
     const call = app.call.bind(app);
     this.recovery = new StoredThreadRecovery(policy, reservations, call);
     app.call = (method, params, ...rest) => this.rpc(call, method, params, rest);
@@ -47,7 +64,10 @@ export class BridgeStartGuard {
         // A withdrawal invalidates a pending user dialog, not the reservation.
         return this.requests.resolved(params);
       }
-      try { this.lifecycle.notification(method, params); }
+      try {
+        this.lifecycle.notification(method, params);
+        this.exitWitness.prune(id => this.lifecycle.pending.has(id));
+      }
       catch { this.uncertainAll(); }
       return notify(method, params);
     };
@@ -229,6 +249,7 @@ export class BridgeStartGuard {
         const res = await call(method, method === 'turn/start' ? { ...params, cwd: s.cwd } : params, ...rest);
         if (method === 'review/start' && res.reviewThreadId !== s.threadId) fail();
         this.lifecycle.turnResponse(s.id, res);
+        this.exitWitness.prune(id => this.lifecycle.pending.has(id));
         this.requests.prune(s.id);
         s.turnBound = true;
         return res;

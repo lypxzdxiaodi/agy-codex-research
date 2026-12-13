@@ -167,3 +167,24 @@ test('stored recovery reads only exact owned metadata after restart and never re
   await assert.rejects(stale.inspect(args));
   assert.equal(q.read().active[0].id, first.id);
 });
+
+test('process generation evidence is exact, durable and never itself releases exclusion', t => {
+  const { p, cwd, r } = setup(t), first = r.reserve(input(a, cwd));
+  const g = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+  const other = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+  assert.throws(() => r.bindProcessGeneration(first.id, 'thread-a', g));
+  r.bindThread(first.id, 'thread-a');
+  assert.throws(() => r.bindProcessGeneration(first.id, 'foreign', g));
+  r.bindProcessGeneration(first.id, 'thread-a', g);
+  assert.throws(() => r.bindProcessGeneration(first.id, 'thread-a', other));
+  r.bindTurn(first.id, 'thread-a', 'turn-a');
+  const q = new WorkspaceReservations(new SessionPolicy(p.base));
+  assert.deepEqual(q.read().active[0].processWitness, { generation: g, exited: false });
+  assert.throws(() => r.recordProcessExit(first.id, 'foreign', g));
+  assert.throws(() => r.recordProcessExit(first.id, 'thread-a', other));
+  r.recordProcessExit(first.id, 'thread-a', g);
+  assert.throws(() => r.recordProcessExit(first.id, 'thread-a', g));
+  assert.deepEqual(q.read().active[0].processWitness, { generation: g, exited: true });
+  assert.equal(q.read().active[0].uncertain, true);
+  assert.throws(() => q.reserve(input(b, cwd)));
+});

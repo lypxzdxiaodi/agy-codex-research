@@ -25,6 +25,13 @@ function validate(s) {
         ids.has(r.id) || sessions.has(r.conversationId) ||
         (r.threadId !== null && !identifier(r.threadId)) || (r.turnId !== null && (!identifier(r.turnId) || r.threadId === null))) fail();
     if (r.threadId !== null && !s.owners.some(o => o.threadId === r.threadId && o.conversationId === r.conversationId && sameWorkspace(o.workspace, r.workspace))) fail();
+    // Older reservations have no process witness and remain unreleasable by
+    // restart diagnostics. Never infer evidence from a PID or elapsed time.
+    if (Object.hasOwn(r, 'processWitness')) {
+      const w = r.processWitness;
+      if (!w || r.threadId === null || !uuid.test(w.generation ?? '') ||
+          typeof w.exited !== 'boolean' || (w.exited && !r.uncertain)) fail();
+    }
     ids.add(r.id); sessions.add(r.conversationId);
   }
   for (let i = 0; i < s.active.length; i++) for (let j = i + 1; j < s.active.length; j++) {
@@ -115,6 +122,27 @@ export class WorkspaceReservations {
       const r = this.active(s, id);
       if (r.threadId === null || r.threadId !== threadId || !identifier(turnId) || r.turnId !== null) fail();
       r.turnId = turnId;
+      return r;
+    });
+  }
+  // Internal exact request-bound process identity. An exit event is only a
+  // necessary condition for a future explicit recovery, not a settlement.
+  bindProcessGeneration(id, threadId, generation) {
+    return this.transaction(s => {
+      const r = this.active(s, id);
+      if (r.threadId === null || r.threadId !== threadId || r.turnId !== null ||
+          r.uncertain || Object.hasOwn(r, 'processWitness') || !uuid.test(generation ?? '')) fail();
+      r.processWitness = { generation, exited: false };
+      return r;
+    });
+  }
+  recordProcessExit(id, threadId, generation) {
+    return this.transaction(s => {
+      const r = this.active(s, id);
+      if (r.threadId !== threadId || !r.processWitness || r.processWitness.generation !== generation ||
+          r.processWitness.exited) fail();
+      r.processWitness.exited = true;
+      r.uncertain = true;
       return r;
     });
   }

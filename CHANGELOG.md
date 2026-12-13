@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.2.0-dev
+- Stage exact request-bound AppServer process generation and actual child-exit evidence without release; isolated child tests 2/2; assembled restart CI 49158406117 passed 8/8. New CI pending, no production activation.
 - Add assembled restart fixture with independent fake AppServer history and same-bridge uncertain status recovery; previous detached diagnostic CI 49152130777 passed 8/8. New CI pending. Exclusion retained, no production activation.
 - Add staged detached single-thread owned status via bounded read-only stored thread/turn metadata; retain exclusion and report only advisory evidence. New guard/real-store regressions pending CI. Prior withdrawal CI 49151920832 passed 8/8. No production activation.
 - Handle guarded App Server request withdrawal by exact thread and typed raw request ID; test stale confirmation after policy revisions, explicit cancel, foreign access and withdrawal. Prior confirmation CI 49145903227 passed 8/8; new CI pending. No production activation.
