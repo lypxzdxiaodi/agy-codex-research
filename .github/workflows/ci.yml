@@ -42,6 +42,10 @@ jobs:
         working-directory: dist/codex
       - run: npm test
         working-directory: dist/codex
+      - run: |
+          cp ../../scripts/test-guarded-sdk.mjs research-governance/test-guarded-sdk.mjs
+          node --test research-governance/test-guarded-sdk.mjs
+        working-directory: dist/codex
       - if: always()
         run: npm audit --omit=dev --json
         working-directory: dist/codex
