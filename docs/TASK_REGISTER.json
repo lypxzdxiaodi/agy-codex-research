@@ -106,14 +106,20 @@
           "run": 49145903227,
           "result": "success",
           "scope": "8/8 jobs passed; staged guarded confirmation with actual assembled SDK and fake Codex/presenter; no native GUI or production activation"
+        },
+        {
+          "commit": "e591c4632e723b767f884e75df70606361ca9b31",
+          "run": 49151920832,
+          "result": "success",
+          "scope": "All 8 jobs passed; scoped App Server withdrawal and guard/helper confirmation race regression; no production or real Windows dialog"
         }
       ],
-      "next": "Verify scoped withdrawal and dialog race regression CI; fix any failures. Then implement persistent restart reconciliation from exact owned thread/turn state without automatic release of uncertain work, scoped MCP cancellation, and guarded production assembly/host integration. Real Windows dialog and actual host payload tests remain required.",
+      "next": "Verify detached owned status diagnostic CI; then test actual assembled restart RPC behavior and design explicit exact-evidence settlement with cross-process safety (no automatic release or guessed turn), scoped MCP cancellation, and guarded production assembly/host integration. Real Windows dialog and host payload tests remain required.",
       "remaining": [
-        "Guarded local-confirmation CI 49145903227 passed all eight jobs. Scoped serverRequest/resolved interception plus deterministic guard/helper tests for revision changes, explicit cancel, foreign access and withdrawal are pending hosted CI. Production launcher not wired; actual Windows GUI not tested.",
+        "Scoped withdrawal and confirmation race CI 49151920832 passed 8/8. Staged detached status now issues bounded read-only exact owned thread/read and thread/turns/list, returning sanitized evidence without release. New root tests pending CI. Production launcher not wired; actual Windows GUI not tested.",
         "Verify actual eager/lazy payload and overwrite behavior, including whether the host preserves the reserved field and whether it can be kept out of model-visible output; current fixture only models object-valued Arguments. Fail closed for unsupported forms.",
         "Guarded fixture permits explicit owned status/wait and negative approval replies in either mode, exact live interrupt in either mode, exact live steer only in hybrid. ID-only trusted local presenter supports ordinary command approval and question answers. Legacy requests, restart reconciliation, thread listing, worktree, compact and MCP cancellation notifications remain blocked. Production launcher and hook not enabled.",
-        "Guarded fixture correlates exact start/turn RPC and persistent reservation; status annotates active/uncertain/none without automatically releasing on exit. Control RPC requires exact owned live turn. Restart reconciliation and host integration remain missing. Cannot constrain native Gemini or external writers."
+        "Guarded fixture correlates exact start/turn RPC and persistent reservation; status annotates active/uncertain/none without automatically releasing on exit. Detached single-thread status supports read-only diagnostic evidence; no automatic settlement, no detached wait/control, no actual assembled restart fixture yet. Cannot constrain native Gemini or external writers."
       ]
     },
     {

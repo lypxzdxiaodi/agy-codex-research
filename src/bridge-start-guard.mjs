@@ -1,6 +1,7 @@
 // Staged integration for the pinned Bridge and MCP SDK. No model-facing API.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { DispatchLifecycle } from './dispatch-lifecycle.mjs';
+import { StoredThreadRecovery } from './stored-thread-recovery.mjs';
 import { OwnedServerRequests } from './owned-server-requests.mjs';
 import { GuardedTransport } from './guarded-transport.mjs';
 import { authorizeBridgeRequest } from './dispatch-boundary.mjs';
@@ -37,6 +38,7 @@ export class BridgeStartGuard {
     };
     const app = bridge.app;
     const call = app.call.bind(app);
+    this.recovery = new StoredThreadRecovery(policy, reservations, call);
     app.call = (method, params, ...rest) => this.rpc(call, method, params, rest);
     const notify = app.handlers.onNotification;
     app.handlers.onNotification = (method, params) => {
@@ -117,15 +119,25 @@ export class BridgeStartGuard {
     if (!Array.isArray(ids) || !ids.length || ids.length > 32 ||
         !ids.every(validId) || new Set(ids).size !== ids.length) fail();
     const store = this.lifecycle.reservations;
-    let owned;
+    let owned, detached;
     // Admission linearizes against mode changes under the existing policy lock.
     // The exact active reservation/turn is checked again at control RPC time.
     this.policy.mutate(conversationId, p => {
       if (!p.observed || p.revision !== revision || (name === 'codex_steer' && p.mode !== 'hybrid')) fail();
       owned = ids.map(id => store.owned(conversationId, id));
-      if (ids.some(id => !this.bridge.threads.has(id))) fail();
+      detached = ids.some((id, i) => !this.bridge.threads.has(id) ||
+        (owned[i].active && !this.lifecycle.pending.has(owned[i].active.id)));
+      if (detached && (name !== 'codex_status' || ids.length !== 1)) fail();
       return p;
     });
+    if (detached) {
+      // A fresh bridge cannot use upstream's local report or resume a thread
+      // just to inspect it. Only single explicit owned status is supported.
+      try {
+        const report = await this.recovery.inspect({ conversationId, revision, threadId: ids[0] });
+        return { content: [{ type: 'text', text: JSON.stringify([report], null, 2) }] };
+      } catch { return fail(); }
+    }
     const active = control.has(name) ? owned[0].active : null;
     if (control.has(name) && (!active?.turnId || active.uncertain)) fail();
     const scope = { name, conversationId, ids, active, sent: false };

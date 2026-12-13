@@ -8,6 +8,7 @@ import { promisify } from 'node:util';
 import { SessionPolicy } from '../src/session-policy.mjs';
 import { WorkspaceReservations } from '../src/workspace-reservations.mjs';
 import { DispatchLifecycle } from '../src/dispatch-lifecycle.mjs';
+import { StoredThreadRecovery } from '../src/stored-thread-recovery.mjs';
 import { authorizeHook, authorizeBridgeRequest } from '../src/dispatch-boundary.mjs';
 const a = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', b = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 function setup(t) {
@@ -126,4 +127,43 @@ test('consumed revision survives boundary and rejects mode cycling before actual
   assert.equal(r.read().active.length, 1);
   c.turnResponse(admitted.reservationId, { turn: { id: 'turn' } });
   assert.equal(r.owned(a, 'thread').active, null);
+});
+
+test('stored recovery reads only exact owned metadata after restart and never releases exclusion', async t => {
+  const { p, cwd, r } = setup(t), first = r.reserve(input(a, cwd));
+  r.bindThread(first.id, 'thread-a'); r.bindTurn(first.id, 'thread-a', 'turn-a'); r.markUncertain(first.id);
+  p.setMode(a, 'native', 1);
+  const q = new WorkspaceReservations(new SessionPolicy(p.base)), calls = [];
+  let thread = { id: 'thread-a', cwd, status: { type: 'notLoaded' }, hidden: 'private history' };
+  let data = [{ id: 'turn-a', status: 'completed', items: ['private history'] }];
+  const recovery = new StoredThreadRecovery(q.policy, q, async (method, params) => {
+    calls.push([method, params]);
+    return method === 'thread/read' ? { thread } : { data };
+  });
+  const args = { conversationId: a, revision: 2, threadId: 'thread-a' };
+  await assert.rejects(recovery.inspect({ ...args, conversationId: b, revision: 1 }));
+  await assert.rejects(recovery.inspect({ ...args, revision: 1 }));
+  assert.equal(calls.length, 0);
+  const report = await recovery.inspect(args);
+  assert.equal(report.agy_recovery_state, 'exact_terminal_observed');
+  assert.equal(report.agy_observed_terminal_status, 'completed');
+  assert.equal(report.agy_reservation_state, 'uncertain');
+  assert.ok(!JSON.stringify(report).includes('private history'));
+  assert.equal(q.read().active[0].id, first.id);
+  assert.throws(() => q.reserve(input(b, cwd)));
+  thread = { ...thread, cwd: '/foreign' };
+  await assert.rejects(recovery.inspect(args));
+  thread = { ...thread, cwd, status: { type: 'active' } };
+  assert.equal((await recovery.inspect(args)).agy_recovery_state, 'runtime_not_idle');
+  thread = { ...thread, status: { type: 'idle' } };
+  data = [{ id: 'newer-turn', status: 'completed' }];
+  assert.equal((await recovery.inspect(args)).agy_recovery_state, 'exact_turn_not_observed');
+  data = [{ id: 'turn-a', status: 'inProgress' }];
+  assert.equal((await recovery.inspect(args)).agy_recovery_state, 'terminal_not_observed');
+  const stale = new StoredThreadRecovery(q.policy, q, async () => {
+    p.setMode(a, 'hybrid', 2);
+    return { thread };
+  });
+  await assert.rejects(stale.inspect(args));
+  assert.equal(q.read().active[0].id, first.id);
 });

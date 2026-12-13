@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.2.0-dev
+- Add staged detached single-thread owned status via bounded read-only stored thread/turn metadata; retain exclusion and report only advisory evidence. New guard/real-store regressions pending CI. Prior withdrawal CI 49151920832 passed 8/8. No production activation.
 - Handle guarded App Server request withdrawal by exact thread and typed raw request ID; test stale confirmation after policy revisions, explicit cancel, foreign access and withdrawal. Prior confirmation CI 49145903227 passed 8/8; new CI pending. No production activation.
 - Integrate ID-only user confirmation initiation with staged guarded response path, exact request/revision rechecks and single-use result; fake presenter tests added, pending CI. Prior local presenter CI 49145680180 passed 8/8. Production remains disabled.
 - Add staged Windows local confirmation presenter and strict one-shot command/question response validation; prior regression CI 49139182604 passed 8/8. Local tests 3/3; no bridge or desktop activation.

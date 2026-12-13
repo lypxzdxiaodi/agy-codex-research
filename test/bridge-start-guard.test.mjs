@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BridgeStartGuard } from '../src/bridge-start-guard.mjs';
 
-function fixture({ deferTerminal = false, presenter = null } = {}) {
+function fixture({ deferTerminal = false, presenter = null, stored = null } = {}) {
   let revision = 1, mode = 'native';
   const calls = [], records = new Map(), app = {
     handlers: { onNotification() {}, onExit() {}, onServerRequest(rawId, method, params) { calls.push(['request']); bridge.requests.set('req_' + rawId, { rawId, method, params, threadId: params.threadId }); } },
@@ -16,6 +16,7 @@ function fixture({ deferTerminal = false, presenter = null } = {}) {
         return { turn: { id: 'turn' }, reviewThreadId: params.threadId };
       }
       if (method === 'turn/interrupt' && deferTerminal) return {};
+      if (stored && ['thread/read', 'thread/turns/list'].includes(method)) return stored(method, params);
       throw Error('unexpected method');
     }
   };
@@ -29,10 +30,10 @@ function fixture({ deferTerminal = false, presenter = null } = {}) {
     owned(conversationId, threadId) {
       const active = records.get('r');
       assert.equal(active.conversationId, conversationId); assert.equal(active.threadId, threadId);
-      return { active: { ...active } };
+      return { conversationId, threadId, workspace: active.workspace, active: { ...active } };
     }
   };
-  const guard = new BridgeStartGuard(bridge, { mutate(id, fn) { return fn({ observed: true, revision, mode }); } }, reservations, { userPresenter: presenter });
+  const guard = new BridgeStartGuard(bridge, { mutate(id, fn) { return fn({ id, observed: true, revision, mode }); } }, reservations, { userPresenter: presenter });
   const invoke = (name, args, handler, conversationId = 'session') => guard.context.run({ used: false, authorized: { conversationId, revision,
     message: { params: { name, arguments: args } } } }, () => guard.wrap(name, handler)(args));
   return { app, bridge, guard, invoke, calls, records, switchMode(next) { mode = next; revision++; } };
@@ -141,4 +142,34 @@ test('pending dialog cannot send after revision changes, foreign access, explici
   await assert.rejects(withdrawn);
   assert.equal(sent().length, 1);
   assert.equal(f.records.get('r').turnId, 'turn');
+});
+
+test('detached status reads exact owned stored thread and latest turn, never resumes or settles', async () => {
+  const f = fixture({ deferTerminal: true, stored(method, params) {
+    assert.equal(params.threadId, 'thread');
+    if (method === 'thread/read') return { thread: { id: 'thread', cwd: '/canonical', status: { type: 'notLoaded' }, secret: 'hidden' } };
+    return { data: [{ id: 'turn', status: 'completed', items: ['hidden'] }] };
+  } });
+  await f.invoke('codex_run', { cwd: '/alias' }, async args => {
+    const r = await f.app.call('thread/start', { cwd: args.cwd, sandbox: 'workspace-write' });
+    await f.app.call('turn/start', { threadId: r.thread.id });
+    return 'ok';
+  });
+  f.guard.lifecycle.pending.clear(); f.bridge.threads.clear();
+  const unexpected = () => assert.fail('upstream local report or control must not be called');
+  await assert.rejects(f.invoke('codex_status', { thread_ids: ['thread'] }, unexpected, 'foreign'));
+  await assert.rejects(f.invoke('codex_wait', { thread_id: 'thread' }, unexpected));
+  await assert.rejects(f.invoke('codex_interrupt', { thread_id: 'thread' }, unexpected));
+  const result = await f.invoke('codex_status', { thread_ids: ['thread'] }, unexpected);
+  const [report] = JSON.parse(result.content[0].text);
+  assert.equal(report.status, 'unknown');
+  assert.equal(report.agy_recovery_state, 'exact_terminal_observed');
+  assert.equal(report.agy_observed_terminal_status, 'completed');
+  assert.equal(report.agy_reservation_state, 'active');
+  assert.ok(!result.content[0].text.includes('hidden'));
+  assert.equal(f.records.get('r').turnId, 'turn');
+  assert.deepEqual(f.calls.slice(2), [
+    ['thread/read', { threadId: 'thread', includeTurns: false }],
+    ['thread/turns/list', { threadId: 'thread', limit: 1, sortDirection: 'desc', itemsView: 'notLoaded' }]
+  ]);
 });
