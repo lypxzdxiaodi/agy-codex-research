@@ -1,6 +1,8 @@
 // A local desktop presenter, not a model tool or a proof of OS-user isolation.
 import { execFile } from 'node:child_process';
 import path from 'node:path';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 const COMMAND = 'item/commandExecution/requestApproval';
 const QUESTION = 'item/tool/requestUserInput';
@@ -171,4 +173,48 @@ export async function windowsUserPresenter(prompt) {
     const result = JSON.parse(out);
     return prompt.kind === 'question' ? { answers: result } : result;
   } catch { return fail(); }
+}
+
+
+// POSIX is opt-in: configure an absolute, trusted Python 3 executable with
+// Tk support in the desktop host environment. No shell, PATH search, remote
+// service, automatic installation, or fallback to model-provided consent.
+const posixDecisions = Object.freeze({
+  command: 'accept', recovery: 'release', 'panel-access': 'view',
+  'panel-mode': 'change-mode', 'panel-models': 'view-models',
+  'panel-model-preference': 'change-model-preference',
+  'panel-thread-status': 'view-thread-status', question: null
+});
+export async function posixUserPresenter(prompt, python = process.env.AGY_RESEARCH_GUI_PYTHON) {
+  if (!['linux', 'darwin'].includes(process.platform) ||
+      !Object.hasOwn(posixDecisions, prompt?.kind) ||
+      typeof python !== 'string' || !path.isAbsolute(python) ||
+      /[\r\n\0]/.test(python)) fail();
+  let executable;
+  try {
+    executable = fs.realpathSync.native(python);
+    if (!fs.statSync(executable).isFile()) fail();
+    fs.accessSync(executable, fs.constants.X_OK);
+  } catch { return fail(); }
+  const display = JSON.stringify(prompt, null, 2).replace(/[\u061c\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g,
+    c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+  const input = JSON.stringify({ kind: prompt.kind, display });
+  if (Buffer.byteLength(input) > 65536) fail();
+  const script = fileURLToPath(new URL('./posix-user-prompt.py', import.meta.url));
+  const out = await new Promise((resolve, reject) => {
+    const child = execFile(executable, ['-I', '-B', script],
+      { timeout: 120000, maxBuffer: 65536, encoding: 'utf8', shell: false },
+      (err, stdout) => err ? reject(Error('Local user confirmation unavailable.')) : resolve(stdout));
+    child.stdin.on('error', () => {});
+    child.stdin.end(input);
+  });
+  let result;
+  try { result = JSON.parse(out); } catch { return fail(); }
+  if (!object(result)) fail();
+  if (prompt.kind === 'question') return { answers: result };
+  if (Object.keys(result).length !== 1 || result.decision !== posixDecisions[prompt.kind]) fail();
+  return result;
+}
+export function localUserPresenter(prompt) {
+  return process.platform === 'win32' ? windowsUserPresenter(prompt) : posixUserPresenter(prompt);
 }

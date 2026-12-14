@@ -13,10 +13,10 @@ export function guardedEntry(source) {
     "import { BridgeStartGuard } from './research-governance/bridge-start-guard.mjs';",
     "import { SessionPolicy } from './research-governance/session-policy.mjs';",
     "import { WorkspaceReservations } from './research-governance/workspace-reservations.mjs';",
-    "import { windowsUserPresenter } from './research-governance/local-user-prompt.mjs';",
+    "import { localUserPresenter } from './research-governance/local-user-prompt.mjs';",
     "import { previewToolConfig } from './research-governance/preview-tool-contract.mjs';",
     'const policy = new SessionPolicy();',
-    'const guard = new BridgeStartGuard(bridge, policy, new WorkspaceReservations(policy), { userPresenter: windowsUserPresenter });',
+    'const guard = new BridgeStartGuard(bridge, policy, new WorkspaceReservations(policy), { userPresenter: localUserPresenter });',
     'const registerGuardedTool = (name, config, handler) => { const safe = previewToolConfig(name, config, z); if (safe) return server.registerTool(name, safe, guard.wrap(name, handler)); };',
     'const json = '
   ].join('\n'));

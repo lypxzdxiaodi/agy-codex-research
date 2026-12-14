@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { SessionPolicy } from './session-policy.mjs';
 import { WorkspaceReservations } from './workspace-reservations.mjs';
-import { windowsUserPresenter } from './local-user-prompt.mjs';
+import { localUserPresenter } from './local-user-prompt.mjs';
 import { createPanelServer } from './panel-mcp.mjs';
 import { AppServer } from '../lib/app-server.mjs';
 import { modelCatalogReader } from './model-catalog.mjs';
@@ -32,5 +32,5 @@ const statusReader = async (scope, signal) => {
     return await recovery.inspect(scope);
   } finally { await app.close(); }
 };
-const server = createPanelServer({ policy, reservations, presenter: windowsUserPresenter, html, catalogReader, statusReader });
+const server = createPanelServer({ policy, reservations, presenter: localUserPresenter, html, catalogReader, statusReader });
 await server.connect(new StdioServerTransport());

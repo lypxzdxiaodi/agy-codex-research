@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { userPrompt, userResponse, recoveryPrompt, recoveryResponse, windowsUserPresenter } from '../src/local-user-prompt.mjs';
+import fs from 'node:fs';
+import os from 'node:os';
+import { userPrompt, userResponse, recoveryPrompt, recoveryResponse, windowsUserPresenter, posixUserPresenter } from '../src/local-user-prompt.mjs';
 const command = 'item/commandExecution/requestApproval', question = 'item/tool/requestUserInput';
 const record = (method, params) => ({ method, params, threadId: 'thread', agyScope: { conversationId: 'session', turnId: 'turn' } });
 test('one-shot command request preserves exact context and rejects broader authority', () => {
@@ -45,4 +47,40 @@ test('recovery confirmation shows exact scope and requires a distinct release de
   assert.equal(recoveryResponse({ decision: 'release' }), true);
   for (const result of [true, null, { decision: 'accept' }, { decision: 'cancel' },
     { decision: 'release', extra: true }]) assert.throws(() => recoveryResponse(result));
+});
+
+
+test('POSIX presenter requires an explicit absolute executable, and rejects malformed or mismatched responses', { skip: process.platform === 'win32' }, async t => {
+  const prompt = { kind: 'panel-mode', requestedMode: 'hybrid', scope: 'literal $(not a command) \u202e' };
+  for (const binary of ['', 'python3', '/nonexistent/agy-python']) await assert.rejects(posixUserPresenter(prompt, binary));
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-presenter-'));
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  const executable = path.join(base, 'fixture python');
+  const capture = path.join(base, 'capture.json');
+  // Test-only executable, not a Tk or desktop test. The production wrapper
+  // must send exact constant argv and JSON stdin (including literal metacharacters).
+  const make = (reply, exitCode = 0) => {
+    fs.writeFileSync(executable, '#!/bin/sh\n' +
+      '[ "$1" = "-I" ] && [ "$2" = "-B" ] && [ "$#" = "3" ] || exit 2\n' +
+      'case "$3" in */posix-user-prompt.py) ;; *) exit 3 ;; esac\n' +
+      'cat > ' + "'" + capture.replaceAll("'", "'\\''") + "'" + '\n' +
+      'printf "%s" ' + "'" + reply.replaceAll("'", "'\\''") + "'" + '\nexit ' + exitCode + '\n', { mode: 0o700 });
+  };
+  make('{"decision":"change-mode"}');
+  assert.deepEqual(await posixUserPresenter(prompt, executable), { decision: 'change-mode' });
+  const sent = JSON.parse(fs.readFileSync(capture, 'utf8'));
+  assert.equal(sent.kind, prompt.kind);
+  assert.match(sent.display, /\$\(not a command\)/);
+  assert.ok(sent.display.includes('\\u202e'));
+  assert.ok(!sent.display.includes('\u202e'));
+  for (const reply of ['{}', 'null', '{"decision":"accept"}', '{"decision":"change-mode","extra":true}', 'not JSON']) {
+    make(reply);
+    await assert.rejects(posixUserPresenter(prompt, executable));
+  }
+  make('{"decision":"change-mode"}', 1);
+  await assert.rejects(posixUserPresenter(prompt, executable));
+  make('{"choice":"blue"}');
+  assert.deepEqual(await posixUserPresenter({ kind: 'question' }, executable), { answers: { choice: 'blue' } });
+  await assert.rejects(posixUserPresenter({ kind: 'unrecognized' }, executable));
+  await assert.rejects(posixUserPresenter({ kind: 'panel-mode', scope: 'a'.repeat(70000) }, executable));
 });

@@ -267,12 +267,18 @@
           "run": 49242929917,
           "result": "failure",
           "scope": "7/8 jobs passed; macOS assembled panel SDK fixture failed at owned-status report assertion; other macOS integration fixtures and production audit passed. Likely temporary directory alias mismatch in fake thread/read cwd, not a verified production defect."
+        },
+        {
+          "commit": "7ddb505756c0ff7026e69771dc4eabaf65a0db20",
+          "run": 49252017660,
+          "result": "success",
+          "scope": "All eight hosted jobs passed, including macOS actual assembled panel SDK after canonical fake cwd correction. No real desktop."
         }
       ],
-      "next": "Verify hosted CI for canonical-cwd panel fixture correction; if failure persists inspect actual macOS logs. Complete supported local presenter scope/tests and assess all P3 offline gates. If all pass accept P3 and activate AGY-004 in the same register update.",
+      "next": "Verify hosted CI for opt-in POSIX presenter and its protocol tests; inspect production assembly, supported-client prerequisites and P3 offline gates. If all pass, accept P3 and activate AGY-004 in the same register update.",
       "remaining": [
-        "Owned status CI 49242929917 failed macOS panel fixture. Corrected fake thread/read cwd to match canonical reserved cwd and added explicit assertion; new CI pending.",
-        "Panel local Windows GUI remains untested; POSIX/headless operations fail closed. Need supported POSIX presenter or explicit supported-client decision.",
+        "Canonical-cwd status CI 49252017660 passed all eight jobs. Owned status offline gate passed.",
+        "Opt-in Linux/macOS Python 3 + Tk local presenter wired to production panel and guarded bridge, with process-boundary negative tests awaiting CI. No real Windows/Tk GUI or host evidence; unconfigured POSIX and unavailable/headless GUI fail closed.",
         "Final reproducible dependency lock, build packaging, install/update/rollback remain later gates."
       ]
     },
