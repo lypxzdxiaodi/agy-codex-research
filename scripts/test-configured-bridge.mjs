@@ -195,6 +195,10 @@ test('configured bridge and hook subprocess enforce native/hybrid and owned disp
   const [live]=reservations.read().active;
   assert.deepEqual(live.task,held);
   assert.equal(live.turnId,started.turn_id);
+  const running=store.status(cwd).tasks[2];
+  assert.equal(running.status,'running');
+  assert.deepEqual(running.governance.runtime.checkpoint,
+    {threadId:tid,turnId:live.turnId,status:'running',at:running.governance.runtime.checkpoint.at});
   const steer={thread_id:tid,prompt:'out of approved scope',wait_seconds:0};
   const control=async(name,input)=>{
     const receipt=issue(A,name,input);

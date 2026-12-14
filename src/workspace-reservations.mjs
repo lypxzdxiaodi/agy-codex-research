@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { workspaceFor, workspacesConflict } from './canonical-workspace.mjs';
 import { Store } from './store.mjs';
-import { admitTask, settleTask } from './task-runtime.mjs';
+import { admitTask, checkpointTask, settleTask } from './task-runtime.mjs';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const identifier = v => typeof v === 'string' && v.length > 0 && v.length <= 512 && !/[\s\0]/.test(v);
@@ -59,7 +59,7 @@ export class WorkspaceReservations {
     catch (e) { if (e.code === 'ENOENT') return { version: 1, owners: [], active: [] }; throw e; }
     return validate(JSON.parse(raw));
   }
-  transaction(fn) {
+  transaction(fn, afterPersist = null) {
     fs.mkdirSync(this.policy.base, { recursive: true, mode: 0o700 });
     // Single global exclusion domain: hashing each root separately would miss
     // nested workspaces and linked Git worktrees. Never reap a lock by age/PID.
@@ -85,6 +85,9 @@ export class WorkspaceReservations {
         if (out !== undefined) fs.closeSync(out);
         if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
       }
+      // Still under the reservation lock. Post-write projections cannot
+      // roll back the authoritative reservation if the task Store is busy.
+      if(afterPersist)afterPersist(structuredClone(result));
       return structuredClone(result);
     } finally { fs.closeSync(fd); fs.unlinkSync(this.lock); }
   }
@@ -130,7 +133,7 @@ export class WorkspaceReservations {
       if (r.threadId === null || r.threadId !== threadId || !identifier(turnId) || r.turnId !== null) fail();
       r.turnId = turnId;
       return r;
-    });
+    }, r => { if(r.task)checkpointTask(this.taskStore,r); });
   }
   // Internal exact request-bound process identity. An exit event is only a
   // necessary condition for a future explicit recovery, not a settlement.
@@ -151,10 +154,11 @@ export class WorkspaceReservations {
       r.processWitness.exited = true;
       r.uncertain = true;
       return r;
-    });
+    }, r => { if(r.task)checkpointTask(this.taskStore,r); });
   }
   markUncertain(id) {
-    return this.transaction(s => { const r = this.active(s, id); r.uncertain = true; return r; });
+    return this.transaction(s => { const r = this.active(s, id); r.uncertain = true; return r; },
+      r => { if(r.task)checkpointTask(this.taskStore,r); });
   }
   // Only the trusted exact turn terminal event may release. Neither disabling a
   // conversation, process exit, elapsed time, nor an MCP result error is terminal evidence.

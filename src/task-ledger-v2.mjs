@@ -75,10 +75,20 @@ export function validateTaskLedger(s, root) {
         !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(r.reservationId??'')||
         !(r.requestedThreadId===null||wireId(r.requestedThreadId))||
         r.sandbox!==(t.mode==='review'?'read-only':'workspace-write')||typeof r.at!=='string')fail();
-      if(r.terminal===undefined){if(t.status!=='dispatching'||t.thread_id!==undefined)fail();}
+      const c=r.checkpoint;
+      if(c!==undefined&&(!object(c)||Object.keys(c).length!==4||
+        !['running','uncertain'].includes(c.status)||typeof c.at!=='string'||
+        !(c.threadId===null||wireId(c.threadId))||!(c.turnId===null||wireId(c.turnId))||
+        (c.turnId!==null&&c.threadId===null)||(c.status==='running'&&(!c.threadId||!c.turnId))||
+        (r.requestedThreadId!==null&&c.threadId!==r.requestedThreadId)))fail();
+      if(r.terminal===undefined){
+        if(t.status!==(c?.status??'dispatching')||t.thread_id!==undefined)fail();
+      }
       else if(!object(r.terminal)||!wireId(r.terminal.threadId)||!wireId(r.terminal.turnId)||
         !['completed','failed','interrupted'].includes(r.terminal.status)||t.thread_id!==r.terminal.threadId||
         (r.requestedThreadId!==null&&r.requestedThreadId!==r.terminal.threadId)||
+        (c?.threadId!=null&&c.threadId!==r.terminal.threadId)||
+        (c?.turnId!=null&&c.turnId!==r.terminal.turnId)||
         !['completed','failed','accepted','archived'].includes(t.status))fail();
     }
     ids.set(t.id,t);

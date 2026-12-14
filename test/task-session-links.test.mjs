@@ -166,7 +166,9 @@ test('governed lifecycle requires exact approved association and binds trusted t
  policy.setMode(a,'native',2);
  await links.setEnabled({conversationId:a,policyRevision:3,enabled:false});
  assert.equal(lifecycle.notification('turn/completed',{threadId:'thread-a',turn:{id:'wrong',status:'completed'}}),false);
- assert.equal(store.status(root).tasks[0].status,'dispatching');
+ assert.equal(store.status(root).tasks[0].status,'running');
+ const running=store.status(root).tasks[0].governance.runtime.checkpoint;
+ assert.deepEqual(running,{threadId:'thread-a',turnId:'turn-a',status:'running',at:running.at});
  // An independent reservation instance has the same exact persisted identity.
  const restarted=new WorkspaceReservations(new SessionPolicy(policy.base),new Store(store.base));
  restarted.settle(id,'thread-a','turn-a','completed');
@@ -221,6 +223,8 @@ test('terminal evidence is exact and idempotent after a partial reservation rele
  assert.throws(()=>reservations.settle(r.id,'thread-a','turn-a','failed'));
  assert.throws(()=>reservations.settle(r.id,'thread-a','other','completed'));
  assert.equal(reservations.read().active.length,1);
+ reservations.markUncertain(r.id);
+ assert.deepEqual(store.status(root).tasks[0],finished);
  reservations.settle(r.id,'thread-a','turn-a','completed');
  assert.equal(reservations.read().active.length,0);
  assert.deepEqual(store.status(root).tasks[0],finished);
@@ -236,4 +240,57 @@ test('governed dispatch rejects an approved task with unaccepted dependencies',a
  assert.throws(()=>reservations.reserve({conversationId:a,revision:2,cwd:root,taskSelection:task,sandbox:'workspace-write'}),/dependencies/);
  assert.equal(reservations.read().active.length,0);
  assert.equal(store.status(root).tasks[1].status,'approved');
+});
+
+test('running projection failure retains exact durable turn and uncertainty is retryable without dispatch',async t=>{
+ const {policy,reservations,store,links,root}=fixture(t);
+ await links.setEnabled({conversationId:a,policyRevision:0,enabled:true});await links.link(request(a,1));policy.setMode(a,'hybrid',1);
+ const task={taskId:1,taskRevision:1,linkCount:1};
+ await links.approve({conversationId:a,policyRevision:2,...task});
+ const r=reservations.reserve({conversationId:a,revision:2,cwd:root,taskSelection:task,sandbox:'workspace-write'});
+ reservations.bindThread(r.id,'thread-a');
+ reservations.bindProcessGeneration(r.id,'thread-a','cccccccc-cccc-4ccc-8ccc-cccccccccccc');
+ const original=store.transaction.bind(store);
+ store.transaction=()=>{throw Error('fixture task Store unavailable')};
+ assert.throws(()=>reservations.bindTurn(r.id,'thread-a','turn-a'),/fixture task Store/);
+ assert.equal(reservations.read().active[0].turnId,'turn-a');
+ assert.throws(()=>reservations.markUncertain(r.id),/fixture task Store/);
+ assert.equal(reservations.read().active[0].uncertain,true);
+ assert.throws(()=>reservations.recordProcessExit(r.id,'thread-a','cccccccc-cccc-4ccc-8ccc-cccccccccccc'),/fixture task Store/);
+ assert.equal(reservations.read().active[0].processWitness.exited,true);
+ store.transaction=original;
+ assert.equal(store.status(root).tasks[0].status,'dispatching');
+ assert.throws(()=>reservations.reserve({conversationId:a,revision:2,cwd:root,taskSelection:task,sandbox:'workspace-write'}));
+ const q=new WorkspaceReservations(new SessionPolicy(policy.base),new Store(store.base));
+ q.markUncertain(r.id);
+ const uncertain=store.status(root).tasks[0];
+ assert.equal(uncertain.status,'uncertain');
+ assert.deepEqual(uncertain.governance.runtime.checkpoint,{threadId:'thread-a',turnId:'turn-a',status:'uncertain',at:uncertain.governance.runtime.checkpoint.at});
+ q.markUncertain(r.id);
+ assert.deepEqual(store.status(root).tasks[0],uncertain);
+ assert.throws(()=>q.settle(r.id,'thread-a','wrong','completed'));
+ q.settle(r.id,'thread-a','turn-a','completed');
+ assert.equal(store.status(root).tasks[0].status,'completed');
+ assert.equal(store.status(root).tasks[0].governance.acceptance,null);
+});
+
+test('uncertain before a turn is bound never fabricates a running checkpoint',async t=>{
+ const {policy,reservations,store,links,root}=fixture(t);
+ await links.setEnabled({conversationId:a,policyRevision:0,enabled:true});await links.link(request(a,1));policy.setMode(a,'hybrid',1);
+ const task={taskId:1,taskRevision:1,linkCount:1};
+ await links.approve({conversationId:a,policyRevision:2,...task});
+ const r=reservations.reserve({conversationId:a,revision:2,cwd:root,taskSelection:task,sandbox:'workspace-write'});
+ reservations.markUncertain(r.id);
+ const first=store.status(root).tasks[0];
+ assert.equal(first.status,'uncertain');
+ assert.deepEqual(first.governance.runtime.checkpoint,{threadId:null,turnId:null,status:'uncertain',at:first.governance.runtime.checkpoint.at});
+ assert.throws(()=>reservations.settle(r.id,'thread-a','turn-a','completed'));
+ assert.throws(()=>store.cancel(root,1,'fake'));
+ reservations.bindThread(r.id,'thread-a');reservations.bindTurn(r.id,'thread-a','turn-a');
+ const later=store.status(root).tasks[0];
+ assert.equal(later.status,'uncertain');
+ assert.equal(later.governance.runtime.checkpoint.threadId,'thread-a');
+ assert.equal(later.governance.runtime.checkpoint.turnId,'turn-a');
+ assert.equal(later.governance.runtime.terminal,undefined);
+ assert.equal(reservations.read().active.length,1);
 });

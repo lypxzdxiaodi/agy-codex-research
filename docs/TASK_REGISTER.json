@@ -344,13 +344,19 @@
           "run": 49283970053,
           "result": "success",
           "scope": "All eight hosted CI jobs passed, including configured actual SDK governed reuse, selector rejection and exact scope envelope/thread sandbox guard. No real desktop or inference."
+        },
+        {
+          "commit": "15aaffe4ee1fad6ac220833459efc7da38a70cbb",
+          "run": 49295044326,
+          "result": "success",
+          "scope": "All eight hosted jobs passed, including actual configured SDK fresh read-only, live governed steer rejection across opt-out/interruption, and assembled governed witnessed recovery. No real host/model."
         }
       ],
-      "next": "Verify CI for the fresh read-only lane and governed live steer rejection across governance opt-out, and assembled governed witnessed recovery. Fix failures, then add intermediate running/uncertain runtime checkpoints and safe partial-write recovery; trusted acceptance; remove legacy untrusted MCP paths before governance UI exposure.",
+      "next": "Verify CI for durable reservation-first running/uncertain task checkpoint projection and fault injection. Fix failures, then reconcile partial admission and checkpoint/terminal writes with explicit evidence, implement trusted acceptance, remove legacy untrusted MCP paths before governance UI exposure.",
       "remaining": [
         "Initial migration, revisions, opt-in, association and trusted scope approval CI passed (49252862020, 49262872925, 49263263122, 49263461976, 49263802608).",
         "Governed reservation admission, terminal correlation, partial-write/dependency tests and configured SDK governed reuse/scope envelope passed CI 49274013497 and 49283970053 (8/8 each).",
-        "Fresh read-only and live governed steer/opt-out/interruption configured SDK fixtures and witnessed governed recovery assembled SDK scenario pending CI. Need intermediate running/uncertain checkpoints, partial-write recovery, trusted acceptance, optional UI and removal of legacy untrusted MCP surfaces. No real desktop/model tests."
+        "Fresh read-only, live steer/opt-out/interruption and governed witnessed recovery passed CI 49295044326 (8/8). Running/uncertain checkpoint projection, post-reservation task Store failure injection and terminal non-regression pending CI. Need safe partial-write/orphan recovery, trusted acceptance, optional UI and removal of legacy untrusted MCP surfaces. No real desktop/model tests."
       ]
     },
     {

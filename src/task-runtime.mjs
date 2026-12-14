@@ -33,6 +33,37 @@ export function admitTask(store,reservation,selection,sandbox) {
   });
 }
 
+// A checkpoint is a projection of a durably bound reservation, never a
+// model report. The reservation is written first while holding its lock:
+// if this Store write fails, the exact turn/uncertainty remains recoverable.
+export function checkpointTask(store,reservation) {
+  const {task,workspace,id:reservationId,conversationId,threadId,turnId,uncertain}=reservation;
+  if(!task||(turnId!==null&&threadId===null)||(!uncertain&&(!threadId||!turnId)))fail();
+  const status=uncertain?'uncertain':'running';
+  return store.transaction(workspace.root,state=>{
+    if(state.root!==workspace.root)fail();
+    const t=store.task(state,task.taskId),g=t.governance,r=g.runtime;
+    if(!r||r.reservationId!==reservationId||r.conversationId!==conversationId||
+       r.taskId!==task.taskId||r.taskRevision!==task.taskRevision||r.linkCount!==task.linkCount||
+       g.revision!==task.taskRevision||(r.requestedThreadId!==null&&r.requestedThreadId!==threadId))fail();
+    // A terminal Store write may already have succeeded while reservation
+    // release failed. Never regress terminal evidence to running/uncertain.
+    if(r.terminal){
+      if(r.terminal.threadId!==threadId||r.terminal.turnId!==turnId)fail();
+      return;
+    }
+    if(!['dispatching','running','uncertain'].includes(t.status))fail();
+    const prior=r.checkpoint;
+    if(prior&&((prior.threadId!==null&&prior.threadId!==threadId)||
+       (prior.turnId!==null&&prior.turnId!==turnId)||
+       (prior.status==='uncertain'&&status!=='uncertain')))fail();
+    if(prior?.status===status&&prior.threadId===threadId&&prior.turnId===turnId)return;
+    r.checkpoint={threadId,turnId,status,at:stamp()};
+    store.event(t,status,status==='running'?'Exact App Server turn acknowledgement; completion unknown':
+      'Durable reservation uncertainty; reconciliation required');
+  });
+}
+
 // Called only after exact reservation/thread/turn validation, including the
 // independent witnessed recovery path. Store before release; if release fails
 // the same terminal evidence is idempotent, contradictory evidence is denied.
@@ -50,7 +81,9 @@ export function settleTask(store,reservation,status) {
       if(!isDeepStrictEqual(r.terminal,terminal))fail();
       return;
     }
-    if(t.status!=='dispatching')fail();
+    if(!['dispatching','running','uncertain'].includes(t.status)||
+       (r.checkpoint?.threadId!=null&&r.checkpoint.threadId!==threadId)||
+       (r.checkpoint?.turnId!=null&&r.checkpoint.turnId!==turnId))fail();
     r.terminal=terminal;
     t.thread_id=threadId;
     store.event(t,status==='completed'?'completed':'failed','Exact App Server terminal evidence; acceptance remains separate');

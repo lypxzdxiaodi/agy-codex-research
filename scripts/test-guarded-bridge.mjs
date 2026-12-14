@@ -435,7 +435,9 @@ test('assembled owned restart and recovery (' + scenario + ')', { timeout: 25000
   fs.writeFileSync(history, JSON.stringify(persisted));
   if(governed){
     const pendingTask=store.status(cwd).tasks[0];
-    assert.equal(pendingTask.status,'dispatching');
+    assert.equal(pendingTask.status,'uncertain');
+    assert.deepEqual(pendingTask.governance.runtime.checkpoint,
+      {threadId:active.threadId,turnId:active.turnId,status:'uncertain',at:pendingTask.governance.runtime.checkpoint.at});
     assert.equal(pendingTask.governance.runtime.terminal,undefined);
     assert.equal(pendingTask.governance.acceptance,null);
   }

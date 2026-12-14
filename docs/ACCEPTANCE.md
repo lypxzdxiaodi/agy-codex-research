@@ -155,3 +155,5 @@ P3 offline CI 49252395776 passed 8/8; real Windows/POSIX GUI and Antigravity smo
 - CI 49274013497: 8/8, Linux Node 22 root 101/101, governed partial-write and ungoverned shape fix passed. Configured actual SDK governed reuse test and exact approved-scope envelope/thread sandbox checks added; hosted CI pending, not P4 acceptance or real host evidence.
 
 - CI 49283970053 passed 8/8 for governed configured SDK reuse and exact scope envelope/sandbox. Added fresh read-only, live steer/opt-out rejection, interruption and governed witnessed-restart SDK fixture coverage. Hosted CI pending; no P4 acceptance or real desktop/model evidence.
+
+- CI 49295044326 passed 8/8 for fresh read-only, governed live control/opt-out and witnessed-recovery SDK fixtures. Durable reservation-first running/uncertain task projection and Store failure injection added; hosted CI pending, not P4 acceptance. No automatic orphan repair or desktop/model evidence.
