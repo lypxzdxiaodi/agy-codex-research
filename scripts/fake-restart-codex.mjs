@@ -13,6 +13,22 @@ const write = state => fs.writeFileSync(file, JSON.stringify(state));
 const send = message => process.stdout.write(JSON.stringify(message) + '\n');
 const handlers = {
   initialize: () => ({ userAgent: 'restart-fixture', codexHome: '/tmp', platformFamily: 'unix', platformOs: 'linux' }),
+  'model/list': p => {
+    assert.deepEqual(p, { includeHidden: false, limit: 50 });
+    return { data: [{ id: 'fixture-catalog-id', model: 'fixture-model', displayName: 'Fixture',
+      supportedReasoningEfforts: [{ reasoningEffort: 'medium' }] }], nextCursor: null };
+  },
+  'thread/resume': p => {
+    const { thread, turn } = read();
+    assert.equal(turn.status, 'completed');
+    assert.equal(p.threadId, thread.id);
+    assert.equal(p.cwd, thread.cwd);
+    assert.equal(p.model, 'fixture-model');
+    assert.equal(p.config.model, 'fixture-model');
+    assert.equal(p.config.model_reasoning_effort, 'medium');
+    return { thread, cwd: thread.cwd, model: p.model, reasoningEffort: 'medium',
+      sandbox: p.sandbox ?? 'workspace-write', approvalPolicy: p.approvalPolicy ?? 'on-request' };
+  },
   'thread/start': p => {
     assert.ok(!fs.existsSync(file));
     const thread = { id: 'restart-thread-' + process.pid, cwd: p.cwd, status: { type: 'notLoaded' } };
@@ -23,8 +39,12 @@ const handlers = {
     const state = read();
     assert.equal(p.threadId, state.thread.id);
     assert.equal(p.cwd, state.thread.cwd);
-    assert.equal(state.turn, null);
-    const turn = { id: 'restart-turn-' + process.pid, status: 'completed', items: [] };
+    if (state.turn !== null) {
+      assert.equal(state.turn.status, 'completed');
+      assert.equal(p.model, 'fixture-model');
+      assert.equal(p.effort, 'medium');
+    }
+    const turn = { id: 'restart-turn-' + process.pid + (state.turn ? '-resumed' : ''), status: 'completed', items: [] };
     write({ ...state, turn });
     // Simulate a lost terminal notification: the independent stored history
     // has completed, but the bridge only receives the start acknowledgement.

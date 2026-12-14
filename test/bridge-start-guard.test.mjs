@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BridgeStartGuard } from '../src/bridge-start-guard.mjs';
 
-function fixture({ deferTerminal = false, presenter = null, stored = null, profile = undefined, catalog = null } = {}) {
+function fixture({ deferTerminal = false, presenter = null, stored = null, profile = undefined, catalog = null, requestBoundary = null } = {}) {
   let revision = 1, mode = profile ? 'hybrid' : 'native';
   const calls = [], records = new Map(), app = {
     handlers: { onNotification() {}, onExit() {}, onServerRequest(rawId, method, params) { calls.push(['request']); bridge.requests.set('req_' + rawId, { rawId, method, params, threadId: params.threadId }); } },
@@ -21,6 +21,18 @@ function fixture({ deferTerminal = false, presenter = null, stored = null, profi
       throw Error('unexpected method');
     }
   };
+  // Model the pinned call() -> await start() -> request() boundary. The
+  // process identities here are test doubles; real child exit evidence is
+  // independently covered by the assembled restart fixture.
+  if (requestBoundary) {
+    const raw = app.call.bind(app);
+    app.proc = {};
+    app.request = raw;
+    app.call = async (method, params) => {
+      await requestBoundary(app, method, params);
+      return app.request(method, params);
+    };
+  }
   const bridge = { app, defaults: { sandbox: 'workspace-write', approval: 'on-request' }, threads: new Map(), requests: new Map(), pendingFor() { return []; }, changed() {}, respond(id, input) { calls.push(['reply', id, input]); this.requests.delete(id); return Promise.resolve('thread'); } };
   const reservations = {
     read() { return { active: [...records.values()] }; },
@@ -267,4 +279,34 @@ test('profile RPC conflict cannot silently substitute a model and retains admitt
     f.app.call('thread/start', { cwd: a.cwd, sandbox: 'workspace-write', model: 'other' })));
   assert.deepEqual(f.calls.map(c => c[0]), ['model/list']);
   assert.equal(f.records.get('r').uncertain, true);
+});
+
+// Simulate a replacement between async start() and the synchronous request
+// call, including a paginated catalog. No request may reach the new process.
+test('profile generation mismatch rejects catalog pagination and post-admission RPCs at the exact send boundary', async () => {
+  const unexpected = () => assert.fail('must not dispatch');
+  let page = 0;
+  const paginated = fixture({ profile,
+    catalog: async () => ({ ...catalog, nextCursor: ++page === 1 ? 'next' : null }),
+    requestBoundary(app, method, params) {
+      if (method === 'model/list' && params.cursor) app.proc = {};
+    }
+  });
+  await assert.rejects(paginated.invoke('codex_run', { cwd: '/alias' }, unexpected));
+  assert.deepEqual(paginated.calls.map(c => c[0]), ['model/list']);
+  assert.equal(paginated.records.size, 0);
+  for (const replacementAt of ['thread/start', 'thread/resume', 'turn/start']) {
+    const f = fixture({ profile, catalog: async () => catalog,
+      requestBoundary(app, method) { if (method === replacementAt) app.proc = {}; }
+    });
+    const existing = replacementAt === 'thread/resume';
+    await assert.rejects(f.invoke('codex_run', existing ? { thread_id: 'owned' } : { cwd: '/alias' }, async a => {
+      const r = existing ? await f.app.call('thread/resume', { threadId: 'owned' })
+        : await f.app.call('thread/start', { cwd: a.cwd, sandbox: 'workspace-write' });
+      await f.app.call('turn/start', { threadId: r.thread.id });
+    }));
+    assert.deepEqual(f.calls.map(c => c[0]), replacementAt === 'turn/start'
+      ? ['model/list', 'thread/start'] : ['model/list']);
+    assert.equal(f.records.get('r').uncertain, true);
+  }
 });

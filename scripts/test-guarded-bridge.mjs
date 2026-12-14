@@ -452,6 +452,27 @@ test('assembled owned restart and recovery (' + scenario + ')', { timeout: 25000
     // RPCs after settlement. Owner binding survives but no reservation remains.
     assert.deepEqual(methods(), before);
     assert.equal(reservations.owned(A, active.threadId).active, null);
+    if (scenario === 'observed child exit') {
+      // Fresh MCP and AppServer after explicit recovery, not the cached
+      // loaded-thread branch. The independent fake checks exact resume and
+      // turn wire fields; it deliberately withholds the terminal notification.
+      policy.setModelPreference(A, { model: 'fixture-model', effort: 'medium' }, policy.read(A).revision);
+      policy.setMode(A, 'hybrid', policy.read(A).revision);
+      await second.close();
+      const third = await launch();
+      const follow = { thread_id: active.threadId, prompt: 'configured restart fixture', wait_seconds: 0 };
+      const resumed = success(await third.call('codex_run', issue('codex_run', follow)));
+      assert.equal(resumed.thread_id, active.threadId);
+      assert.equal(resumed.status, 'inProgress');
+      assert.notEqual(resumed.turn_id, active.turnId);
+      const [replacement] = reservations.read().active;
+      assert.equal(replacement.threadId, active.threadId);
+      assert.equal(replacement.turnId, resumed.turn_id);
+      assert.notEqual(replacement.id, active.id);
+      assert.notEqual(replacement.processWitness.generation, active.processWitness.generation);
+      assert.deepEqual(methods(), [...before, 'initialize', 'model/list', 'thread/resume', 'turn/start']);
+      assert.equal(reservations.read().owners.length, 1);
+    }
   } else if (afterExit.processWitness?.exited !== true) {
     denied(await second.call('codex_recover', issue('codex_recover', recover)));
     assert.deepEqual(reservations.read().active, [afterExit]);

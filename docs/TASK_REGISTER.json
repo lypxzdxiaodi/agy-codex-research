@@ -237,13 +237,19 @@
           "run": 49225513910,
           "result": "success",
           "scope": "All 8 hosted jobs passed. Linux Node 22 root 80/80, actual panel SDK 2/2, guarded bridge 5/5, configured entry 1/1, upstream 24/24, SDK fixture 1/1, production audit clean. Staged preference CAS only."
+        },
+        {
+          "commit": "738c4b7b1b729b62816c035f6ea5465ca62287b6",
+          "run": 49226014192,
+          "result": "success",
+          "scope": "8/8 hosted jobs passed. Linux Node 22 root 83/83, actual assembled guarded bridge 5/5, configured entry 1/1, panel SDK 2/2, upstream 24/24, SDK fixture 1/1, production audit clean. Configured exact new and loaded-thread wire fields verified offline."
         }
       ],
-      "next": "Verify hosted CI for guarded configured-profile execution and actual assembled wire fixtures. Extend restart/resume and process-generation race tests, resolve native reviewer model/effort semantics (deny configured-profile native review until verified), and enforce explicit user-selected profile/no model-callable overrides for preview dispatch before exposing picker setter. Complete owned status and supported local presenter tests.",
+      "next": "Verify hosted CI for fresh bridge configured-profile thread/resume after explicit recovery and deterministic send-boundary process replacement tests. Then enforce explicit user-selected profile/no model-callable overrides for preview dispatch before exposing picker setter; document native review as unavailable for the configured preview unless verified. Complete owned status and supported local presenter tests.",
       "remaining": [
-        "Internal preference CAS and local consent tests passed 8/8 CI 49225513910. Guarded configured-profile execution on real AppServer connection, exact send-boundary generation and wire fixture awaiting hosted CI. Setter still not exposed.",
+        "Configured-profile execution CI 49226014192 passed 8/8. Fresh restart/resume wire and process-generation race regressions awaiting CI. Setter still not exposed.",
         "Legacy unset profiles retain prior dispatch behavior during staging only; final preview must enforce explicit profile or an explicitly user-approved default policy. No silent fallback.",
-        "Native review with a configured profile is denied before admission because review/start does not carry model/effort overrides; verify native review semantics or explicitly scope alternative before release. Add actual restart/resume and generation-race evidence.",
+        "Native review with a configured profile is denied before admission because review/start does not carry model/effort overrides; verify native review semantics or explicitly scope alternative before release. Fresh restart/resume and process-generation race regressions awaiting CI.",
         "Panel local Windows GUI remains untested; POSIX/headless operations fail closed. Need supported POSIX presenter or explicit supported-client decision. Thread display only; no live status claim.",
         "Final reproducible dependency lock, build packaging, install/update/rollback remain later gates."
       ]
