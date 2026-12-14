@@ -1,6 +1,7 @@
 // Internal P3 control-plane backend. Never infer a conversation from recency.
 // App-only metadata is presentation, not authorization. Every disclosure or
 // mode mutation requires a trusted local presenter; callers cannot supply consent.
+import { exactModelPreference, requireModelPreference } from './model-catalog.mjs';
 const modes = new Set(['native', 'hybrid']);
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fail = () => { throw Error('Control panel request denied or unavailable.'); };
@@ -68,6 +69,29 @@ export class ControlPanel {
       const models = await this.catalogReader(signal);
       checkAbort(signal);
       return { models };
+    });
+  }
+  // Staged only: do not register a model-callable tool or picker mutation
+  // until guarded dispatch enforces the same exact revision and profile.
+  async setModelPreference(args, signal) {
+    exactKeys(args, ['conversationId', 'revision', 'model', 'effort']);
+    const { conversationId, revision } = args;
+    if (typeof conversationId !== 'string' || !uuid.test(conversationId) ||
+        !Number.isSafeInteger(revision) || revision < 0 ||
+        typeof this.catalogReader !== 'function') fail();
+    const preference = exactModelPreference({ model: args.model, effort: args.effort });
+    const before = project(this.policy.read(conversationId));
+    if (before.revision !== revision) fail();
+    return this.#confirmed({
+      kind: 'panel-model-preference', conversationId: before.conversationId,
+      cwd: before.cwd, revision, requestedModel: preference.model, requestedEffort: preference.effort,
+      scope: 'Save this exact Codex model and effort for future work in this conversation only. No existing task is changed or started.'
+    }, 'change-model-preference', signal, async () => {
+      const catalog = await this.catalogReader(signal);
+      checkAbort(signal);
+      const verified = requireModelPreference(preference, catalog);
+      const state = this.policy.setModelPreference(before.conversationId, verified, revision);
+      return { ...project(state), modelPreference: exactModelPreference(state.modelPreference) };
     });
   }
   async setMode(args, signal) {

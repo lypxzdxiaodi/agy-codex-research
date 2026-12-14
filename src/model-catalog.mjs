@@ -42,3 +42,23 @@ export function modelCatalogReader(makeApp) {
     finally { await app.close(); }
   };
 }
+
+/** A persisted profile is an exact wire model/effort pair, never a display label
+ * or a suggested default. Missing legacy profiles remain explicitly unset. */
+export function exactModelPreference(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value) ||
+      Object.keys(value).length !== 2 || !Object.hasOwn(value, 'model') ||
+      !Object.hasOwn(value, 'effort') || !token(value.model) || !token(value.effort)) fail();
+  return { model: value.model, effort: value.effort };
+}
+
+// Require a fresh picker-visible exact match. Never select a default,
+// substitute a different model, or coerce an unsupported effort.
+export function requireModelPreference(value, catalog) {
+  const preference = exactModelPreference(value);
+  if (!Array.isArray(catalog)) fail();
+  const matches = catalog.filter(m => m?.model === preference.model);
+  if (matches.length !== 1 || !Array.isArray(matches[0].efforts) ||
+      !matches[0].efforts.includes(preference.effort)) fail();
+  return preference;
+}

@@ -91,3 +91,56 @@ test('reject denial, malformed replies, cancellation, overlap and revision chang
   assert.equal(policy.read(a).revision, 1);
   assert.equal(reservations.read().active.length, 0);
 });
+
+const fixtureProfile = { model: 'fixture-model', effort: 'fixture-effort' };
+const fixtureCatalog = [{ model: fixtureProfile.model, name: 'Fixture', efforts: [fixtureProfile.effort], defaultEffort: fixtureProfile.effort }];
+test('staged preference consent, exact catalog match, durable CAS and independent sessions', async t => {
+  const { policy, reservations, cwd } = setup(t);
+  const args = { conversationId: a, revision: 0, ...fixtureProfile };
+  let reads = 0;
+  const panel = new ControlPanel(policy, reservations, async p => {
+    assert.equal(p.kind, 'panel-model-preference');
+    assert.equal(p.conversationId, a); assert.equal(p.cwd, cwd);
+    assert.equal(p.requestedModel, fixtureProfile.model);
+    assert.equal(p.requestedEffort, fixtureProfile.effort);
+    p.requestedModel = 'unapproved'; // presenter cannot mutate the captured pair
+    return { decision: 'change-model-preference' };
+  }, async () => { reads++; return fixtureCatalog; });
+  await assert.rejects(panel.setModelPreference({ ...args, approved: true }));
+  await assert.rejects(panel.setModelPreference({ ...args, conversationId: unknown }));
+  assert.equal(reads, 0);
+  const saved = await panel.setModelPreference(args);
+  assert.equal(saved.revision, 1);
+  assert.deepEqual(saved.modelPreference, fixtureProfile);
+  assert.deepEqual(new SessionPolicy(policy.base).read(a).modelPreference, fixtureProfile);
+  assert.equal(policy.read(b).modelPreference, undefined);
+  await assert.rejects(panel.setModelPreference(args));
+  const same = await panel.setModelPreference({ ...args, revision: 1 });
+  assert.equal(same.revision, 1);
+  assert.equal(policy.read(a).mode, 'native');
+  assert.equal(reservations.read().active.length, 0);
+  assert.throws(() => policy.setMode(a, 'hybrid', 0), /Stale/);
+});
+test('staged profile rejects denial, unavailable effort, cancellation and racing revisions', async t => {
+  const { policy, reservations } = setup(t);
+  const args = { conversationId: a, revision: 0, ...fixtureProfile };
+  const consent = async () => ({ decision: 'change-model-preference' });
+  const denied = new ControlPanel(policy, reservations, async () => ({ decision: 'view' }), async () => { throw Error('must not read'); });
+  await assert.rejects(denied.setModelPreference(args));
+  const unavailable = new ControlPanel(policy, reservations, consent, async () => [{ ...fixtureCatalog[0], efforts: ['other'] }]);
+  await assert.rejects(unavailable.setModelPreference(args));
+  const controller = new AbortController();
+  const canceled = new ControlPanel(policy, reservations, consent, async () => { controller.abort(); return fixtureCatalog; });
+  await assert.rejects(canceled.setModelPreference(args, controller.signal));
+  assert.equal(policy.read(a).modelPreference, undefined);
+  let finish;
+  const racing = new ControlPanel(policy, reservations, consent, () => new Promise(r => { finish = r; }));
+  const pending = racing.setModelPreference(args);
+  await new Promise(r => setImmediate(r));
+  await assert.rejects(racing.setMode({ conversationId: a, revision: 0, mode: 'hybrid' }));
+  policy.setMode(a, 'hybrid', 0);
+  finish(fixtureCatalog);
+  await assert.rejects(pending);
+  assert.equal(policy.read(a).modelPreference, undefined);
+  assert.equal(policy.read(a).revision, 1);
+});

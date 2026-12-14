@@ -225,13 +225,19 @@
           "run": 49211316738,
           "result": "success",
           "scope": "8/8 jobs passed; Linux assembled offline panel SDK 2/2, configured bridge 1/1, guarded bridge 5/5, upstream 24/24, SDK fixture 1/1, production dependency audit zero vulnerabilities. No real iframe or desktop GUI."
+        },
+        {
+          "commit": "e8593eb37cd9dced36eac676023a08b8cd115bed",
+          "run": 49218212152,
+          "result": "success",
+          "scope": "8/8 hosted jobs passed. Linux Node 22 root 77/77, upstream 24/24, SDK fixture 1/1, guarded bridge 5/5, configured entry 1/1, actual panel SDK 2/2; production audit zero vulnerabilities. Offline catalog only."
         }
       ],
-      "next": "Verify hosted CI for bounded read-only model/list catalog and actual panel SDK contract; then implement exact user-confirmed model/effort preference CAS and guarded dispatch using a fresh catalog, with no silent fallback or unapproved override. Add end-to-end selection, owned status and supported local presenter tests.",
+      "next": "Verify hosted CI for staged exact model preference CAS and local confirmation fixtures; wire exact preference into guarded dispatch on the actual App Server connection with fresh model/list validation before reservation, revision check at admission, no unapproved overrides/fallback and explicit handling of review/start semantics. Only then expose the setter and picker. Add owned status and supported local presenter tests.",
       "remaining": [
-        "Official SDK panel and configured-entry CI 49211316738 passed 8/8. Read-only catalog panel tool, bounded pagination, local consent and fixture coverage awaiting CI. No real Antigravity iframe test.",
-        "Panel uses one local confirmation per list and per exact revision mode update; Windows GUI remains untested and POSIX/headless operations fail closed. Need supported POSIX local presenter or explicit supported-client decision.",
-        "Read-only actual model/list wire integration staged; no durable model/effort selection or guarded application yet. Thread display only; no implicit selection or live status claim.",
+        "Staged internal exact model/effort preference CAS and consent backend added; awaiting hosted CI. Not exposed via MCP/UI and not applied to execution yet.",
+        "Panel local Windows GUI remains untested and POSIX/headless operations fail closed. Need supported POSIX local presenter or explicit supported-client decision.",
+        "Wire model/effort on actual thread/start and turn/start, resolve review/start behavior without silent fallback; test new/resumed thread and races. Thread display only; no implicit selection or live status claim.",
         "Final reproducible dependency lock, build packaging, install/update/rollback remain later gates."
       ]
     },

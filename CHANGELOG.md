@@ -45,3 +45,5 @@
 - AGY-002: staged internal explicit recovery coordinator with exact snapshot CAS, fresh terminal evidence before/after trusted local consent, and durable-store regression. No runtime activation; CI pending.
 
 - Staged explicit owned recovery tool, shared trusted local confirmation and stale uncertain lifecycle cleanup; observed-child-exit and internal recovery CI 8/8 each, new assembled regression pending CI.
+
+- P3: verified bounded catalog CI 49218212152; stage exact locally confirmed model/effort preference CAS and fresh catalog matching, without exposing a setting that execution does not yet honor. Hosted regression results pending.

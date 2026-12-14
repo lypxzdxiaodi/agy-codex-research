@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { randomUUID } from 'node:crypto';
+import { exactModelPreference } from './model-catalog.mjs';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const modes = new Set(['native', 'hybrid']);
@@ -30,6 +31,7 @@ export class SessionPolicy {
     if (!fs.existsSync(f)) return { id, mode: 'native', revision: 0, observed: false, appliedRevision: -1 };
     const s = JSON.parse(fs.readFileSync(f, 'utf8'));
     if (s.id !== id || !modes.has(s.mode) || !Number.isSafeInteger(s.revision) || !Number.isSafeInteger(s.appliedRevision) || s.observed !== true) throw Error('Invalid conversation policy');
+    if (Object.hasOwn(s, 'modelPreference')) exactModelPreference(s.modelPreference);
     return s;
   }
   mutate(id, fn) {
@@ -57,6 +59,20 @@ export class SessionPolicy {
       if (!s.observed) throw Error('Conversation has not been observed by the host hook');
       if (s.revision !== expectedRevision) throw Error('Stale configuration; reload before changing mode');
       return s.mode === mode ? s : { ...s, mode, revision: s.revision + 1 };
+    });
+  }
+  // Internal CAS only. The caller must obtain explicit user consent and a
+  // current catalog match. Sharing the policy revision invalidates old receipts.
+  setModelPreference(id, value, expectedRevision) {
+    const preference = exactModelPreference(value);
+    if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0) throw Error('Invalid policy revision');
+    return this.mutate(id, s => {
+      if (!s.observed) throw Error('Conversation has not been observed by the host hook');
+      if (s.revision !== expectedRevision) throw Error('Stale configuration; reload before changing model');
+      if (s.modelPreference?.model === preference.model && s.modelPreference?.effort === preference.effort) return s;
+      const revision = s.revision + 1;
+      if (!Number.isSafeInteger(revision)) throw Error('Invalid policy revision');
+      return { ...s, modelPreference: preference, revision };
     });
   }
   list() {
