@@ -81,6 +81,13 @@ test('POSIX presenter requires an explicit absolute executable, and rejects malf
   await assert.rejects(posixUserPresenter(prompt, executable));
   make('{"choice":"blue"}');
   assert.deepEqual(await posixUserPresenter({ kind: 'question' }, executable), { answers: { choice: 'blue' } });
+  for (const [kind,decision] of [['governance-opt-in','change-governance'],['governance-link','link-task']]) {
+    make(JSON.stringify({decision}));
+    assert.deepEqual(await posixUserPresenter({kind,scope:'not execution approval'},executable),{decision});
+    assert.equal(JSON.parse(fs.readFileSync(capture,'utf8')).kind,kind);
+    make('{"decision":"accept"}');
+    await assert.rejects(posixUserPresenter({kind},executable));
+  }
   await assert.rejects(posixUserPresenter({ kind: 'unrecognized' }, executable));
   await assert.rejects(posixUserPresenter({ kind: 'panel-mode', scope: 'a'.repeat(70000) }, executable));
 });

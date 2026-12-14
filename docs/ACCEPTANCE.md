@@ -143,3 +143,5 @@ P3 offline CI 49252395776 passed 8/8; real Windows/POSIX GUI and Antigravity smo
 - AGY-004 initial v2 migration and dependency gate passed 8/8 (49252862020). Complete scope intake, pre-dispatch revision CAS, history, stale approval/acceptance and atomic cycle rejection regression added; hosted CI pending. No runtime integration or desktop acceptance.
 
 - AGY-004 scope revision CI 49262872925 passed 8/8. Staged local-confirmed governance opt-in and pre-dispatch task session association tests added, including actual observed/owned records, foreign thread, mode independence, stale link count and consent races; hosted CI pending. No execution authorization or real GUI.
+
+- AGY-004 cross-store read lock and native presenter kinds added while association CI is running. Test requires no second policy write and distinct POSIX presenter decisions; no real GUI or execution authorization. Hosted CI pending.

@@ -75,11 +75,10 @@ export class TaskSessionLinks {
       ...notes,notice:'Associate this exact existing task with this observed conversation. Notes are user-confirmed declarations, not verified execution evidence. No thread transfer, launch, or approval.'};
     if(Buffer.byteLength(JSON.stringify(prompt))>32768)fail();
     return this.#confirm(prompt,'link-task',signal,()=>{
-      let result;
-      this.policy.mutate(p.id,current=>{
+      return this.policy.withReadLock(p.id,current=>{
         const verified=this.#workspace(current,policyRevision,threadId);
         if(!isDeepStrictEqual(w,verified))fail();
-        result=this.store.transaction(w.root,s=>{
+        return this.store.transaction(w.root,s=>{
           const t=this.store.task(s,taskId);check(s,t);
           if(!isDeepStrictEqual(t,before))fail();
           const link={conversationId:p.id,policyRevision,taskRevision,threadId,mode:current.mode,
@@ -88,9 +87,7 @@ export class TaskSessionLinks {
           t.governance.sessionLinks.push(link);
           return {taskId,linkCount:t.governance.sessionLinks.length,link};
         });
-        return current;
       });
-      return result;
     });
   }
 }

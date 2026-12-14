@@ -35,13 +35,25 @@ export class SessionPolicy {
     if (Object.hasOwn(s, 'modelPreference')) exactModelPreference(s.modelPreference);
     return s;
   }
-  mutate(id, fn) {
+  // Synchronous internal lock shared by mutations and cross-store admission.
+  // Never hold it over an await or a local user dialog.
+  #withLock(id, fn) {
     id = idOf(id);
     fs.mkdirSync(this.base, { recursive: true, mode: 0o700 });
     const file = this.file(id), lock = file + '.lock';
     const fd = fs.openSync(lock, 'wx', 0o600);
-    try {
-      const next = fn(this.read(id));
+    try { return fn(this.read(id), file); }
+    finally { fs.closeSync(fd); fs.unlinkSync(lock); }
+  }
+  // A verified read under the same policy lock, without replacing the file.
+  // Cross-store association must not perform a second policy write after
+  // successfully committing its own ledger.
+  withReadLock(id, fn) {
+    return this.#withLock(id, s => fn(s));
+  }
+  mutate(id, fn) {
+    return this.#withLock(id, (s, file) => {
+      const next = fn(s);
       if (!next) throw Error('Policy mutation must return state');
       const tmp = file + '.' + randomUUID() + '.tmp';
       try {
@@ -49,7 +61,7 @@ export class SessionPolicy {
         fs.renameSync(tmp, file);
       } finally { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); }
       return next;
-    } finally { fs.closeSync(fd); fs.unlinkSync(lock); }
+    });
   }
   observe(id, cwd) {
     return this.mutate(id, s => observedState(s, cwd));

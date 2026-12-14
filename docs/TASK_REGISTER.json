@@ -310,11 +310,12 @@
           "scope": "All eight hosted jobs passed for pre-dispatch revision CAS, old approval invalidation and scope intake regression. No runtime gate or desktop."
         }
       ],
-      "next": "Verify hosted CI for staged local-confirmed opt-in and actual observed-session/owned-thread association with history. Then connect trusted governance admission to guarded dispatch and exact lifecycle evidence, remove legacy untrusted MCP mutation/prepare paths, add native/hybrid-independent task UI and real local presenter kinds.",
+      "next": "Verify CI 49263263122 for staged association and latest CI for shared read-lock and native presenter kinds. Then connect actual guarded task admission and exact lifecycle evidence; remove legacy untrusted MCP prepare/record paths, implement trusted approval/acceptance and native/hybrid-independent UI.",
       "remaining": [
         "v2 migration/dependency and scope intake/revision tests passed CI 49252862020 and 49262872925.",
         "Staged independent governance preference and pre-dispatch association with exact scope/session/link CAS, local presenter contract and actual owned-thread lookup implemented; hosted CI pending. No runtime tool or GUI exposure until dispatch gate is connected.",
-        "Need actual guarded dispatch, lifecycle/checkpoint evidence (not declared notes), trusted approval and acceptance UI, native-mode task management, remove legacy untrusted surfaces."
+        "Need actual guarded dispatch, lifecycle/checkpoint evidence (not declared notes), trusted approval and acceptance UI, native-mode task management, remove legacy untrusted surfaces.",
+        "Shared policy read lock for cross-store association and distinct Windows/Tk governance confirmation kinds implemented; hosted CI pending; no actual desktop or runtime exposure."
       ]
     },
     {

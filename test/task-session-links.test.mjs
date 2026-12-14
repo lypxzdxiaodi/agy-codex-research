@@ -80,3 +80,13 @@ test('denial, forged consent, cancellation and policy/task races cannot write as
  await links.link(request(a,2,{taskRevision:2}));
  await assert.rejects(links.link(request(a,2,{taskRevision:2})));
 });
+
+test('association uses policy read lock, not a second policy write after ledger commit',async t=>{
+ const {policy,store,links,root}=fixture(t);
+ await links.setEnabled({conversationId:a,policyRevision:0,enabled:true});
+ const before=fs.readFileSync(policy.file(a));
+ policy.mutate=()=>{throw Error('unexpected policy rewrite')};
+ await links.link(request(a,1));
+ assert.ok(fs.readFileSync(policy.file(a)).equals(before));
+ assert.equal(store.status(root).tasks[0].governance.sessionLinks.length,1);
+});

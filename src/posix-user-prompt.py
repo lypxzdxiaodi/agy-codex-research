@@ -11,6 +11,8 @@ LABELS = {
     "panel-models": ("Show model options", "Read available Codex models and reasoning efforts. No task is started.", "view-models"),
     "panel-model-preference": ("Save exact model and effort", "Confirm these exact settings for future work only. No task is started.", "change-model-preference"),
     "panel-thread-status": ("View thread status", "Read advisory stored status only. No resume, interruption or release.", "view-thread-status"),
+    "governance-opt-in": ("Change governance only", "Change optional task governance for this exact conversation only. No execution approval, start or stop.", "change-governance"),
+    "governance-link": ("Associate this task", "Associate this exact task and conversation. Notes are declarations, not verified execution evidence. No thread transfer or execution approval.", "link-task"),
 }
 
 
