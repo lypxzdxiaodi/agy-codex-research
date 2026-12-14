@@ -1,0 +1,88 @@
+// Run the exact assembled MCP config and hook subprocess, not a patched test entry.
+// Offline fake AppServer only; never reads user state or opens a real dialog.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn, spawnSync } from 'node:child_process';
+import { createInterface } from 'node:readline';
+import { SessionPolicy } from './session-policy.mjs';
+import { WorkspaceReservations } from './workspace-reservations.mjs';
+
+test('configured bridge and hook subprocess enforce native/hybrid and owned dispatch', {timeout: 30000}, async t => {
+  const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'agy-configured-')));
+  const cwd = path.join(base, 'work'); fs.mkdirSync(cwd);
+  const state = path.join(base, 'state'), root = process.cwd();
+  const policy = new SessionPolicy(state), reservations = new WorkspaceReservations(policy);
+  const A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const cfg = JSON.parse(fs.readFileSync('mcp_config.json')).mcpServers.bridge;
+  const hooks = JSON.parse(fs.readFileSync('hooks.json'))['research-session'];
+  assert.equal(cfg.command, 'node');
+  assert.deepEqual(cfg.args, ['${PLUGIN_ROOT}/server.mjs']);
+  const fake = path.resolve('test/fake-codex.mjs'); fs.chmodSync(fake, 0o755);
+  const env = {...process.env, ...cfg.env, AGY_RESEARCH_SESSION_HOME: state,
+    CODEX_BIN: fake, CODEX_WAIT_SECONDS: '2', CODEX_RPC_TIMEOUT_MS: '5000'};
+  const child = spawn(process.execPath, cfg.args.map(x=>x.replace('${PLUGIN_ROOT}',root)), {cwd:root,env});
+  const pending = new Map(); let seq = 0;
+  let stderr = ''; child.stderr.setEncoding('utf8'); child.stderr.on('data', s=>{stderr += s;});
+  const exited = new Promise(resolve=>child.once('exit', resolve));
+  child.on('exit',()=>{for(const p of pending.values())p.reject(Error('configured bridge exited'));pending.clear();});
+  createInterface({input:child.stdout}).on('line',line=>{
+    const reply=JSON.parse(line), p=pending.get(reply.id);
+    if(p){pending.delete(reply.id);p.resolve(reply);}
+  });
+  t.after(async()=>{child.stdin.end(); child.kill(); await exited;fs.rmSync(base,{recursive:true,force:true});});
+  const write = obj=>child.stdin.write(JSON.stringify({jsonrpc:'2.0',...obj})+'\n');
+  const request=(method,params)=>new Promise((resolve,reject)=>{const id=++seq;pending.set(id,{resolve,reject});write({id,method,params});});
+  const call=(name,args)=>request('tools/call',{name,arguments:args});
+  const denied=r=>assert.ok(r.error||r.result?.isError,JSON.stringify(r));
+  const ok=r=>{assert.ok(r.result&&!r.result.isError,JSON.stringify(r)+stderr);return JSON.parse(r.result.content[0].text);};
+  const hook=(event, handler)=>{
+    const args=handler.command.split(' '); assert.equal(args.shift(),'node');
+    const r=spawnSync(process.execPath,args,{cwd:root,env,input:JSON.stringify(event),encoding:'utf8',timeout:10000});
+    assert.equal(r.status,0,r.stderr);return JSON.parse(r.stdout);
+  };
+  const invoke=id=>hook({hookEventName:'PreInvocation',conversationId:id,cwd},hooks.PreInvocation[0]);
+  const issue=(id,name,args,lazy=false)=>{
+    const toolCall={id:'call-'+(++seq),name:lazy?'call_mcp_tool':'mcp_codex_bridge_'+name,
+      args:lazy?{ServerName:'codex_bridge',ToolName:name,Arguments:args}:args};
+    assert.match(toolCall.name,new RegExp('^(?:'+hooks.PreToolUse[0].matcher+')$'));
+    return hook({hookEventName:'PreToolUse',conversationId:id,cwd,toolCall},hooks.PreToolUse[0].hooks[0]);
+  };
+  const args={cwd,prompt:'echo configured',wait_seconds:2};
+  const init=await request('initialize',{protocolVersion:'2025-06-18',capabilities:{},clientInfo:{name:'configured-test',version:'1'}});
+  assert.ok(init.result);write({method:'notifications/initialized'});
+  const listed=await request('tools/list',{});
+  assert.ok(listed.result.tools.some(x=>x.name==='codex_recover'));
+  assert.ok(listed.result.tools.every(x=>!JSON.stringify(x).includes('__agy_dispatch_receipt')));
+  invoke(A); invoke(B);
+  assert.equal(policy.read(A).mode,'native');
+  assert.equal(issue(A,'codex_run',args).decision,'deny');
+  denied(await call('codex_run',args));
+  assert.equal(reservations.read().active.length,0);
+  policy.setMode(A,'hybrid',0); invoke(A);
+  const eager=issue(A,'codex_run',args); assert.equal(eager.decision,'allow');
+  const authorized={...args,...eager.overwrite};
+  const report=ok(await call('codex_run',authorized));
+  assert.equal(report.status,'completed');
+  const tid=report.thread_id;
+  assert.ok(reservations.owned(A,tid));
+  denied(await call('codex_run',authorized));
+  policy.setMode(B,'hybrid',0);
+  const foreign=issue(B,'codex_run',{thread_id:tid,prompt:'denied'},true);
+  assert.equal(foreign.decision,'allow');
+  denied(await call('codex_run',foreign.overwrite.Arguments));
+  policy.setMode(A,'native',1); invoke(A);
+  assert.equal(issue(A,'codex_run',args,true).decision,'deny');
+  const status=issue(A,'codex_status',{thread_ids:[tid]},true);
+  assert.equal(status.decision,'allow');
+  assert.equal(ok(await call('codex_status',status.overwrite.Arguments))[0].thread_id,tid);
+  policy.setMode(A,'hybrid',2); invoke(A);
+  const follow=issue(A,'codex_run',{thread_id:tid,prompt:'echo follow',wait_seconds:2},true);
+  assert.equal(follow.decision,'allow');
+  const continued=ok(await call('codex_run',follow.overwrite.Arguments));
+  assert.equal(continued.thread_id,tid);assert.equal(continued.status,'completed');
+  assert.equal(reservations.read().active.length,0);
+  assert.equal(reservations.read().owners.length,1);
+});

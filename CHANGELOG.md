@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.2.0-dev
+- Add configured assembled entry + actual hook subprocess integration fixture and replace upstream misleading collaboration instructions. CI pending.
 - Wire guarded entry and host hook in assembled package; direct Node host launch, keep vendor untouched, isolate upstream raw test entry in CI. Cancellation CI 49183890269 passed 8/8. Configured entry runtime test and new CI pending.
 - Explicitly isolate generic MCP cancellation and overlapping typed wire IDs; preserve existing turn/receipt/workspace ownership and test active wait with foreign colliding interrupt. Recovery cleanup CI 49183729537 passed 8/8; new CI pending; no production activation.
 - Close cross-bridge stale cleanup/ownership race; add same-bridge and deferred cross-bridge confirmation fixtures and safe unwitnessed-crash quarantine guidance. Prior explicit recovery CI 49177672504 passed 8/8; new CI pending. No force unlock, desktop or production activation.

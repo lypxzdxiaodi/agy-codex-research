@@ -48,6 +48,8 @@ jobs:
           cp ../../scripts/fake-restart-codex.mjs research-governance/fake-restart-codex.mjs
           cp ../../scripts/test-guarded-bridge.mjs research-governance/test-guarded-bridge.mjs
           node --test research-governance/test-guarded-bridge.mjs
+          cp ../../scripts/test-configured-bridge.mjs research-governance/test-configured-bridge.mjs
+          node --test research-governance/test-configured-bridge.mjs
         working-directory: dist/codex
       - if: always()
         run: npm audit --omit=dev --json

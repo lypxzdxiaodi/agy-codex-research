@@ -20,6 +20,12 @@ export function guardedEntry(source) {
     "registerGuardedTool('codex_recover', { description: 'Request explicit local user confirmation to release an uncertain owned reservation; does not stop writers.', inputSchema: { thread_id: z.string() } }, () => { throw Error('Guard required'); });",
     'await server.connect(guard.transport(new StdioServerTransport()));'
   ].join('\n'));
+  // The original instructions suggest unowned enumeration, autonomous replies
+  // and worktrees, none of which the scoped preview permits.
+  const start = source.indexOf("      'Bridge to OpenAI Codex via codex app-server.");
+  const end = source.indexOf("\n  },\n);", start);
+  if (start < 0 || end < 0) throw Error('Pinned server instructions changed');
+  source = source.slice(0, start) + "      'Optional conversation-scoped Codex execution. Native by default. Only delegate when enabled in this conversation. Use explicit owned thread IDs for status and wait. Never start another writer or infer a thread from history. For pending requests, request local user confirmation; never approve or answer on behalf of the user. Disabling collaboration does not stop existing work. Worktree, compact and thread enumeration are unavailable.'," + source.slice(end);
   return source;
 }
 export const hookConfig = () => ({
