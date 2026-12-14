@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "activeTask": "AGY-004",
+  "activeTask": "AGY-005",
   "tasks": [
     {
       "id": "AGY-001",
@@ -291,7 +291,7 @@
       "id": "AGY-004",
       "kind": "feature",
       "milestone": "P4",
-      "status": "active",
+      "status": "accepted",
       "dependsOn": [
         "AGY-003"
       ],
@@ -422,38 +422,34 @@
           "run": 49357884528,
           "result": "success",
           "scope": "All eight hosted jobs passed for frozen model selection, exact thread configuration provenance and joint SDK projection. No real model or desktop."
+        },
+        {
+          "commit": "a2bd80145d1625f5f7c3d05133881e5de5a98d31",
+          "run": 49370283041,
+          "result": "success",
+          "scope": "All eight hosted jobs passed for exact governed turn reroute observations and joint panel/configured bridge projection. Offline P4 runtime gate audit complete; real desktop/inference explicitly deferred to host smoke."
         }
       ],
-      "next": "Verify current HEAD CI for exact turn-correlated model reroute evidence, review P4 acceptance against authoritative implementation and hosted evidence; only if all gates pass accept AGY-004 and activate AGY-005, then begin packaging.",
+      "next": null,
       "remaining": [
-        "Initial migration, revisions, opt-in, association and trusted scope approval CI passed (49252862020, 49262872925, 49263263122, 49263461976, 49263802608).",
-        "Governed reservation admission, terminal correlation, partial-write/dependency tests and configured SDK governed reuse/scope envelope passed CI 49274013497 and 49283970053 (8/8 each).",
-        "Fresh read-only, live steer/opt-out/interruption and governed witnessed recovery passed CI 49295044326; running/uncertain checkpoint, Store failure injection and terminal non-regression passed CI 49295726765 (8/8 each). Exact orphan-intent cancellation and local presenter paths pending CI. Need trusted acceptance, optional UI and removal of legacy untrusted MCP surfaces. No real desktop/model tests.",
-        "Orphan intent cancellation passed CI 49296416081 (8/8). Trusted settled task acceptance and local presenters pending CI; human evaluation is attestation, not automated validation. Legacy MCP removal and governance UI remain open.",
-        "Acceptance CI 49306484707 failed the fixture's unrelated blocker bindTurn call; corrected exact thread/turn test call, new CI pending.",
-        "Trusted settled task acceptance CI 49306735042 passed 8/8. Legacy production MCP/CLI/skill removal and independent opt-in panel/SDK contract implemented; new CI pending. Task intake/list, association, approval, acceptance and recovery controls remain open.",
-        "Legacy surface/toggle CI 49319198510 was running when bounded task summaries and exact locally confirmed plan intake were added. New CI pending. Revision/details, association, approval, acceptance and recovery UI still open.",
-        "Task detail projection, association/handoff and exact scope approval controls implemented with local confirmation and SDK tests; hosted CI pending. Revision, acceptance, orphan recovery and complete management workflow remain open.",
-        "Revision with full snapshot CAS, exact acceptance and orphan reconciliation panel controls implemented; hosted CI pending for both panel increments. Need review/repair CI, full workflow checks including actual configured bridge, handoff/archival and remaining P4 acceptance conditions.",
-        "Pre-CI inspection found reused-thread fixture incorrectly re-binding already owned thread; corrected exact lifecycle without production change. Extended actual SDK fixture to cancel a genuine isolated orphan intent after injected reservation persistence failure and opt-out; current CI pending.",
-        "Current detail/association/approval CI 49332283852 still had one queued macOS Node 20 job; successor CI 49332815729 passed all eight. Added local confirmed archival of exact settled outcome and explicit agy_task selector guidance with no dispatch; new CI pending. Need configured bridge + panel combined workflow and final governance gate audit.",
-        "CI 49332283852 and 49333322853 both passed 8/8. Joint independent panel SDK and configured bridge integration added; hosted CI pending. Audit P4 remaining gates, including whether observed model evidence and UI route/status are adequately recorded; no real GUI/model test.",
-        "Joint CI 49345145419 Ubuntu assembled job reached successful B execution but failed at the foreign owner assertion: owned() throws on denial, not returns false. Corrected fixture to assert rejection, no production change. Successor CI pending.",
-        "Joint CI 49345374485 passed 8/8. Persist admission-time selected model/effort and exact thread configuration response provenance, expose selected-conversation-only detail; actual inference remains unknown. New CI pending. Review service reroute notification evidence and remaining P4 gate before acceptance.",
-        "Model provenance CI 49357884528 passed 8/8. Implemented exact bounded service-reported model reroute observations (including early-before-response correlation), retained unknown actual inference, and tests for foreign/stale routes, duplicates, persistence and configured bridge/panel projection. New hosted CI pending; audit remaining P4 gates before acceptance."
+        "Offline governance gates accepted. Actual Antigravity desktop/local GUI, model inference, Windows power-loss durability and external-writer enforcement are not established; see release/host gates."
       ]
     },
     {
       "id": "AGY-005",
       "kind": "release",
       "milestone": "P4",
-      "status": "pending",
+      "status": "active",
       "dependsOn": [
         "AGY-004"
       ],
       "scope": "Pin audited assembled dependency lock; Windows/POSIX install, update, rollback; package and integration checks.",
       "evidence": [],
-      "next": "Create reproducible installable preview candidate; verify cross-platform packaging and safety tests."
+      "next": "Verify HEAD CI for the derived lock capture and validation fixture; retrieve the exact successful Ubuntu lock bytes and digest, audit and commit the derived lock, then make assembly/CI use it without re-resolution. Continue Windows actual Codex executable smoke and safe install/update/rollback packaging.",
+      "remaining": [
+        "Derived lock capture/validation and log/artifact export added; CI pending. No pinned derived lock yet.",
+        "Windows actual executable App Server verification, safe installers/update/rollback and reproducible versioned artifact plus smoke instructions remain open."
+      ]
     },
     {
       "id": "AGY-006",

@@ -14,7 +14,7 @@ Classify each incoming request as continuation within the approved scope, a scop
 
 Extend the existing local Store rather than creating a competing task ledger. Introduce a versioned schema and a reversible migration for v1 records; do not label legacy tasks approved under new criteria without evidence. Reject circular/missing dependencies and dispatch before required predecessors are accepted. An archived task satisfies a dependency only if its historical accepted result still applies. A cancelled/failed/uncertain task cannot satisfy it. Record approval scope and revision; plan registration is not permission to run, commit, deploy or release. Keep existing manual approval and project write exclusion. Every stage transition needs evidence appropriate to that stage, not just successful command execution. Session continuation records actual thread identity, actual work, failed/unrun checks, remaining approvals, and exact resume point; archiving a conversation does not imply task acceptance. Preserve history when switching modes or recovering. Record suggested model separately from observed actual model and its source; unknown is valid. No credentials, raw transcripts, or personal routing configuration in public project files.
 
-## Runtime acceptance (AGY-004, not implemented yet)
+## Runtime acceptance (AGY-004, offline accepted; host smoke outstanding)
 
 - Existing v1 data migrates without discarding IDs, evidence or thread bindings.
 - Reject duplicate dispatch, missing/cyclic dependency and dispatch before dependency acceptance; preserve failed, cancelled and archived outcomes.
@@ -109,3 +109,8 @@ Joint workflow CI 49345374485 passed all eight jobs. The governed admission inte
 ## Exact service-reported model routing evidence
 
 Model configuration provenance CI 49357884528 passed all eight jobs. Official App Server `model/rerouted` carries threadId, turnId, fromModel and toModel (https://developers.openai.com/codex/app-server). The governed bridge records bounded unique routing pairs only from exact active owned turn notifications, buffers candidates before acknowledgement, discards mismatched turns, and flushes matching candidates before terminal settlement. Malformed/unrelated events are ignored; overflow or a Store error retains workspace exclusion through the existing uncertainty path. No free-form reason is persisted. Selected configuration is immutable and actual inference remains unknown; this is not an exhaustive routing timeline, inferred fallback, or user-authorized model change. Historical records without evidence remain absent. Root and joint SDK offline fixtures added, hosted CI pending; no real desktop or model.
+
+
+## AGY-004 offline gate accepted; AGY-005 packaging active
+
+CI 49370283041 for a2bd80145d1625f5f7c3d05133881e5de5a98d31 passed all eight jobs, including both assembled actual SDK integration jobs. Reviewed the runtime acceptance list against the migration/backup, dependency and revision gates, trusted scope approval and handoff, guarded runtime reservations, recovery, confirmed acceptance/archive, independent panel opt-in and joint configured bridge/panel fixtures, plus model provenance and reroute evidence. These satisfy the offline AGY-004 runtime gate; no real host, real GUI or actual model inference is established. AGY-005 is active, not the whole P4 release gate. Packaging must pin an audited derived dependency lock, validate Windows executable behavior and safe cross-platform installation/update/rollback, and build a versioned reproducible preview before delivery.

@@ -58,4 +58,13 @@ jobs:
       - if: always()
         run: npm audit --omit=dev --json
         working-directory: dist/codex
-
+      - name: Capture audited derived dependency lock
+        if: success() && matrix.os == 'ubuntu-latest'
+        run: node scripts/capture-derived-lock.mjs dist/codex dist/derived-lock-evidence
+      - name: Upload derived lock evidence
+        if: success() && matrix.os == 'ubuntu-latest'
+        uses: actions/upload-artifact@v4
+        with:
+          name: derived-lock-evidence
+          path: dist/derived-lock-evidence/
+          if-no-files-found: error
