@@ -112,6 +112,10 @@ if ($p.kind -eq 'question') {
 } else {
   if ($p.kind -eq 'recovery') {
     $label.Text = 'Release only after you personally verified that all descendant and external writers have stopped. This does not stop any process.'
+  } elseif ($p.kind -eq 'panel-access') {
+    $label.Text = 'Allow this client to view observed conversations and their workspaces. Data may be visible to the model or host logs.'
+  } elseif ($p.kind -eq 'panel-mode') {
+    $label.Text = 'Confirm the exact conversation and requested mode below. Disabling does not stop existing work.'
   } else {
     $label.Text = 'Review the complete command and context. Approve only this single execution; no session grant.'
   }
@@ -122,7 +126,7 @@ $cancel = New-Object Windows.Forms.Button
 $cancel.Text = 'Cancel'; $cancel.DialogResult = 'Cancel'
 $ok = New-Object Windows.Forms.Button
 $ok.AutoSize = $true
-if ($p.kind -eq 'question') { $ok.Text = 'Submit my answers' } elseif ($p.kind -eq 'recovery') { $ok.Text = 'Writers stopped - release' } else { $ok.Text = 'Approve once' }
+if ($p.kind -eq 'question') { $ok.Text = 'Submit my answers' } elseif ($p.kind -eq 'recovery') { $ok.Text = 'Writers stopped - release' } elseif ($p.kind -eq 'panel-access') { $ok.Text = 'Show conversations' } elseif ($p.kind -eq 'panel-mode') { $ok.Text = 'Change this mode' } else { $ok.Text = 'Approve once' }
 $ok.DialogResult = 'OK'
 [void]$buttons.Controls.Add($cancel); [void]$buttons.Controls.Add($ok)
 [void]$bottom.Controls.Add($answer); [void]$bottom.Controls.Add($label); [void]$bottom.Controls.Add($buttons)
@@ -134,12 +138,14 @@ try {
   if ($p.kind -eq 'question') {
     [Console]::WriteLine($answer.Text)
   } elseif ($p.kind -eq 'recovery') { [Console]::WriteLine('{"decision":"release"}') }
+  elseif ($p.kind -eq 'panel-access') { [Console]::WriteLine('{"decision":"view"}') }
+  elseif ($p.kind -eq 'panel-mode') { [Console]::WriteLine('{"decision":"change-mode"}') }
   else { [Console]::WriteLine('{"decision":"accept"}') }
 } finally { $f.Dispose() }
 `;
 
 export async function windowsUserPresenter(prompt) {
-  if (!['command', 'question', 'recovery'].includes(prompt?.kind)) fail();
+  if (!['command', 'question', 'recovery', 'panel-access', 'panel-mode'].includes(prompt?.kind)) fail();
   if (process.platform !== 'win32' || !process.env.SystemRoot || !path.win32.isAbsolute(process.env.SystemRoot)) fail();
   const exe = path.win32.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
   // Escape formatting controls in displayed JSON, not in the actual request.

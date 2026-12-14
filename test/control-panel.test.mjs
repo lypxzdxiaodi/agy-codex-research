@@ -1,0 +1,93 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { SessionPolicy } from '../src/session-policy.mjs';
+import { WorkspaceReservations } from '../src/workspace-reservations.mjs';
+import { ControlPanel } from '../src/control-panel.mjs';
+
+const a = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', b = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const unknown = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+function setup(t) {
+  const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'agy-panel-')));
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  const cwd = path.join(base, 'workspace');
+  fs.mkdirSync(cwd);
+  const policy = new SessionPolicy(path.join(base, 'state'));
+  policy.observe(a, cwd); policy.observe(b, cwd);
+  const reservations = new WorkspaceReservations(policy);
+  return { policy, reservations, cwd };
+}
+
+test('explicit local consent for bounded observation; never select by recency or disclose raw state', async t => {
+  const { policy, reservations, cwd } = setup(t);
+  const seen = [];
+  const panel = new ControlPanel(policy, reservations, async p => { seen.push(p); return { decision: 'view' }; });
+  await assert.rejects(new ControlPanel(policy, reservations).list({}));
+  await assert.rejects(panel.list({ approved: true }));
+  assert.equal(seen.length, 0);
+  policy.setMode(a, 'hybrid', 0);
+  const r = reservations.reserve({ conversationId: a, revision: 1, cwd });
+  reservations.bindThread(r.id, 'thread-a');
+  const out = await panel.list({});
+  assert.equal(seen[0].kind, 'panel-access');
+  assert.equal(out.selection, null);
+  assert.deepEqual(out.conversations.map(s => s.conversationId), [a,b]);
+  assert.deepEqual(out.conversations[0].ownedThreadIds, ['thread-a']);
+  assert.deepEqual(out.conversations[0].reservation, { state: 'reserved', threadId: 'thread-a' });
+  assert.deepEqual(out.conversations[1].ownedThreadIds, []);
+  assert.equal(out.conversations[1].reservation, null);
+  assert.ok(!JSON.stringify(out).includes(r.id));
+  assert.ok(!JSON.stringify(out).includes('appliedRevision'));
+  assert.equal(policy.read(b).mode, 'native');
+});
+
+test('mode change is exact, locally confirmed, durable and does not release existing work', async t => {
+  const { policy, reservations, cwd } = setup(t);
+  const seen = [];
+  const panel = new ControlPanel(policy, reservations, async p => {
+    seen.push(structuredClone(p));
+    p.conversationId = b; p.requestedMode = 'native';
+    return { decision: 'change-mode' };
+  });
+  await assert.rejects(panel.setMode({ conversationId: unknown, mode: 'hybrid', revision: 0 }));
+  await assert.rejects(panel.setMode({ conversationId: a, mode: 'hybrid', revision: 0, approved: true }));
+  assert.equal(seen.length, 0);
+  const enabled = await panel.setMode({ conversationId: a, mode: 'hybrid', revision: 0 });
+  assert.equal(enabled.mode, 'hybrid');
+  assert.equal(enabled.revision, 1);
+  assert.equal(seen[0].conversationId, a); assert.equal(seen[0].cwd, cwd);
+  assert.equal(policy.read(b).mode, 'native');
+  const r = reservations.reserve({ conversationId: a, revision: 1, cwd });
+  const reopened = new ControlPanel(new SessionPolicy(policy.base), reservations, async () => ({ decision: 'change-mode' }));
+  const off = await reopened.setMode({ conversationId: a, mode: 'native', revision: 1 });
+  assert.equal(off.mode, 'native'); assert.equal(off.revision, 2);
+  assert.equal(reservations.read().active[0].id, r.id);
+  await assert.rejects(reopened.setMode({ conversationId: a, mode: 'hybrid', revision: 1 }));
+});
+
+test('reject denial, malformed replies, cancellation, overlap and revision change while prompting', async t => {
+  const { policy, reservations } = setup(t);
+  const args = { conversationId: a, mode: 'hybrid', revision: 0 };
+  for (const reply of [true, null, { decision: 'view' }, { decision: 'change-mode', extra: true }]) {
+    const panel = new ControlPanel(policy, reservations, async () => reply);
+    await assert.rejects(panel.setMode(args));
+  }
+  const ctl = new AbortController();
+  const canceled = new ControlPanel(policy, reservations, async () => {
+    ctl.abort(); return { decision: 'change-mode' };
+  });
+  await assert.rejects(canceled.setMode(args, ctl.signal));
+  assert.equal(policy.read(a).mode, 'native');
+  let release;
+  const blocked = new ControlPanel(policy, reservations, () => new Promise(r => { release = r; }));
+  const pending = blocked.setMode(args);
+  await assert.rejects(blocked.list({}));
+  policy.observe(a, '');
+  release({ decision: 'change-mode' });
+  await assert.rejects(pending);
+  assert.equal(policy.read(a).mode, 'native');
+  assert.equal(policy.read(a).revision, 1);
+  assert.equal(reservations.read().active.length, 0);
+});

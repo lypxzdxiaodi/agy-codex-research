@@ -1,0 +1,77 @@
+// Internal P3 control-plane backend. Never infer a conversation from recency.
+// App-only metadata is presentation, not authorization. Every disclosure or
+// mode mutation requires a trusted local presenter; callers cannot supply consent.
+const modes = new Set(['native', 'hybrid']);
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const fail = () => { throw Error('Control panel request denied or unavailable.'); };
+const checkAbort = signal => { if (signal?.aborted) fail(); };
+function exactKeys(a, keys) {
+  if (!a || typeof a !== 'object' || Array.isArray(a) ||
+      Object.keys(a).length !== keys.length || keys.some(k => !Object.hasOwn(a, k))) fail();
+}
+function project(s) {
+  if (!s.observed || !uuid.test(s.id) || !modes.has(s.mode) ||
+      !Number.isSafeInteger(s.revision) || s.revision < 0 ||
+      !(s.cwd === null || typeof s.cwd === 'string') ||
+      typeof s.lastSeen !== 'string') fail();
+  return { conversationId: s.id, mode: s.mode, revision: s.revision,
+    cwd: s.cwd, lastSeen: s.lastSeen };
+}
+
+export class ControlPanel {
+  #pending = false;
+  constructor(policy, reservations, presenter) {
+    this.policy = policy;
+    this.reservations = reservations;
+    this.presenter = presenter;
+  }
+  async #confirmed(prompt, decision, signal, action) {
+    checkAbort(signal);
+    if (this.#pending || typeof this.presenter !== 'function') fail();
+    this.#pending = true;
+    try {
+      const response = await this.presenter(structuredClone(prompt));
+      checkAbort(signal);
+      exactKeys(response, ['decision']);
+      if (response.decision !== decision) fail();
+      // No await between the final cancellation check and the synchronous CAS.
+      return action();
+    } finally { this.#pending = false; }
+  }
+  async list(args, signal) {
+    exactKeys(args, []);
+    return this.#confirmed({
+      kind: 'panel-access',
+      scope: 'Observed conversation UUIDs, workspace paths, modes, revisions, owned thread IDs and reservation status; this client may expose them to its model or logs.'
+    }, 'view', signal, () => {
+      const sessions = this.policy.list().map(project).sort((a,b) => a.conversationId.localeCompare(b.conversationId));
+      // Bounded first increment; add explicit pagination before supporting larger stores.
+      if (sessions.length > 200) fail();
+      const state = this.reservations.read();
+      if (state.owners.length > 1000) fail();
+      return { conversations: sessions.map(s => {
+        const active = state.active.find(r => r.conversationId === s.conversationId);
+        return { ...s,
+          ownedThreadIds: state.owners.filter(o => o.conversationId === s.conversationId).map(o => o.threadId).sort(),
+          reservation: active ? { state: active.uncertain ? 'uncertain' : 'reserved', threadId: active.threadId } : null };
+      }), selection: null };
+    });
+  }
+  async setMode(args, signal) {
+    exactKeys(args, ['conversationId', 'mode', 'revision']);
+    const { conversationId, mode, revision } = args;
+    if (typeof conversationId !== 'string' || !uuid.test(conversationId) ||
+        !modes.has(mode) || !Number.isSafeInteger(revision) || revision < 0) fail();
+    const before = project(this.policy.read(conversationId));
+    if (before.revision !== revision) fail();
+    return this.#confirmed({
+      kind: 'panel-mode', conversationId: before.conversationId, cwd: before.cwd,
+      revision, previousMode: before.mode, requestedMode: mode,
+      scope: 'Change collaboration mode for this exact observed conversation only. Disabling does not stop existing work.'
+    }, 'change-mode', signal, () => {
+      // setMode checks observation and expected revision under its policy lock.
+      // No reservation, thread, or task-governance state is changed here.
+      return project(this.policy.setMode(before.conversationId, mode, revision));
+    });
+  }
+}

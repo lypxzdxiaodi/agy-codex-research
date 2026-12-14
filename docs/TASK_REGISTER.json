@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "activeTask": "AGY-002",
+  "activeTask": "AGY-003",
   "tasks": [
     {
       "id": "AGY-001",
@@ -23,7 +23,7 @@
       "id": "AGY-002",
       "kind": "feature",
       "milestone": "P2",
-      "status": "active",
+      "status": "accepted",
       "dependsOn": [
         "AGY-001"
       ],
@@ -190,28 +190,37 @@
           "run": 49197867647,
           "result": "failure",
           "scope": "2/8 jobs passed (both assembled bridge integration jobs); all six root matrix jobs failed. Linux Node 22 log: 68 pass, 2 fail in workspace-reservations.test.mjs: stale revision after observing a different workspace and missing trusted hook cwd. Not accepted."
+        },
+        {
+          "commit": "253fd3d39f636f6fe1722b29946194162c01787f",
+          "run": 49203883442,
+          "result": "success",
+          "scope": "8/8 hosted jobs passed, Linux Node 22 root 70/70, configured-entry 1/1, guarded 5/5, upstream 24/24, SDK fixture 1/1, production audit no vulnerabilities. Current workspace/receipt fixture correction accepted; offline P2 only."
         }
       ],
-      "next": "Verify hosted CI for reservation fixture updates (current host cwd and explicit revision after workspace changes, including consumed receipt invalidation across cwd removal/restoration and linked-worktree denial with the current revision). If all eight jobs pass and P2 gate review finds no regression, accept P2, activate AGY-003 in the same register update and begin MCP Apps backend/resource contract. Desktop receipt propagation/visibility and Windows GUI remain P5 smoke limits.",
+      "next": null,
       "remaining": [
-        "CI 49197867647 failed six root jobs; both assembled integration jobs passed. Fixed stale reservation test assumptions, retained production guard and added workspace-cycle admission regression. New CI pending.",
-        "Verify actual eager/lazy payload and overwrite behavior, including whether the host preserves the reserved field and whether it can be kept out of model-visible output; current fixture only models object-valued Arguments. Fail closed for unsupported forms.",
-        "Guarded fixture permits explicit owned status/wait, negative and trusted local approval/question replies, explicit local-confirmed witnessed recovery, exact live interrupt in either mode, steer only in hybrid. Generic MCP cancellation is intentionally ignored (no conversation identity); overlapping typed IDs dropped before receipt consumption. Legacy requests, unwitnessed restart settlement, thread listing, worktree and compact remain blocked. Configured assembled launcher and hook now wired; runtime integration verification pending.",
-        "Exact correlated starts and terminal events retain exclusion on uncertainty. Detached single-thread status is read-only; explicit witnessed local-confirmed recovery releases only after fresh evidence and exact CAS. Cleanup must not return cached uncertain reports after cross-bridge settlement. No detached wait/control or automatic settlement. Cannot constrain native Gemini or external/descendant writers.",
-        "Scoped inventory/routing CI passed. Workspace authorization correction awaits successful rerun after fixture repairs. External/descendant writers, receipt visibility and actual Antigravity/Windows GUI remain documented limitations."
+        "P5 real host smoke: actual Antigravity eager/lazy overwrite and receipt propagation/visibility; Windows native confirmation GUI and actual client cancellation. No claim of actual desktop verification.",
+        "Retain documented limitations: unsupported hook forms fail closed; no automatic unwitnessed recovery, no constraint on native Gemini or external/descendant writers, no same-OS-user adversary boundary."
       ]
     },
     {
       "id": "AGY-003",
       "kind": "feature",
       "milestone": "P3",
-      "status": "pending",
+      "status": "active",
       "dependsOn": [
         "AGY-002"
       ],
       "scope": "Official MCP Apps UI, explicit conversation selection, durable thread and model settings, authorized UI mutations.",
       "evidence": [],
-      "next": "Implement control panel against verified MCP Apps SDK and actual server resource/tool schema."
+      "next": "Verify CI for staged control-panel local-consent backend and exact revision CAS tests; then register a separate panel MCP server with the compatible official ext-apps 1.x SDK, linked side-panel resource, offline bundled client, and actual SDK contract tests. Explicit user selection, no recency inference. Add real model/effort catalog validation, thread/status presentation and controlled settings; no model-inferred approval or silent fallback.",
+      "remaining": [
+        "Staged ControlPanel.list and setMode require separate local consent; tests pending hosted CI. Not connected to MCP or UI yet.",
+        "Confirm ext-apps 1.x exact package peer requirements before dependency change; bundle offline; app visibility is not authorization.",
+        "Windows presenter remains untested on desktop; POSIX/headless panel access fails closed. Need usable POSIX local user confirmation or documented supported-client decision before preview.",
+        "No model/effort settings or live status integration yet. No implicit thread selection or paid model calls."
+      ]
     },
     {
       "id": "AGY-004",
