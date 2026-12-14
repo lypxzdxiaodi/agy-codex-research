@@ -25,9 +25,10 @@ test('assembled offline panel MCP tool/resource contract, local presenter fixtur
     'import {WorkspaceReservations} from ' + module('workspace-reservations.mjs') + ';',
     'import {createPanelServer} from ' + module('panel-mcp.mjs') + ';',
     'const policy=new SessionPolicy(' + JSON.stringify(policy.base) + ');',
-    'const presenter=async p=>({decision:p.kind==="panel-access"?"view":"change-mode"});',
+    'const presenter=async p=>({decision:p.kind==="panel-access"?"view":p.kind==="panel-models"?"view-models":"change-mode"});',
+    'const catalogReader=async()=>[{model:"fixture-model",name:"Fixture",efforts:["fixture-effort"],defaultEffort:"fixture-effort"}];',
     'const html=readFileSync(new URL(' + module('panel.html') + '),"utf8");',
-    'await createPanelServer({policy,reservations:new WorkspaceReservations(policy),presenter,html}).connect(new StdioServerTransport());'
+    'await createPanelServer({policy,reservations:new WorkspaceReservations(policy),presenter,html,catalogReader}).connect(new StdioServerTransport());'
   ].join('\n');
   const client = new Client({name:'panel-fixture',version:'1.0.0'});
   const transport = new StdioClientTransport({command:process.execPath,args:['--input-type=module','-e',script],
@@ -35,11 +36,11 @@ test('assembled offline panel MCP tool/resource contract, local presenter fixtur
   t.after(async()=>{ await client.close(); });
   await client.connect(transport);
   const tools = (await client.listTools()).tools;
-  assert.deepEqual(tools.map(x=>x.name).sort(), ['panel_list','panel_open','panel_set_mode']);
+  assert.deepEqual(tools.map(x=>x.name).sort(), ['panel_list','panel_models','panel_open','panel_set_mode']);
   const open=tools.find(x=>x.name==='panel_open');
   assert.equal(open._meta.ui.resourceUri,uri);
   assert.equal(open._meta['com.google.antigravity/ui'].entrypoints[0].type,'aux_pane');
-  for(const name of ['panel_list','panel_set_mode']) assert.deepEqual(tools.find(x=>x.name===name)._meta.ui.visibility,['app']);
+  for(const name of ['panel_list','panel_models','panel_set_mode']) assert.deepEqual(tools.find(x=>x.name===name)._meta.ui.visibility,['app']);
   assert.ok((await client.listResources()).resources.some(x=>x.uri===uri));
   const resource = (await client.readResource({uri})).contents[0];
   assert.equal(resource.mimeType,'text/html;profile=mcp-app');
@@ -50,6 +51,10 @@ test('assembled offline panel MCP tool/resource contract, local presenter fixtur
   const opening=await client.callTool({name:'panel_open',arguments:{}});
   assert.ok(!opening.structuredContent);
   assert.ok(!JSON.stringify(opening).includes(a));
+  const models=await client.callTool({name:'panel_models',arguments:{}});
+  assert.deepEqual(models.structuredContent.models,[{model:'fixture-model',name:'Fixture',efforts:['fixture-effort'],defaultEffort:'fixture-effort'}]);
+  const forged=await client.callTool({name:'panel_models',arguments:{approved:true}});
+  assert.equal(forged.isError,true);
   const list=await client.callTool({name:'panel_list',arguments:{}});
   assert.equal(list.structuredContent.selection,null);
   assert.deepEqual(list.structuredContent.conversations.map(x=>x.conversationId),[a,b]);
@@ -71,4 +76,6 @@ test('configured production panel entry opens without disclosing sessions; headl
   assert.ok(!(await client.callTool({name:'panel_open',arguments:{}})).isError);
   const list=await client.callTool({name:'panel_list',arguments:{}});
   assert.equal(list.isError,true); assert.ok(!list.structuredContent);
+  const models=await client.callTool({name:'panel_models',arguments:{}});
+  assert.equal(models.isError,true); assert.ok(!models.structuredContent);
 });

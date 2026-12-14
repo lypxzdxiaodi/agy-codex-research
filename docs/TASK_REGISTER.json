@@ -219,13 +219,19 @@
           "run": 49211020358,
           "result": "success",
           "scope": "All eight hosted jobs passed; staged local-consent panel backend, exact mode CAS and local presenter fixture. No real Windows GUI or MCP Apps yet."
+        },
+        {
+          "commit": "e95f2627ea2bedc2939fd622c3fe2088b6b310fc",
+          "run": 49211316738,
+          "result": "success",
+          "scope": "8/8 jobs passed; Linux assembled offline panel SDK 2/2, configured bridge 1/1, guarded bridge 5/5, upstream 24/24, SDK fixture 1/1, production dependency audit zero vulnerabilities. No real iframe or desktop GUI."
         }
       ],
-      "next": "Verify hosted CI for official ext-apps 1.7.5 side-panel resource and configured entry, including actual SDK contract, strict schemas, offline bundle, dependency audit and root assembly. Repair any failures without relaxing authorization. Then add validated Codex model/effort preferences and durable application at guarded dispatch, explicit owned thread/status selection, usable local confirmation on supported POSIX hosts, and UI tests.",
+      "next": "Verify hosted CI for bounded read-only model/list catalog and actual panel SDK contract; then implement exact user-confirmed model/effort preference CAS and guarded dispatch using a fresh catalog, with no silent fallback or unapproved override. Add end-to-end selection, owned status and supported local presenter tests.",
       "remaining": [
-        "Panel backend CI 49211020358 passed 8/8. Official SDK side panel, offline esbuild resource and actual SDK configured-entry tests awaiting new CI. No real Antigravity iframe test.",
+        "Official SDK panel and configured-entry CI 49211316738 passed 8/8. Read-only catalog panel tool, bounded pagination, local consent and fixture coverage awaiting CI. No real Antigravity iframe test.",
         "Panel uses one local confirmation per list and per exact revision mode update; Windows GUI remains untested and POSIX/headless operations fail closed. Need supported POSIX local presenter or explicit supported-client decision.",
-        "No model/effort selection or actual model catalog validation yet. Thread display only; no implicit selection or live status claim.",
+        "Read-only actual model/list wire integration staged; no durable model/effort selection or guarded application yet. Thread display only; no implicit selection or live status claim.",
         "Final reproducible dependency lock, build packaging, install/update/rollback remain later gates."
       ]
     },

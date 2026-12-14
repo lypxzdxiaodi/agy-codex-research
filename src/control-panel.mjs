@@ -20,10 +20,11 @@ function project(s) {
 
 export class ControlPanel {
   #pending = false;
-  constructor(policy, reservations, presenter) {
+  constructor(policy, reservations, presenter, catalogReader = null) {
     this.policy = policy;
     this.reservations = reservations;
     this.presenter = presenter;
+    this.catalogReader = catalogReader;
   }
   async #confirmed(prompt, decision, signal, action) {
     checkAbort(signal);
@@ -35,7 +36,7 @@ export class ControlPanel {
       exactKeys(response, ['decision']);
       if (response.decision !== decision) fail();
       // No await between the final cancellation check and the synchronous CAS.
-      return action();
+      return await action();
     } finally { this.#pending = false; }
   }
   async list(args, signal) {
@@ -55,6 +56,18 @@ export class ControlPanel {
           ownedThreadIds: state.owners.filter(o => o.conversationId === s.conversationId).map(o => o.threadId).sort(),
           reservation: active ? { state: active.uncertain ? 'uncertain' : 'reserved', threadId: active.threadId } : null };
       }), selection: null };
+    });
+  }
+  async models(args, signal) {
+    exactKeys(args, []);
+    if (typeof this.catalogReader !== 'function') fail();
+    return this.#confirmed({
+      kind: 'panel-models',
+      scope: 'Read the configured Codex account model catalog and reasoning effort choices. No task is started. The host or model may see the returned options.'
+    }, 'view-models', signal, async () => {
+      const models = await this.catalogReader(signal);
+      checkAbort(signal);
+      return { models };
     });
   }
   async setMode(args, signal) {

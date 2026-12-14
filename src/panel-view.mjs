@@ -2,11 +2,13 @@ import { App } from '@modelcontextprotocol/ext-apps';
 const app = new App({ name: 'AGY Research Control', version: '0.2.0' });
 const el = id => document.getElementById(id);
 const refresh = el('refresh'), select = el('sessions'), native = el('native'), hybrid = el('hybrid'), notice = el('notice'), details = el('details');
+const models = el('models'), catalog = el('catalog');
 let connected = false, busy = false, sessions = [];
 const chosen = () => sessions.find(s => s.conversationId === select.value);
 function render() {
   const s = chosen();
   refresh.disabled = !connected || busy;
+  models.disabled = !connected || busy;
   select.disabled = !connected || busy || !sessions.length;
   native.disabled = !connected || busy || !s || s.mode === 'native';
   hybrid.disabled = !connected || busy || !s || s.mode === 'hybrid';
@@ -39,6 +41,14 @@ refresh.addEventListener('click', () => act(async () => {
   if (!Array.isArray(data.conversations) || data.selection !== null) throw Error('Unexpected response');
   sessions = data.conversations; fill();
   notice.textContent = sessions.length ? 'Choose the exact conversation. Nothing has been changed.' : 'No observed conversations. Use the conversation once so the host hook can observe it.';
+}));
+models.addEventListener('click', () => act(async () => {
+  catalog.textContent = '';
+  const data = await request('panel_models', {});
+  if (!Array.isArray(data.models)) throw Error('Unexpected catalog');
+  catalog.textContent = data.models.map(m => m.name + ' (' + m.model + ') | efforts: ' +
+    (m.efforts.join(', ') || '(none listed)') + ' | suggested: ' + (m.defaultEffort ?? '(none)')).join('\n') || 'No visible models returned.';
+  notice.textContent = 'Catalog read only. No model setting has been changed.';
 }));
 select.addEventListener('change', render);
 function change(mode) {

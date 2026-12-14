@@ -7,9 +7,9 @@ import { ControlPanel } from './control-panel.mjs';
 export const PANEL_URI = 'ui://agy-research/control.html';
 const empty = z.strictObject({});
 const text = message => ({ content: [{ type: 'text', text: message }] });
-export function createPanelServer({ policy, reservations, presenter, html }) {
+export function createPanelServer({ policy, reservations, presenter, html, catalogReader }) {
   if (typeof html !== 'string' || !html.length || Buffer.byteLength(html) > 10 * 1024 * 1024) throw Error('Build the offline control panel first.');
-  const panel = new ControlPanel(policy, reservations, presenter);
+  const panel = new ControlPanel(policy, reservations, presenter, catalogReader);
   const server = new McpServer({ name: 'agy-research-control', version: '0.2.0' });
   registerAppResource(server, 'Collaboration controls', PANEL_URI, {
     mimeType: RESOURCE_MIME_TYPE,
@@ -32,6 +32,7 @@ export function createPanelServer({ policy, reservations, presenter, html }) {
     }
   });
   helper('panel_list', 'Request local user confirmation to view observed conversations.', empty, (a,s) => panel.list(a,s));
+  helper('panel_models', 'Request local confirmation to read the configured Codex model catalog. Does not start a task.', empty, (a,s) => panel.models(a,s));
   helper('panel_set_mode', 'Request local user confirmation to change the exact selected conversation mode.', z.strictObject({
     conversationId: z.string(), revision: z.number().int().nonnegative(), mode: z.enum(['native','hybrid'])
   }), (a,s) => panel.setMode(a,s));

@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.2.0-dev
+- Verify official panel CI 49211316738 (8/8); add explicit local-consent read-only Codex model catalog with bounded pagination and offline tests. No model setting or dispatch override yet; CI pending.
 - Add separate official ext-apps 1.7.5 side panel, offline HTML build, explicit observed-session selection and local confirmation, configured entry and actual SDK contract fixtures. Backend CI 49211020358 passed 8/8; new CI pending. No real desktop or model settings yet.
 - Accept P2 offline at 253fd3d / CI 49203883442 (8/8); activate P3. Add staged explicit local-consent panel list and revision-bound mode change backend, Windows prompt variants and tests. No active UI or real desktop; new CI pending.
 - Repair reservation fixtures for revision-bound host workspace observations; test stale receipt admission after workspace removal/restoration and use current revisions for linked-worktree exclusion. CI 49197867647 failed six root jobs; both assembled jobs passed. New CI pending; no runtime authorization changes.
