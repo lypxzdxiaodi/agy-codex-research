@@ -20,7 +20,12 @@ test('configured bridge and hook subprocess enforce native/hybrid and owned disp
   const hooks = JSON.parse(fs.readFileSync('hooks.json'))['research-session'];
   assert.equal(cfg.command, 'node');
   assert.deepEqual(cfg.args, ['${PLUGIN_ROOT}/server.mjs']);
-  const fake = path.resolve('test/fake-codex.mjs'); fs.chmodSync(fake, 0o755);
+  // Extend the temporary fake only: the production catalog requires the wire model field.
+  const fake = path.join(base, 'configured-fake-codex.mjs');
+  const fakeSource = fs.readFileSync('test/fake-codex.mjs', 'utf8');
+  const anchor = "data: [{ id: 'fake-model', displayName: 'Fake'";
+  assert.equal(fakeSource.split(anchor).length, 2);
+  fs.writeFileSync(fake, fakeSource.replace(anchor, "data: [{ id: 'fake-model', model: 'fake-model', displayName: 'Fake'"), { mode: 0o755 });
   const env = {...process.env, ...cfg.env, AGY_RESEARCH_SESSION_HOME: state,
     CODEX_BIN: fake, CODEX_WAIT_SECONDS: '2', CODEX_RPC_TIMEOUT_MS: '5000'};
   const child = spawn(process.execPath, cfg.args.map(x=>x.replace('${PLUGIN_ROOT}',root)), {cwd:root,env});
@@ -55,13 +60,16 @@ test('configured bridge and hook subprocess enforce native/hybrid and owned disp
   assert.ok(init.result);write({method:'notifications/initialized'});
   const listed=await request('tools/list',{});
   const tools=Object.fromEntries(listed.result.tools.map(x=>[x.name,x]));
-  assert.deepEqual(Object.keys(tools).sort(),['codex_interrupt','codex_models','codex_recover','codex_respond','codex_review','codex_run','codex_status','codex_steer','codex_wait']);
+  assert.deepEqual(Object.keys(tools).sort(),['codex_interrupt','codex_models','codex_recover','codex_respond','codex_run','codex_status','codex_steer','codex_wait']);
   assert.deepEqual(tools.codex_respond.inputSchema.properties.decision.enum,['decline','cancel']);
   assert.deepEqual(tools.codex_run.inputSchema.properties.sandbox.enum,['read-only','workspace-write']);
   assert.deepEqual(tools.codex_run.inputSchema.properties.approval.enum,['untrusted','on-request']);
   assert.ok(tools.codex_status.inputSchema.required.includes('thread_ids'));
   assert.match(tools.codex_respond.description,/Never approve or answer/);
-  for(const name of ['codex_threads','codex_worktree','codex_compact'])denied(await call(name,{}));
+  assert.ok(!Object.hasOwn(tools.codex_run.inputSchema.properties,'model'));
+  assert.ok(!Object.hasOwn(tools.codex_run.inputSchema.properties,'effort'));
+  assert.ok(!Object.hasOwn(cfg.tools,'codex_review'));
+  for(const name of ['codex_threads','codex_worktree','codex_compact','codex_review'])denied(await call(name,{}));
   assert.ok(listed.result.tools.every(x=>!JSON.stringify(x).includes('__agy_dispatch_receipt')));
   invoke(A); invoke(B);
   assert.equal(policy.read(A).mode,'native');
@@ -69,6 +77,18 @@ test('configured bridge and hook subprocess enforce native/hybrid and owned disp
   denied(await call('codex_run',args));
   assert.equal(reservations.read().active.length,0);
   policy.setMode(A,'hybrid',0); invoke(A);
+  const unset=issue(A,'codex_run',args); assert.equal(unset.decision,'allow');
+  denied(await call('codex_run',{...args,...unset.overwrite}));
+  assert.equal(reservations.read().active.length,0);
+  assert.equal(reservations.read().owners.length,0);
+  const profile={model:'fake-model',effort:'medium'};
+  policy.setModelPreference(A,profile,policy.read(A).revision);
+  invoke(A);
+  for(const override of [{model:'fake-model'},{effort:'medium'},{model:null}]) {
+    const raw={...args,...override}; const receipt=issue(A,'codex_run',raw);
+    assert.equal(receipt.decision,'allow'); denied(await call('codex_run',{...raw,...receipt.overwrite}));
+  }
+  assert.equal(reservations.read().owners.length,0);
   const eager=issue(A,'codex_run',args); assert.equal(eager.decision,'allow');
   const authorized={...args,...eager.overwrite};
   const report=ok(await call('codex_run',authorized));
@@ -77,15 +97,16 @@ test('configured bridge and hook subprocess enforce native/hybrid and owned disp
   assert.ok(reservations.owned(A,tid));
   denied(await call('codex_run',authorized));
   policy.setMode(B,'hybrid',0);
+  policy.setModelPreference(B,profile,policy.read(B).revision);
   const foreign=issue(B,'codex_run',{thread_id:tid,prompt:'denied'},true);
   assert.equal(foreign.decision,'allow');
   denied(await call('codex_run',foreign.overwrite.Arguments));
-  policy.setMode(A,'native',1); invoke(A);
+  policy.setMode(A,'native',policy.read(A).revision); invoke(A);
   assert.equal(issue(A,'codex_run',args,true).decision,'deny');
   const status=issue(A,'codex_status',{thread_ids:[tid]},true);
   assert.equal(status.decision,'allow');
   assert.equal(ok(await call('codex_status',status.overwrite.Arguments))[0].thread_id,tid);
-  policy.setMode(A,'hybrid',2); invoke(A);
+  policy.setMode(A,'hybrid',policy.read(A).revision); invoke(A);
   const follow=issue(A,'codex_run',{thread_id:tid,prompt:'echo follow',wait_seconds:2},true);
   assert.equal(follow.decision,'allow');
   const continued=ok(await call('codex_run',follow.overwrite.Arguments));

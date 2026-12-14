@@ -53,6 +53,7 @@ try {
   fs.writeFileSync(path.join(tmp,'server.mjs'),guarded);
   // Do not advertise blocked worktree actions as eager tools.
   delete config.mcpServers.bridge.tools?.codex_worktree;
+  delete config.mcpServers.bridge.tools?.codex_review;
   config.mcpServers.research={command:'node',args:['${PLUGIN_ROOT}/research-governance/server.mjs'],timeoutSeconds:60,tools:{research_status:{eager:true},research_plan:{eager:true},research_prepare:{eager:true},research_record:{eager:true}}};
   config.mcpServers.panel={command:'node',args:['${PLUGIN_ROOT}/research-governance/panel-server.mjs'],timeoutSeconds:180};
   const write=(p,x)=>fs.writeFileSync(path.join(tmp,p),JSON.stringify(x,null,2)+'\n');

@@ -243,13 +243,17 @@
           "run": 49226014192,
           "result": "success",
           "scope": "8/8 hosted jobs passed. Linux Node 22 root 83/83, actual assembled guarded bridge 5/5, configured entry 1/1, panel SDK 2/2, upstream 24/24, SDK fixture 1/1, production audit clean. Configured exact new and loaded-thread wire fields verified offline."
+        },
+        {
+          "commit": "0a747713fa02d758189d3395290a3425a371232e",
+          "run": 49233674042,
+          "result": "success",
+          "scope": "All eight hosted jobs passed, including fresh bridge configured restart/resume and deterministic process replacement regressions; no actual inference or GUI."
         }
       ],
-      "next": "Verify hosted CI for fresh bridge configured-profile thread/resume after explicit recovery and deterministic send-boundary process replacement tests. Then enforce explicit user-selected profile/no model-callable overrides for preview dispatch before exposing picker setter; document native review as unavailable for the configured preview unless verified. Complete owned status and supported local presenter tests.",
+      "next": "Verify hosted CI for strict production profile admission, raw override rejection, native review inventory removal and configured-entry fixture. Then expose the existing exact profile CAS through the local-consent MCP setter and picker save, including stale/cancel/error behavior; complete owned status and supported local presenter tests.",
       "remaining": [
-        "Configured-profile execution CI 49226014192 passed 8/8. Fresh restart/resume wire and process-generation race regressions awaiting CI. Setter still not exposed.",
-        "Legacy unset profiles retain prior dispatch behavior during staging only; final preview must enforce explicit profile or an explicitly user-approved default policy. No silent fallback.",
-        "Native review with a configured profile is denied before admission because review/start does not carry model/effort overrides; verify native review semantics or explicitly scope alternative before release. Fresh restart/resume and process-generation race regressions awaiting CI.",
+        "Configured restart/resume and process generation race CI 49233674042 passed 8/8. Strict production explicit profile and native review removal awaiting CI; legacy regression fixtures explicitly opt out, never the assembled production entry. Setter/picker still not exposed, so new tasks are deliberately unavailable through UI until next increment.",
         "Panel local Windows GUI remains untested; POSIX/headless operations fail closed. Need supported POSIX presenter or explicit supported-client decision. Thread display only; no live status claim.",
         "Final reproducible dependency lock, build packaging, install/update/rollback remain later gates."
       ]

@@ -25,7 +25,7 @@ function makeGuardedFixture(fixture) {
     "import { WorkspaceReservations } from './research-governance/workspace-reservations.mjs';",
     'const policy = new SessionPolicy();',
     // Test-only presenter, deliberately not the real Windows dialog.
-    "const guard = new BridgeStartGuard(bridge, policy, new WorkspaceReservations(policy), { userPresenter: async p => {",
+    "const guard = new BridgeStartGuard(bridge, policy, new WorkspaceReservations(policy), { requireExplicitProfile: false, userPresenter: async p => {",
     "  if (p.kind !== 'recovery') return p.kind === 'command' ? { decision: 'accept' } : { answers: { color: 'fixture-user-answer' } };",
     "  const gate = process.env.AGY_FIXTURE_RECOVERY_GATE;",
     "  if (gate) {",

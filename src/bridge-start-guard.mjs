@@ -46,7 +46,10 @@ function checkProfileResponse(response, profile) {
 }
 
 export class BridgeStartGuard {
-  constructor(bridge, policy, reservations, { userPresenter = null } = {}) {
+  constructor(bridge, policy, reservations, { userPresenter = null, requireExplicitProfile = true } = {}) {
+    // Only isolated legacy regression fixtures opt out. The production entry
+    // uses the strict default; no environment/tool parameter can change it.
+    this.requireExplicitProfile = requireExplicitProfile;
     this.bridge = bridge;
     this.policy = policy;
     this.lifecycle = new DispatchLifecycle(reservations);
@@ -182,6 +185,12 @@ export class BridgeStartGuard {
       const a = ctx.authorized;
       const p = this.policy.read(a.conversationId);
       if (!p.observed || p.revision !== a.revision) fail();
+      if (this.requireExplicitProfile) {
+        const raw = a.message.params.arguments;
+        // Inspect pre-SDK arguments: unknown keys may have been stripped by Zod.
+        if (name !== 'codex_run' || p.mode !== 'hybrid' || !Object.hasOwn(p, 'modelPreference') ||
+            Object.hasOwn(raw, 'model') || Object.hasOwn(raw, 'effort')) fail();
+      }
       let profile = null, catalogProcess = null;
       if (Object.hasOwn(p, 'modelPreference')) {
         if (p.mode !== 'hybrid' || args.model !== undefined || args.effort !== undefined) fail();

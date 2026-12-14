@@ -29,7 +29,7 @@ export function guardedEntry(source) {
   const start = source.indexOf("      'Bridge to OpenAI Codex via codex app-server.");
   const end = source.indexOf("\n  },\n);", start);
   if (start < 0 || end < 0) throw Error('Pinned server instructions changed');
-  source = source.slice(0, start) + "      'Optional conversation-scoped Codex execution. Native by default. Only delegate when enabled in this conversation. Use explicit owned thread IDs for status and wait. Never start another writer or infer a thread from history. For pending requests, request local user confirmation; never approve or answer on behalf of the user. Disabling collaboration does not stop existing work. Worktree, compact and thread enumeration are unavailable.'," + source.slice(end);
+  source = source.slice(0, start) + "      'Optional conversation-scoped Codex execution. Native by default. Only delegate when enabled in this conversation. Use explicit owned thread IDs for status and wait. Never start another writer or infer a thread from history. For pending requests, request local user confirmation; never approve or answer on behalf of the user. Disabling collaboration does not stop existing work. Select a model and reasoning effort in the control panel before dispatch. Do not supply model or effort in tool arguments. For engineering review use a fresh read-only codex_run, not native review. Worktree, compact and thread enumeration are unavailable.'," + source.slice(end);
   return source;
 }
 export const hookConfig = () => ({

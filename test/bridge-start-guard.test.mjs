@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BridgeStartGuard } from '../src/bridge-start-guard.mjs';
 
-function fixture({ deferTerminal = false, presenter = null, stored = null, profile = undefined, catalog = null, requestBoundary = null } = {}) {
+function fixture({ deferTerminal = false, presenter = null, stored = null, profile = undefined, catalog = null, requestBoundary = null, requireExplicitProfile = false } = {}) {
   let revision = 1, mode = profile ? 'hybrid' : 'native';
   const calls = [], records = new Map(), app = {
     handlers: { onNotification() {}, onExit() {}, onServerRequest(rawId, method, params) { calls.push(['request']); bridge.requests.set('req_' + rawId, { rawId, method, params, threadId: params.threadId }); } },
@@ -48,7 +48,7 @@ function fixture({ deferTerminal = false, presenter = null, stored = null, profi
     }
   };
   const state = id => ({ id, observed: true, revision, mode, ...(profile === undefined ? {} : { modelPreference: profile }) });
-  const guard = new BridgeStartGuard(bridge, { read: state, mutate(id, fn) { return fn(state(id)); } }, reservations, { userPresenter: presenter });
+  const guard = new BridgeStartGuard(bridge, { read: state, mutate(id, fn) { return fn(state(id)); } }, reservations, { userPresenter: presenter, requireExplicitProfile });
   const invoke = (name, args, handler, conversationId = 'session') => guard.context.run({ used: false, authorized: { conversationId, revision,
     message: { params: { name, arguments: args } } } }, () => guard.wrap(name, handler)(args));
   return { app, bridge, guard, invoke, calls, records, switchMode(next) { mode = next; revision++; } };
@@ -309,4 +309,24 @@ test('profile generation mismatch rejects catalog pagination and post-admission 
       ? ['model/list', 'thread/start'] : ['model/list']);
     assert.equal(f.records.get('r').uncertain, true);
   }
+});
+
+test('strict preview rejects unset profile, raw caller override and native review before admission', async () => {
+  const unexpected = () => assert.fail('must not dispatch');
+  const unset = fixture({ requireExplicitProfile: true });
+  unset.switchMode('hybrid');
+  await assert.rejects(unset.invoke('codex_run', { cwd: '/alias' }, unexpected));
+  await assert.rejects(unset.invoke('codex_review', { cwd: '/alias' }, unexpected));
+  assert.equal(unset.calls.length, 0);
+  assert.equal(unset.records.size, 0);
+  const f = fixture({ requireExplicitProfile: true, profile, catalog: async () => catalog });
+  // Directly emulate SDK unknown-key stripping after receipt admission.
+  for (const raw of [{ model: profile.model }, { effort: profile.effort }, { model: null }]) {
+    await assert.rejects(f.guard.context.run({ used: false, authorized: {
+      conversationId: 'session', revision: 1, message: { params: { name: 'codex_run', arguments: { cwd: '/alias', ...raw } } }
+    } }, () => f.guard.wrap('codex_run', unexpected)({ cwd: '/alias' })));
+  }
+  await assert.rejects(f.invoke('codex_review', { cwd: '/alias' }, unexpected));
+  assert.equal(f.calls.length, 0);
+  assert.equal(f.records.size, 0);
 });
