@@ -64,8 +64,21 @@ export function createPanelServer({ policy, reservations, presenter, html, catal
   helper('panel_task_detail','Request local confirmation to read one current task brief and selected conversation checkpoint. No raw history or execution authority.',
     z.strictObject(selection),(a,s)=>governance.taskDetail(a,s));
   helper('panel_link_task','Request local confirmation to associate this exact task with the selected conversation and optional owned thread. Supersedes prior approval; does not dispatch.',
-    z.strictObject({...selection,threadId:z.string().nullable(),checkpoint:z.string(),evidence:z.string(),remaining:z.string()}),(a,s)=>governance.link(a,s));
+    z.strictObject({...selection,threadId:z.string().nullable(),checkpoint:z.string(),evidence:z.string(),remaining:z.string()}),async(a,s)=>{
+      const result=await governance.link(a,s);
+      return {taskId:result.taskId,linkCount:result.linkCount,link:{conversationId:result.link.conversationId,taskRevision:result.link.taskRevision,threadId:result.link.threadId}};
+    });
   helper('panel_approve_task','Request distinct local approval of the exact task scope and association. Does not start work or approve individual commands.',
     z.strictObject(selection),(a,s)=>governance.approve(a,s));
+  helper('panel_revise_task','Request local confirmation of exact previous and revised scope. Invalidates old approval; no work starts.',
+    z.strictObject({...selection,dependsOn:z.array(z.number().int().positive()).max(200),goal:z.string(),scope:z.string(),checks:z.string(),
+      outOfScope:z.string(),allowedOperations:z.string(),stopConditions:z.string(),reason:z.string()}),(a,s)=>governance.reviseTask(a,s));
+  helper('panel_accept_task','Request explicit human evaluation and local confirmation of an exact settled runtime result. Terminal completion alone is not acceptance.',
+    z.strictObject({...selection,reservationId:z.string(),threadId:z.string(),turnId:z.string(),evaluation:z.string()}),async(a,s)=>{
+      const result=await governance.accept(a,s);
+      return {taskId:result.taskId,status:result.status,taskRevision:result.acceptance.revision,reservationId:result.acceptance.reservationId};
+    });
+  helper('panel_cancel_orphan','Request local confirmation to cancel an exact orphan intent only after checking all external writers have stopped. Does not release a real reservation or stop a process.',
+    z.strictObject({...selection,reservationId:z.string()}),(a,s)=>governance.reconcileOrphan(a,s));
   return server;
 }

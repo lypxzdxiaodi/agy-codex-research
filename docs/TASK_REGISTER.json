@@ -388,7 +388,7 @@
           "scope": "All eight jobs passed for bounded task summary and full locally confirmed intake via actual SDK."
         }
       ],
-      "next": "Verify current HEAD push CI for exact task detail, association and scope approval panel. Fix failures; implement locally confirmed full scope revision, acceptance and orphan reconciliation controls, and end-to-end management tests before P4 acceptance.",
+      "next": "Verify CI 49332283852 for task detail/association/approval and current HEAD CI for revision/acceptance/reconciliation controls. Fix failures before auditing remaining governance acceptance and adding end-to-end management tests including actual configured bridge. Do not accept until all P4 governance checks pass.",
       "remaining": [
         "Initial migration, revisions, opt-in, association and trusted scope approval CI passed (49252862020, 49262872925, 49263263122, 49263461976, 49263802608).",
         "Governed reservation admission, terminal correlation, partial-write/dependency tests and configured SDK governed reuse/scope envelope passed CI 49274013497 and 49283970053 (8/8 each).",
@@ -397,7 +397,8 @@
         "Acceptance CI 49306484707 failed the fixture's unrelated blocker bindTurn call; corrected exact thread/turn test call, new CI pending.",
         "Trusted settled task acceptance CI 49306735042 passed 8/8. Legacy production MCP/CLI/skill removal and independent opt-in panel/SDK contract implemented; new CI pending. Task intake/list, association, approval, acceptance and recovery controls remain open.",
         "Legacy surface/toggle CI 49319198510 was running when bounded task summaries and exact locally confirmed plan intake were added. New CI pending. Revision/details, association, approval, acceptance and recovery UI still open.",
-        "Task detail projection, association/handoff and exact scope approval controls implemented with local confirmation and SDK tests; hosted CI pending. Revision, acceptance, orphan recovery and complete management workflow remain open."
+        "Task detail projection, association/handoff and exact scope approval controls implemented with local confirmation and SDK tests; hosted CI pending. Revision, acceptance, orphan recovery and complete management workflow remain open.",
+        "Revision with full snapshot CAS, exact acceptance and orphan reconciliation panel controls implemented; hosted CI pending for both panel increments. Need review/repair CI, full workflow checks including actual configured bridge, handoff/archival and remaining P4 acceptance conditions."
       ]
     },
     {

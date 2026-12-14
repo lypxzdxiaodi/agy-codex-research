@@ -15,6 +15,7 @@ LABELS = {
     "governance-list": ("Show task summaries", "View bounded summaries of this project. Data may be visible to the model or host logs.", "view-tasks"),
     "governance-detail": ("Show current task detail", "View the exact current task brief and selected conversation checkpoint. Data may be visible to the model or host logs.", "view-task-detail"),
     "governance-plan": ("Register plan only", "Register this exact planned scope. No association, approval, execution or acceptance.", "register-task"),
+    "governance-revise": ("Revise scope only", "Review both scopes. This revises an undispatched task only, supersedes prior approval, and does not start work.", "revise-task-scope"),
     "governance-link": ("Associate this task", "Associate this exact task and conversation. Notes are declarations, not verified execution evidence. No thread transfer or execution approval.", "link-task"),
     "governance-approve-task": ("Approve exact task scope", "Approve this exact task scope and association only. No task is started, no command is approved, and no results are accepted.", "approve-task-scope"),
     "governance-orphan-cancel": ("Writers stopped - cancel intent", "Cancel this orphan intent only after personally verifying all descendant and external writers stopped. No process is stopped, no terminal result is inferred.", "cancel-orphan"),

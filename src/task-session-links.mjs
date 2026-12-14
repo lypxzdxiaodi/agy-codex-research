@@ -123,6 +123,32 @@ export class TaskSessionLinks {
       return {conversationId,policyRevision,taskId:t.id,taskRevision:t.governance.revision,linkCount:0,status:t.status};
     }));
   }
+  async reviseTask(args,signal) {
+    const fields=['goal','scope','checks','outOfScope','allowedOperations','stopConditions','reason'];
+    if(!exact(args,['conversationId','policyRevision','taskId','taskRevision','linkCount','dependsOn',...fields])||
+      typeof args.conversationId!=='string'||!uuid.test(args.conversationId)||
+      !revision(args.policyRevision)||!revision(args.taskId)||args.taskId===0||
+      !revision(args.taskRevision)||args.taskRevision===0||!revision(args.linkCount)||
+      !fields.every(k=>text(args[k]))||!Array.isArray(args.dependsOn)||args.dependsOn.length>200||
+      args.dependsOn.some(n=>!Number.isSafeInteger(n)||n<=0||n===args.taskId)||
+      new Set(args.dependsOn).size!==args.dependsOn.length)fail();
+    const {conversationId,policyRevision,taskId,taskRevision,linkCount}=args;
+    const brief={dependsOn:[...args.dependsOn],...Object.fromEntries(fields.map(k=>[k,args[k].trim()]))};
+    const p=this.policy.read(conversationId),w=this.#workspace(p,policyRevision,null);
+    const state=this.store.status(w.root),before=this.store.task(state,taskId),g=before.governance;
+    if(state.root!==w.root||!['planned','approved'].includes(before.status)||before.dispatch||before.thread_id||g.runtime||
+      (g.sessionLinks?.length??0)!==linkCount||brief.dependsOn.some(id=>!state.tasks.some(t=>t.id===id)))fail();
+    requireRevision(before,taskRevision);
+    const prompt={kind:'governance-revise',conversationId,policyRevision,workspace:w.root,taskId,taskRevision,linkCount,
+      previous:{goal:before.goal,scope:before.scope,checks:before.checks,intake:g.intake??null,dependsOn:g.dependsOn},
+      revised:brief,scope:'Replace only this undispatched task scope. Preserve task ID and history; invalidate prior approval and require a fresh association and approval for the new revision. No execution or acceptance.'};
+    if(Buffer.byteLength(JSON.stringify(prompt))>32768)fail();
+    return this.#confirm(prompt,'revise-task-scope',signal,()=>this.policy.withReadLock(conversationId,current=>{
+      if(!isDeepStrictEqual(w,this.#workspace(current,policyRevision,null)))fail();
+      const t=this.store.revise(w.root,taskId,taskRevision,brief,{root:w.root,task:before});
+      return {conversationId,policyRevision,taskId,taskRevision:t.governance.revision,linkCount,status:t.status};
+    }));
+  }
   #workspace(p,policyRevision,threadId) {
     if(!p.observed||p.governanceEnabled!==true||p.revision!==policyRevision||!p.cwd)fail();
     const w=workspaceFor(p.cwd,p.cwd);

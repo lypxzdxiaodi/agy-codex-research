@@ -12,6 +12,8 @@ const linkFields=['checkpoint','evidence','remaining'];
 let taskDetail=null;
 const selectedTask=()=>taskSnapshot?.tasks.find(t=>String(t.taskId)===taskChoice.value);
 const taskFields = ['goal','scope','checks','outOfScope','allowedOperations','stopConditions'];
+const reviseFields=['deps',...taskFields,'reason'];
+const reviseInputs=reviseFields.map(k=>el('revise-'+k)),reviseButton=el('revise-task'),evaluation=el('accept-evaluation'),acceptButton=el('accept-task'),orphanButton=el('cancel-orphan');
 const planInputs = ['lane','mode','deps',...taskFields].map(k=>el('task-'+k));
 let connected = false, busy = false, sessions = [], options = [], taskSnapshot = null;
 const chosenModel = () => options.find(m => m.model === model.value);
@@ -45,6 +47,11 @@ function render() {
   for(const k of linkFields)el('link-'+k).disabled=!canLink;
   linkButton.disabled=!canLink;
   approveButton.disabled=!(canLink&&taskDetail.status==='planned'&&taskDetail.association==='selected'&&taskDetail.link?.taskRevision===taskDetail.taskRevision&&taskDetail.intake);
+  for(const input of reviseInputs)input.disabled=!canLink;
+  reviseButton.disabled=!canLink;
+  const canAccept=current&&taskDetail.status==='completed'&&taskDetail.runtime?.terminal?.status==='completed';
+  evaluation.disabled=!canAccept;acceptButton.disabled=!canAccept;
+  orphanButton.disabled=!(current&&taskDetail.status==='dispatching'&&taskDetail.runtime&&!taskDetail.runtime.checkpoint&&!taskDetail.runtime.terminal&&!taskDetail.runtime.orphanCancelled);
   details.textContent = s ? [
     'Conversation: ' + s.conversationId, 'Workspace: ' + (s.cwd ?? '(none)'),
     'Mode: ' + s.mode, 'Revision: ' + s.revision,
@@ -78,6 +85,8 @@ function clearTaskDetail(){
   taskDetail=null;taskBrief.textContent='';
   linkThread.replaceChildren(new Option('Choose explicitly',''));
   for(const k of linkFields)el('link-'+k).value='';
+  for(const input of reviseInputs)input.value='';
+  evaluation.value='';
 }
 function clearTasks() {
   clearTaskDetail();taskChoice.replaceChildren(new Option('Choose a task',''));
@@ -141,6 +150,8 @@ detailButton.addEventListener('click',()=>{
     if(Object.keys(args).some(k=>d[k]!==args[k]))throw Error('Unexpected detail');
     taskDetail=d;
     taskBrief.textContent=JSON.stringify(d,null,2);
+    el('revise-deps').value=d.dependsOn.join(', ');
+    for(const k of taskFields)el('revise-'+k).value=d[k]??d.intake?.[k]??'';
     linkThread.append(new Option('Fresh thread (no existing binding)','fresh'));
     if(d.mode==='write')for(const id of chosen()?.ownedThreadIds??[])linkThread.append(new Option(id,'owned:'+id));
     notice.textContent='Current task detail loaded. No task has been approved or started.';
@@ -167,6 +178,40 @@ approveButton.addEventListener('click',()=>{
     const result=await request('panel_approve_task',args);
     if(result.taskId!==args.taskId||result.approval?.source!=='local-confirmed-governance'||result.approval.conversationId!==args.conversationId||result.approval.revision!==args.taskRevision||result.approval.linkCount!==args.linkCount)throw Error('Unexpected approval');
     clearTasks();notice.textContent='Exact task scope approved. No task was started. Reload task summaries.';
+  });
+});
+reviseButton.addEventListener('click',()=>{
+  const args=taskSelection(),d=taskDetail;
+  if(!args||!d||Object.keys(args).some(k=>d[k]!==args[k]))return;
+  const raw=el('revise-deps').value.trim(),parts=raw?raw.split(',').map(x=>x.trim()):[],dependsOn=parts.map(Number);
+  const fields=[...taskFields,'reason'],brief=Object.fromEntries(fields.map(k=>[k,el('revise-'+k).value.trim()]));
+  if(parts.some((x,i)=>!/^\d+$/.test(x)||!Number.isSafeInteger(dependsOn[i])||dependsOn[i]<=0)||fields.some(k=>!brief[k])){
+    notice.textContent='Complete the revised scope and use positive integer prerequisite IDs.';return;
+  }
+  return act(async()=>{
+    const result=await request('panel_revise_task',{...args,dependsOn,...brief});
+    if(result.taskId!==args.taskId||result.taskRevision!==args.taskRevision+1||result.linkCount!==args.linkCount||result.status!=='planned')throw Error('Unexpected revision');
+    clearTasks();notice.textContent='Scope revised. Prior approval is invalid. Reload summaries, associate and approve the new revision.';
+  });
+});
+acceptButton.addEventListener('click',()=>{
+  const args=taskSelection(),d=taskDetail,r=d?.runtime;
+  if(!args||!d||Object.keys(args).some(k=>d[k]!==args[k])||d.status!=='completed'||r?.terminal?.status!=='completed')return;
+  const reviewed=evaluation.value.trim();
+  if(!reviewed){notice.textContent='Enter your own evaluation of all required checks.';return;}
+  return act(async()=>{
+    const result=await request('panel_accept_task',{...args,reservationId:r.reservationId,threadId:r.terminal.threadId,turnId:r.terminal.turnId,evaluation:reviewed});
+    if(result.taskId!==args.taskId||result.taskRevision!==args.taskRevision||result.reservationId!==r.reservationId||result.status!=='accepted')throw Error('Unexpected acceptance');
+    clearTasks();notice.textContent='Human evaluation recorded. Reload task summaries.';
+  });
+});
+orphanButton.addEventListener('click',()=>{
+  const args=taskSelection(),d=taskDetail,r=d?.runtime;
+  if(!args||!d||Object.keys(args).some(k=>d[k]!==args[k])||d.status!=='dispatching'||!r||r.checkpoint||r.terminal||r.orphanCancelled)return;
+  return act(async()=>{
+    const result=await request('panel_cancel_orphan',{...args,reservationId:r.reservationId});
+    if(result.taskId!==args.taskId||result.reservationId!==r.reservationId||result.status!=='cancelled')throw Error('Unexpected reconciliation');
+    clearTasks();notice.textContent='Orphan intent cancelled. No terminal result or acceptance inferred. Reload summaries.';
   });
 });
 planTask.addEventListener('click',()=>{

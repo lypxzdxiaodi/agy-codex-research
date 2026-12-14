@@ -37,6 +37,24 @@ select{width:100%;padding:8px}button{padding:8px 12px;margin:6px 6px 6px 0;curso
 <button id="link-task" disabled>Associate with local confirmation</button>
 </details>
 <button id="approve-task" disabled>Approve exact task scope with local confirmation</button>
+<details><summary>Revise selected undispatched task scope</summary>
+<p>Load exact task detail to populate the fields. Revision preserves task ID and history but requires fresh association and approval.</p>
+<label for="revise-deps">Prerequisite IDs (comma separated)</label><input id="revise-deps" disabled>
+<label for="revise-goal">Goal</label><textarea id="revise-goal" maxlength="4000" disabled></textarea>
+<label for="revise-scope">In scope</label><textarea id="revise-scope" maxlength="4000" disabled></textarea>
+<label for="revise-checks">Acceptance checks</label><textarea id="revise-checks" maxlength="4000" disabled></textarea>
+<label for="revise-outOfScope">Out of scope</label><textarea id="revise-outOfScope" maxlength="4000" disabled></textarea>
+<label for="revise-allowedOperations">Allowed operations</label><textarea id="revise-allowedOperations" maxlength="4000" disabled></textarea>
+<label for="revise-stopConditions">Stop conditions</label><textarea id="revise-stopConditions" maxlength="4000" disabled></textarea>
+<label for="revise-reason">Reason for scope change</label><textarea id="revise-reason" maxlength="4000" disabled></textarea>
+<button id="revise-task" disabled>Revise scope with local confirmation</button>
+</details>
+<details><summary>Evaluate or reconcile existing execution</summary>
+<p>Available for exact selected-conversation runtime evidence even after disabling governance. Terminal status does not prove tests passed. An orphan cancellation requires personally verifying all external writers stopped; it never releases a real reservation.</p>
+<label for="accept-evaluation">Human evaluation of all approved acceptance checks and actual evidence</label><textarea id="accept-evaluation" maxlength="4000" disabled></textarea>
+<button id="accept-task" disabled>Confirm evaluated result</button>
+<button id="cancel-orphan" disabled>Inspect and cancel orphan intent</button>
+</details>
 <details><summary>Register a new task (planning only)</summary>
 <p>First load task summaries. Complete every scope field. This does not approve or start work.</p>
 <label for="task-lane">Lane label</label><input id="task-lane" maxlength="64" disabled>

@@ -3,6 +3,7 @@ import path from 'node:path';
 import os from 'node:os';
 import {createHash,randomUUID} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
+import {isDeepStrictEqual} from 'node:util';
 import { taskGovernance, validateTaskLedger, migrateTaskLedger, requireDependencies, scopeIntake, requireRevision } from './task-ledger-v2.mjs';
 const fail = msg => { throw new Error(msg); };
 const str = (x,n,max=20000) => typeof x==='string' && x.trim() && x.length<=max ? x.trim() : fail(`Invalid ${n}`);
@@ -55,9 +56,10 @@ export class Store {
   // Scope changes are deliberately limited to work not yet dispatched.
   // Previously executed work needs reconciliation and a distinct follow-up
   // task; never clear existing execution evidence to make it dispatchable.
-  revise(cwd,id,expected,p){
+  revise(cwd,id,expected,p,snapshot=null){
     return this.transaction(cwd,s=>{
       const t=this.task(s,id),g=t.governance;
+      if(snapshot!==null&&(s.root!==snapshot.root||!isDeepStrictEqual(t,snapshot.task)))fail('Stale task scope snapshot');
       if(expected===undefined)fail('Explicit expected revision required');
       requireRevision(t,expected);
       if(!['planned','approved'].includes(t.status)||t.dispatch||t.thread_id)fail('Cannot revise a task after dispatch; reconcile and register a follow-up');

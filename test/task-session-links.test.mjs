@@ -500,3 +500,35 @@ test('exact task detail is locally confirmed, revision-bound and excludes other 
  });
  await assert.rejects(race.taskDetail(args));
 });
+
+test('confirmed scope revision is exact, rejects association and policy races, and requires a fresh link and approval',async t=>{
+ const {policy,reservations,store,links,root}=fixture(t);
+ await links.setEnabled({conversationId:a,policyRevision:0,enabled:true});
+ await links.link(request(a,1));
+ const selection={conversationId:a,policyRevision:1,taskId:1,taskRevision:1,linkCount:1};
+ await links.approve(selection);
+ const brief={goal:'Revised',scope:'model',checks:'unit',outOfScope:'other',allowedOperations:'edit',stopConditions:'fail',reason:'changed',dependsOn:[]};
+ const args={...selection,...brief};
+ const revise=new TaskSessionLinks(policy,reservations,store,async()=>({decision:'revise-task-scope'}));
+ await assert.rejects(revise.reviseTask({...args,approved:true}));
+ await assert.rejects(revise.reviseTask({...args,dependsOn:[1]}));
+ await assert.rejects(new TaskSessionLinks(policy,reservations,store,async()=>({decision:'cancel'})).reviseTask(args));
+ const race=new TaskSessionLinks(policy,reservations,store,async()=>{
+   await links.link(request(a,1,{linkCount:1}));return {decision:'revise-task-scope'};
+ });
+ await assert.rejects(race.reviseTask(args));
+ const raced={...args,linkCount:2};
+ const modeRace=new TaskSessionLinks(policy,reservations,store,async()=>{
+   policy.setMode(a,'hybrid',1);return {decision:'revise-task-scope'};
+ });
+ await assert.rejects(modeRace.reviseTask(raced));
+ await links.approve({...selection,policyRevision:2,linkCount:2});
+ const result=await revise.reviseTask({...raced,policyRevision:2});
+ assert.equal(result.taskRevision,2);assert.equal(result.status,'planned');
+ const task=store.status(root).tasks[0];assert.equal(task.governance.approval,null);
+ assert.equal(task.governance.revisions[0].approval.source,'local-confirmed-governance');
+ await assert.rejects(links.approve({...selection,policyRevision:2,taskRevision:2,linkCount:2}));
+ await links.link(request(a,2,{taskRevision:2,linkCount:2}));
+ await links.approve({...selection,policyRevision:2,taskRevision:2,linkCount:3});
+ assert.equal(store.status(root).tasks[0].status,'approved');
+});
