@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "activeTask": "AGY-003",
+  "activeTask": "AGY-004",
   "tasks": [
     {
       "id": "AGY-001",
@@ -208,7 +208,7 @@
       "id": "AGY-003",
       "kind": "feature",
       "milestone": "P3",
-      "status": "active",
+      "status": "accepted",
       "dependsOn": [
         "AGY-002"
       ],
@@ -273,26 +273,35 @@
           "run": 49252017660,
           "result": "success",
           "scope": "All eight hosted jobs passed, including macOS actual assembled panel SDK after canonical fake cwd correction. No real desktop."
+        },
+        {
+          "commit": "0963fc864eafcb1e4a1b4f65971c7cb0cb560bcf",
+          "run": 49252395776,
+          "result": "success",
+          "scope": "All eight jobs passed; Linux Node 22 root 87/87 including opt-in POSIX process-boundary presenter test, both assembled SDK integrations passed. P3 offline criteria satisfied; no actual GUI, Tk desktop, host or inference test."
         }
       ],
-      "next": "Verify hosted CI for opt-in POSIX presenter and its protocol tests; inspect production assembly, supported-client prerequisites and P3 offline gates. If all pass, accept P3 and activate AGY-004 in the same register update.",
+      "next": null,
       "remaining": [
-        "Canonical-cwd status CI 49252017660 passed all eight jobs. Owned status offline gate passed.",
-        "Opt-in Linux/macOS Python 3 + Tk local presenter wired to production panel and guarded bridge, with process-boundary negative tests awaiting CI. No real Windows/Tk GUI or host evidence; unconfigured POSIX and unavailable/headless GUI fail closed.",
-        "Final reproducible dependency lock, build packaging, install/update/rollback remain later gates."
+        "P5 real desktop: Windows and optional POSIX GUI interaction, actual host session receipt propagation/visibility and local environment; no real inference or live status claim.",
+        "P4/P5 packaging, lock and install/update/rollback later."
       ]
     },
     {
       "id": "AGY-004",
       "kind": "feature",
       "milestone": "P4",
-      "status": "pending",
+      "status": "active",
       "dependsOn": [
         "AGY-003"
       ],
       "scope": "Optional task governance with ordered dependencies, task registration, scoped review gates and handoff records.",
       "evidence": [],
-      "next": "Implement the versioned local task register and dependency/gate enforcement specified in docs/TASK_GOVERNANCE.md, with migration and negative tests."
+      "next": "Verify CI for v2 Store migration, revision records and dependency gate. Then add full scope intake/revision changes, actual session/owned-thread handoff, trusted local authorization and optional governance UI; integrate guarded execution without model/effort override or ledger bypass.",
+      "remaining": [
+        "Initial v2 Store migration and exact-byte legacy backup, dependency graph validation, revision-bound approval/acceptance and archive outcome implemented; hosted CI pending. Existing MCP tool surface remains legacy; not final runtime enforcement.",
+        "Need revisioned scope intake, explicit opt-in, actual session/thread association and checkpoint/evidence, independent native/hybrid support, guarded dispatch and UI. Legacy profiles and model-supplied records are not trusted execution evidence."
+      ]
     },
     {
       "id": "AGY-005",

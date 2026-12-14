@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.2.0-dev
+- Accept P3 offline on CI 49252395776 (8/8); activate AGY-004 and add v2 Store migration/backup, current-revision approval/acceptance and ordered dependency gate. Runtime governance incomplete; CI pending.
 - Verify canonical-cwd status CI 49252017660 (8/8); wire opt-in POSIX Python/Tk local consent presenter to guarded bridge and panel, with fail-closed process tests. No desktop claim; CI pending.
 - Record owned-status CI 49242929917 failure (macOS panel fixture); correct fake thread/read canonical cwd and assert exact reserved path. No production authorization change; new CI pending.
 - Verify strict dispatch CI 49242369516 and model picker CI 49242591602 (both 8/8). Add locally confirmed advisory owned-thread status, read-only isolated diagnostic connection, picker and MCP fixture. New CI pending; no live process or desktop claim.

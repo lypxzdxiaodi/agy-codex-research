@@ -1,0 +1,72 @@
+// Local task schema, dependency and revision gates. Historical v1 approval
+// and acceptance are not authorization under the v2 criteria.
+const fail = () => { throw Error('Invalid task ledger schema or dependencies'); };
+const positive = n => Number.isSafeInteger(n) && n > 0;
+const object = x => x !== null && typeof x === 'object' && !Array.isArray(x);
+const statuses = new Set(['planned','approved','dispatching','running','uncertain','completed','failed','accepted','cancelled','archived']);
+const revisionRecord = x => x === null || (object(x) && positive(x.revision) && typeof x.at === 'string');
+export function taskGovernance(dependsOn = [], legacy = false) {
+  if (!Array.isArray(dependsOn) || dependsOn.some(x => !positive(x)) || new Set(dependsOn).size !== dependsOn.length) fail();
+  return { revision: 1, dependsOn: [...dependsOn], approval: null, acceptance: null, archivedFrom: null, legacy };
+}
+export function validateTaskLedger(s, root) {
+  if (!object(s) || s.version !== 2 || s.root !== root || !Number.isSafeInteger(s.sequence) || s.sequence < 0 ||
+      !object(s.lanes) || !Array.isArray(s.tasks)) fail();
+  const ids = new Map();
+  for (const t of s.tasks) {
+    const g = t?.governance;
+    if (!object(t) || !positive(t.id) || t.id > s.sequence || ids.has(t.id) ||
+        !statuses.has(t.status) || !Array.isArray(t.events) ||
+        !object(g) || !positive(g.revision) || typeof g.legacy !== 'boolean' ||
+        !revisionRecord(g.approval) || !revisionRecord(g.acceptance) ||
+        (g.approval && g.approval.revision > g.revision) ||
+        (g.acceptance && g.acceptance.revision > g.revision) ||
+        !(g.archivedFrom === null || ['accepted','failed','cancelled'].includes(g.archivedFrom)) ||
+        !Array.isArray(g.dependsOn) || g.dependsOn.some(x => !positive(x)) ||
+        new Set(g.dependsOn).size !== g.dependsOn.length) fail();
+    ids.set(t.id,t);
+  }
+  // Existing tasks can be referenced, not fabricated. Iterative graph walk
+  // avoids recursion overflow on a damaged or unusually large local ledger.
+  const indegree = new Map(), successors = new Map();
+  for (const t of s.tasks) {
+    indegree.set(t.id,t.governance.dependsOn.length);
+    for (const id of t.governance.dependsOn) {
+      if (!ids.has(id) || id === t.id) fail();
+      if (!successors.has(id)) successors.set(id,[]);
+      successors.get(id).push(t.id);
+    }
+  }
+  const ready = [...indegree].filter(([,n])=>n===0).map(([id])=>id);
+  for (let i=0;i<ready.length;i++) for (const next of successors.get(ready[i])??[]) {
+    const n=indegree.get(next)-1; indegree.set(next,n);
+    if (n===0) ready.push(next);
+  }
+  if (ready.length !== ids.size) fail();
+  return s;
+}
+export function migrateTaskLedger(v1, root) {
+  if (!object(v1) || v1.version !== 1 || v1.root !== root || !Array.isArray(v1.tasks)) fail();
+  const s = structuredClone(v1);
+  s.version = 2;
+  for (const t of s.tasks) {
+    if (!object(t) || Object.hasOwn(t,'governance')) fail();
+    t.governance = taskGovernance([],true);
+    // Preserve the old events, outcome, thread IDs, dispatch and evidence
+    // exactly. Never infer a v2 approval or acceptance from those events.
+    if (t.status === 'archived') {
+      const prior=t.events?.at(-2)?.status;
+      if (['accepted','failed','cancelled'].includes(prior)) t.governance.archivedFrom=prior;
+    }
+  }
+  return validateTaskLedger(s,root);
+}
+export function acceptedDependency(t) {
+  return Boolean(t && (t.status==='accepted' || (t.status==='archived' && t.governance.archivedFrom==='accepted')) &&
+    t.governance.acceptance?.revision===t.governance.revision &&
+    t.governance.approval?.revision===t.governance.revision);
+}
+export function requireDependencies(s,t) {
+  if (t.governance.dependsOn.some(id => !acceptedDependency(s.tasks.find(x=>x.id===id))))
+    throw Error('Task dependencies must be accepted at their current scope revision');
+}
