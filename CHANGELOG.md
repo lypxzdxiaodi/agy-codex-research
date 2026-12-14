@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.3.0-preview.1 — first testable candidate (2026-12-14)
+- Accept offline AGY-005 packaging and AGY-006 delivery on exact source 699e59d2ef5ed7d725543113daefa9ae81fc1003, CI 49395425540 (12/12), artifact 16811075748. Real desktop smoke and inference remain unverified; see docs/INSTALL_PREVIEW.md. Freeze this artifact for user testing.
+
 ## 0.2.0-dev
 - Accept P3 offline on CI 49252395776 (8/8); activate AGY-004 and add v2 Store migration/backup, current-revision approval/acceptance and ordered dependency gate. Runtime governance incomplete; CI pending.
 - Verify canonical-cwd status CI 49252017660 (8/8); wire opt-in POSIX Python/Tk local consent presenter to guarded bridge and panel, with fail-closed process tests. No desktop claim; CI pending.

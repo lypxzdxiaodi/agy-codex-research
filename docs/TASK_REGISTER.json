@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "activeTask": "AGY-005",
+  "activeTask": null,
   "tasks": [
     {
       "id": "AGY-001",
@@ -439,7 +439,7 @@
       "id": "AGY-005",
       "kind": "release",
       "milestone": "P4",
-      "status": "active",
+      "status": "accepted",
       "dependsOn": [
         "AGY-004"
       ],
@@ -486,26 +486,40 @@
           "run": 49395188958,
           "result": "partial-failure",
           "scope": "preview-package job 152029735806 passed: two byte-identical ZIPs, internal SHA-256 e55e3a10c6d3d3b68ca64410c9f0100b270e9b3108f4d2539d74c1f2ccb494cc, artifact 16810256866. Linux and macOS extracted candidate reached actual configured bridge and correctly threw SDK MCP error -32000 for missing receipt; fixture expected result.isError. Not accepted; remaining jobs still running."
+        },
+        {
+          "commit": "699e59d2ef5ed7d725543113daefa9ae81fc1003",
+          "run": 49395425540,
+          "result": "success",
+          "scope": "All 12 hosted jobs passed; exact artifact 16811075748, deterministic internal ZIP SHA-256 9997ebc086de04620cbc59da52dc2d21349a109e7d7f924bec9ee96260668260. Windows/macOS/Linux exact artifact verified, pinned npm preparation and production audits clean, installed bridge/panel initialized, registered native hook denial and raw no-receipt denial, update/rollback/uninstall passed. Windows native Codex 0.177.4 handshake and child exit verified. No desktop or inference."
         }
       ],
-      "next": "Review latest candidate CI including all 12 jobs and actual artifact extraction/install on all three OSes. Confirm no-receipt SDK denial and observed native hook denial, both installed servers and lifecycle. If successful audit exact artifact, remaining P4 gates, and advance AGY-005 to accepted / AGY-006 active. No desktop claim.",
+      "next": null,
       "remaining": [
-        "Canonical installer fix CI 49394872141 all eight successful.",
-        "First versioned candidate deterministic ZIP verified but installed fixture failed on correct thrown SDK denial; fix assertion, add installed native hook test and manual host smoke. Latest candidate CI pending.",
-        "Exact release artifact and all 12 jobs must pass before acceptance; actual host and model tests remain explicitly user-side."
+        "Real desktop discovery, GUI confirmation, actual hook receipt propagation, real model and remote SSH behavior remain user-side smoke requirements; not part of offline acceptance."
       ]
     },
     {
       "id": "AGY-006",
       "kind": "release",
       "milestone": "P5",
-      "status": "pending",
+      "status": "accepted",
       "dependsOn": [
         "AGY-005"
       ],
       "scope": "Preview delivery with artifact and evidence; real desktop smoke test explicitly outstanding until user verifies.",
-      "evidence": [],
-      "next": "Verify exact candidate commit, CI, package and smoke-test instructions; deliver once, then stop automation."
+      "evidence": [
+        {
+          "commit": "699e59d2ef5ed7d725543113daefa9ae81fc1003",
+          "run": 49395425540,
+          "result": "success",
+          "scope": "Reviewed exact candidate build and artifact metadata, all 12 job conclusions and package/three installed-platform/Windows native/Ubuntu assembled logs; bundled README contains preparation, installation, rollback and six-step manual host smoke. Approved only for first user-side test; no desktop or inference claim."
+        }
+      ],
+      "next": null,
+      "remaining": [
+        "User-side Windows/Antigravity smoke test before production use; actual desktop and inference unverified. Stop automated development at this exact candidate; resume only upon user feedback."
+      ]
     }
   ]
 }
