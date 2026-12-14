@@ -9,12 +9,15 @@ import { spawn, spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { SessionPolicy } from './session-policy.mjs';
 import { WorkspaceReservations } from './workspace-reservations.mjs';
+import { Store } from './store.mjs';
+import { TaskSessionLinks } from './task-session-links.mjs';
 
 test('configured bridge and hook subprocess enforce native/hybrid and owned dispatch', {timeout: 30000}, async t => {
   const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'agy-configured-')));
   const cwd = path.join(base, 'work'); fs.mkdirSync(cwd);
   const state = path.join(base, 'state'), root = process.cwd();
-  const policy = new SessionPolicy(state), reservations = new WorkspaceReservations(policy);
+  const taskHome = path.join(base, 'tasks');
+  const policy = new SessionPolicy(state), store = new Store(taskHome), reservations = new WorkspaceReservations(policy, store);
   const A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
   const cfg = JSON.parse(fs.readFileSync('mcp_config.json')).mcpServers.bridge;
   const hooks = JSON.parse(fs.readFileSync('hooks.json'))['research-session'];
@@ -25,9 +28,12 @@ test('configured bridge and hook subprocess enforce native/hybrid and owned disp
   const fakeSource = fs.readFileSync('test/fake-codex.mjs', 'utf8');
   const anchor = "data: [{ id: 'fake-model', displayName: 'Fake'";
   assert.equal(fakeSource.split(anchor).length, 2);
-  fs.writeFileSync(fake, fakeSource.replace(anchor, "data: [{ id: 'fake-model', model: 'fake-model', displayName: 'Fake'"), { mode: 0o755 });
-  const env = {...process.env, ...cfg.env, AGY_RESEARCH_SESSION_HOME: state,
-    CODEX_BIN: fake, CODEX_WAIT_SECONDS: '2', CODEX_RPC_TIMEOUT_MS: '5000'};
+  const echoAnchor = "if (text.startsWith('echo ')) {";
+  assert.equal(fakeSource.split(echoAnchor).length, 2);
+  fs.writeFileSync(fake, fakeSource.replace(anchor, "data: [{ id: 'fake-model', model: 'fake-model', displayName: 'Fake'")
+    .replace(echoAnchor, "if (text.startsWith('AGY governed task:')) { message(threadId, turnId, JSON.stringify({text, sandbox: sandboxes.get(threadId)})); complete(threadId, turnId); } else " + echoAnchor), { mode: 0o755 });
+  const env = {...process.env, ...cfg.env, AGY_RESEARCH_SESSION_HOME: state, AGY_RESEARCH_HOME: taskHome,
+    CODEX_BIN: fake, CODEX_SANDBOX: 'workspace-write', CODEX_APPROVAL: 'on-request', CODEX_WAIT_SECONDS: '2', CODEX_RPC_TIMEOUT_MS: '5000'};
   const child = spawn(process.execPath, cfg.args.map(x=>x.replace('${PLUGIN_ROOT}',root)), {cwd:root,env});
   const pending = new Map(); let seq = 0;
   let stderr = ''; child.stderr.setEncoding('utf8'); child.stderr.on('data', s=>{stderr += s;});
@@ -113,4 +119,44 @@ test('configured bridge and hook subprocess enforce native/hybrid and owned disp
   assert.equal(continued.thread_id,tid);assert.equal(continued.status,'completed');
   assert.equal(reservations.read().active.length,0);
   assert.equal(reservations.read().owners.length,1);
+
+  // Actual configured SDK and bridge; only the local presenter and App Server
+  // are fixtures. The latter echoes the received wire prompt and sandbox.
+  assert.ok(tools.codex_run.inputSchema.properties.agy_task);
+  const links = new TaskSessionLinks(policy,reservations,store,async p=>({decision:
+    p.kind==='governance-opt-in'?'change-governance':p.kind==='governance-link'?'link-task':'approve-task-scope'}));
+  const selector = {taskId:1,taskRevision:1,linkCount:1};
+  const rev = ()=>policy.read(A).revision;
+  const dispatch = async (input,lazy=false)=>{
+    const decision=issue(A,'codex_run',input,lazy);
+    assert.equal(decision.decision,'allow');
+    return call('codex_run',lazy?decision.overwrite.Arguments:{...input,...decision.overwrite});
+  };
+  const taskScope={goal:'Implement fixture',scope:'model only',checks:'unit tests',
+    outOfScope:'other files',allowedOperations:'edit model',stopConditions:'failed tests'};
+  store.plan(cwd,'main',taskScope);
+  await links.setEnabled({conversationId:A,policyRevision:rev(),enabled:true});
+  await links.link({conversationId:A,policyRevision:rev(),taskId:1,taskRevision:1,linkCount:0,
+    threadId:tid,checkpoint:'plan',evidence:'none',remaining:'checks'});
+  const governed={thread_id:tid,prompt:'requested fixture work',sandbox:'workspace-write',wait_seconds:2,agy_task:selector};
+  denied(await dispatch(governed));
+  await links.approve({conversationId:A,policyRevision:rev(),...selector});
+  denied(await dispatch({...governed,agy_task:{...selector,linkCount:2}}));
+  denied(await dispatch({...governed,agy_task:{...selector,unknown:1}}));
+  denied(await dispatch({...governed,sandbox:'read-only'}));
+  const {agy_task,...missing}=governed;
+  denied(await dispatch(missing));
+  assert.equal(store.status(cwd).tasks[0].status,'approved');
+  assert.equal(reservations.read().active.length,0);
+  const result=ok(await dispatch(governed,true));
+  assert.equal(result.status,'completed');assert.equal(result.thread_id,tid);
+  const wire=JSON.parse(result.latest_message), envelope=JSON.parse(wire.text.slice(wire.text.indexOf('\n')+1));
+  assert.equal(wire.sandbox,'workspace-write');
+  assert.deepEqual(envelope,{approvedScope:{...selector,mode:'write',...taskScope,dependsOn:[]},requestedWork:governed.prompt});
+  const finished=store.status(cwd).tasks[0];
+  assert.equal(finished.status,'completed');
+  assert.deepEqual(finished.governance.runtime.terminal,{threadId:tid,turnId:result.turn_id,status:'completed'});
+  assert.equal(finished.governance.acceptance,null);
+  denied(await dispatch(governed));
+  assert.equal(reservations.read().active.length,0);
 });

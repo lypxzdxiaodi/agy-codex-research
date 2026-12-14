@@ -69,3 +69,5 @@
 - Bind optional governed dispatch to explicit locally approved task/revision/association, exact reservation and trusted terminal evidence; prevent legacy record/cancel or governed steering from bypassing the lifecycle. No UI activation yet; CI pending.
 
 - Preserve the previous ungoverned reserve call shape and add cross-store admission/release failure injection and unaccepted dependency tests after CI 49273731395.
+
+- AGY-004: propagate exact approved scope from the admitted Store into the actual Codex turn prompt; verify selected thread sandbox and add configured actual SDK governed reuse/rejection coverage. CI pending.

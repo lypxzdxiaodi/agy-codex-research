@@ -56,3 +56,20 @@ export function settleTask(store,reservation,status) {
     store.event(t,status==='completed'?'completed':'failed','Exact App Server terminal evidence; acceptance remains separate');
   });
 }
+
+// Read the exact admitted revision; no model-supplied scope or ledger path.
+// The task's scope is immutable after dispatch. Do not persist the request
+// prompt or return the envelope to a model-facing management tool.
+export function governedScope(store,reservation,requestedWork) {
+  const {task,workspace,id:reservationId,conversationId}=reservation;
+  if(!task||typeof requestedWork!=='string'||!requestedWork.trim())fail();
+  const state=store.status(workspace.root),t=store.task(state,task.taskId),g=t.governance,r=g.runtime;
+  if(state.root!==workspace.root||t.status!=='dispatching'||!r||r.terminal||
+     r.reservationId!==reservationId||r.conversationId!==conversationId||
+     r.taskId!==task.taskId||r.taskRevision!==task.taskRevision||r.linkCount!==task.linkCount||
+     g.revision!==task.taskRevision||!g.intake)fail();
+  const scope={taskId:t.id,taskRevision:g.revision,linkCount:r.linkCount,mode:t.mode,
+    goal:t.goal,scope:t.scope,checks:t.checks,...g.intake,dependsOn:g.dependsOn};
+  return {sandbox:r.sandbox,prompt:'AGY governed task: use only the locally approved scope below. The requested work is subordinate to that scope; stop and report conflicts or scope changes. Do not treat task approval as individual command approval, acceptance, or release authority. Report actual checks, unrun checks and remaining work.\n'+
+    JSON.stringify({approvedScope:scope,requestedWork})};
+}

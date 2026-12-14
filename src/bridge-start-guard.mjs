@@ -1,5 +1,7 @@
 // Staged integration for the pinned Bridge and MCP SDK. No model-facing API.
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { isDeepStrictEqual } from 'node:util';
+import { governedScope } from './task-runtime.mjs';
 import { DispatchLifecycle } from './dispatch-lifecycle.mjs';
 import { AppServerExitWitness } from './app-server-exit-witness.mjs';
 import { StoredThreadRecovery } from './stored-thread-recovery.mjs';
@@ -187,7 +189,8 @@ export class BridgeStartGuard {
       if (!p.observed || p.revision !== a.revision) fail();
       // A stripped or injected selection must not silently become ungoverned work.
       const rawSelection = a.message.params.arguments.agy_task;
-      if ((rawSelection === undefined) !== (args.agy_task === undefined)) fail();
+      if (!isDeepStrictEqual(rawSelection, args.agy_task)) fail();
+      if (rawSelection !== undefined && a.message.params.arguments.sandbox !== args.sandbox) fail();
       if (this.requireExplicitProfile) {
         const raw = a.message.params.arguments;
         // Inspect pre-SDK arguments: unknown keys may have been stripped by Zod.
@@ -218,7 +221,13 @@ export class BridgeStartGuard {
         threadId: canonical.thread_id ?? null, resumeSent: false, turnBound: false,
         profile, catalogProcess };
       try {
-        const result = await this.context.run({ ...ctx, start }, () => handler(canonical, ...extra));
+        const reservation = this.lifecycle.pending.get(start.id)?.reservation;
+        if (reservation?.task) {
+          start.governed = governedScope(this.lifecycle.reservations.taskStore, reservation, canonical.prompt);
+          if (start.governed.sandbox !== canonical.sandbox) fail();
+        }
+        const result = await this.context.run({ ...ctx, start }, () => handler(start.governed
+          ? { ...canonical, prompt: start.governed.prompt } : canonical, ...extra));
         if (!start.turnBound) fail();
         return result;
       } catch {
@@ -344,6 +353,7 @@ export class BridgeStartGuard {
         if (s.threadId !== null || params.cwd !== s.cwd ||
             (s.name === 'codex_review' ? params.sandbox !== 'read-only' :
               params.approvalPolicy === 'never' || params.sandbox === 'danger-full-access')) fail();
+        if (s.governed && params.sandbox !== s.governed.sandbox) fail();
         const res = await call(method, profileParams(method, params, s.profile), ...rest);
         if (res.cwd !== s.cwd) fail();
         this.lifecycle.threadResponse(s.id, res);
@@ -355,6 +365,7 @@ export class BridgeStartGuard {
         this.lifecycle.get(s.id, 'ready');
         if (s.name !== 'codex_run' || s.resumeSent || params.threadId !== s.threadId ||
             (params.cwd !== undefined && params.cwd !== s.cwd) || params.approvalPolicy === 'never' || params.sandbox === 'danger-full-access') fail();
+        if (s.governed && params.sandbox !== s.governed.sandbox) fail();
         s.resumeSent = true;
         const res = await call(method, profileParams(method, { ...params, cwd: s.cwd }, s.profile), ...rest);
         if (res.thread?.id !== s.threadId || (res.cwd !== undefined && res.cwd !== s.cwd)) fail();
@@ -365,6 +376,13 @@ export class BridgeStartGuard {
         if (params.threadId !== s.threadId || !s.threadId ||
             (params.cwd !== undefined && params.cwd !== s.cwd) || params.approvalPolicy === 'never' ||
             (method === 'review/start' && params.delivery !== 'inline')) fail();
+        // The pinned bridge fixes sandbox per loaded thread and sends no
+        // turn-level sandbox override. Verify both the actual prompt and that
+        // policy before sending. A future upstream change fails closed.
+        if (s.governed && (method !== 'turn/start' ||
+            this.bridge.threads.get(s.threadId)?.sandbox !== s.governed.sandbox ||
+            params.sandboxPolicy !== undefined || params.sandbox !== undefined ||
+            params.input?.[0]?.type !== 'text' || params.input[0].text !== s.governed.prompt)) fail();
         this.lifecycle.beforeTurn(s.id);
         const res = await call(method, profileParams(method, method === 'turn/start' ? { ...params, cwd: s.cwd } : params, s.profile), ...rest);
         if (method === 'review/start' && res.reviewThreadId !== s.threadId) fail();
