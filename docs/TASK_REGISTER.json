@@ -261,11 +261,17 @@
           "run": 49242591602,
           "result": "success",
           "scope": "All eight hosted jobs passed, including actual SDK panel setter, exact durable profile, stale/forged/denied/unavailable rejection, and offline bundle. No real iframe or GUI."
+        },
+        {
+          "commit": "664582d10a590484427810023ccc5da38f0fcc4c",
+          "run": 49242929917,
+          "result": "failure",
+          "scope": "7/8 jobs passed; macOS assembled panel SDK fixture failed at owned-status report assertion; other macOS integration fixtures and production audit passed. Likely temporary directory alias mismatch in fake thread/read cwd, not a verified production defect."
         }
       ],
-      "next": "Verify hosted CI for explicit owned thread status diagnostic and panel UI. Complete supported local presenter scope/tests and assess all P3 offline gates. If all pass, accept P3 and activate AGY-004 in the same register update.",
+      "next": "Verify hosted CI for canonical-cwd panel fixture correction; if failure persists inspect actual macOS logs. Complete supported local presenter scope/tests and assess all P3 offline gates. If all pass accept P3 and activate AGY-004 in the same register update.",
       "remaining": [
-        "Strict dispatch CI 49242369516 and model picker CI 49242591602 both passed 8/8. Explicit owned read-only thread status panel/SDK fixture awaiting CI; reports advisory stored observation only, no live status or automatic release.",
+        "Owned status CI 49242929917 failed macOS panel fixture. Corrected fake thread/read cwd to match canonical reserved cwd and added explicit assertion; new CI pending.",
         "Panel local Windows GUI remains untested; POSIX/headless operations fail closed. Need supported POSIX presenter or explicit supported-client decision.",
         "Final reproducible dependency lock, build packaging, install/update/rollback remain later gates."
       ]

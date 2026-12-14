@@ -15,6 +15,9 @@ test('assembled offline panel MCP tool/resource contract, local presenter fixtur
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-mcp-panel-'));
   t.after(() => fs.rmSync(base, { recursive: true, force: true }));
   const cwd = path.join(base, 'workspace'); fs.mkdirSync(cwd);
+  // The real bridge forwards the canonical reserved cwd. On macOS the temp
+  // directory can use /var while realpath returns /private/var.
+  const canonicalCwd = fs.realpathSync.native(cwd);
   const policy = new SessionPolicy(path.join(base, 'state'));
   policy.observe(a,cwd); policy.observe(b,cwd);
   const here = new URL('.', import.meta.url);
@@ -31,7 +34,7 @@ test('assembled offline panel MCP tool/resource contract, local presenter fixtur
     'const catalogReader=async()=>[{model:"fixture-model",name:"Fixture",efforts:["fixture-effort"],defaultEffort:"fixture-effort"}];',
     'const html=readFileSync(new URL(' + module('panel.html') + '),"utf8");',
     'const reservations=new WorkspaceReservations(policy);',
-    'const statusReader=scope=>new StoredThreadRecovery(policy,reservations,async(method,params)=>{if(method==="thread/read")return {thread:{id:params.threadId,cwd:' + JSON.stringify(cwd) + ',status:{type:"idle"},secret:"not projected"}};if(method==="thread/turns/list")return {data:[{id:"fixture-turn",status:"completed",items:["not projected"]}]};throw Error("unexpected");}).inspect(scope);',
+    'const statusReader=scope=>new StoredThreadRecovery(policy,reservations,async(method,params)=>{if(method==="thread/read")return {thread:{id:params.threadId,cwd:' + JSON.stringify(canonicalCwd) + ',status:{type:"idle"},secret:"not projected"}};if(method==="thread/turns/list")return {data:[{id:"fixture-turn",status:"completed",items:["not projected"]}]};throw Error("unexpected");}).inspect(scope);',
     'await createPanelServer({policy,reservations,presenter,html,catalogReader,statusReader}).connect(new StdioServerTransport());'
   ].join('\n');
   const client = new Client({name:'panel-fixture',version:'1.0.0'});
@@ -90,6 +93,7 @@ test('assembled offline panel MCP tool/resource contract, local presenter fixtur
   assert.equal((await client.callTool({name:'panel_set_model',arguments:pair})).isError,true);
   const reservations = new WorkspaceReservations(policy);
   const r = reservations.reserve({conversationId:a,revision:2,cwd});
+  assert.equal(r.workspace.cwd,canonicalCwd);
   reservations.bindThread(r.id,'fixture-thread');
   reservations.bindTurn(r.id,'fixture-thread','fixture-turn');
   const scope = {conversationId:a,revision:2,threadId:'fixture-thread'};
@@ -97,7 +101,7 @@ test('assembled offline panel MCP tool/resource contract, local presenter fixtur
     assert.equal((await client.callTool({name:'panel_thread_status',arguments:args})).isError,true);
   }
   const report = await client.callTool({name:'panel_thread_status',arguments:scope});
-  assert.ok(!report.isError);
+  assert.ok(!report.isError, JSON.stringify(report));
   assert.deepEqual(report.structuredContent,{...scope,turnId:'fixture-turn',reservationState:'active',observation:'exact_terminal_observed',observedTerminalStatus:'completed',liveStatus:'unknown'});
   assert.ok(!JSON.stringify(report).includes('not projected'));
   assert.equal(reservations.read().active[0].id,r.id);

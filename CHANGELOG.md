@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.2.0-dev
+- Record owned-status CI 49242929917 failure (macOS panel fixture); correct fake thread/read canonical cwd and assert exact reserved path. No production authorization change; new CI pending.
 - Verify strict dispatch CI 49242369516 and model picker CI 49242591602 (both 8/8). Add locally confirmed advisory owned-thread status, read-only isolated diagnostic connection, picker and MCP fixture. New CI pending; no live process or desktop claim.
 - Expose locally confirmed exact model/effort setter and explicit picker with stale snapshot clearing, persisted profile projection and actual panel MCP contract tests. Strict dispatch CI 49242369516 pending; no real desktop or P3 acceptance.
 - Verify configured restart/race CI 49233674042 (8/8); enforce explicit profile at production dispatch, raw override denial, remove native review inventory, test actual configured entry. No picker save or desktop verification yet; new CI pending.

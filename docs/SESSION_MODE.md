@@ -136,3 +136,7 @@ Expose panel_set_model only through the local-confirmation control plane. Strict
 ## Owned thread status panel
 
 Strict dispatch CI 49242369516 and exact model picker CI 49242591602 both passed all eight jobs. Add explicit local-consent selection of an owned thread and a read-only advisory stored-status operation, available in either mode. Uses a separate short-lived AppServer with only thread/read and bounded thread/turns/list through StoredThreadRecovery, exact revision and owner checks, no history projection, no resumption, interruption or release. A stored terminal observation never proves live process exit; live status remains unknown. Actual SDK fixture covers foreign/stale/forged requests, exact terminal observation without release and native-mode status; local backend tests cover consent and projection. New CI pending. No real host, Windows dialog, live process or inference evidence.
+
+## Owned-status macOS fixture correction
+
+CI 49242929917 passed seven of eight jobs; the macOS assembled panel fixture failed the owned-status success assertion while other macOS integration fixtures and production audit passed. The fixture supplied the lexical temporary cwd in thread/read, whereas reservation and dispatch use realpathSync.native canonical cwd (macOS may alias /var to /private/var). Use the canonical fixture response and assert it equals the reserved cwd; retain exact production matching and negative scope checks. This is the likely cause, not confirmed until hosted rerun. New CI pending; no P3 acceptance or desktop claim.
