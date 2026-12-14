@@ -412,7 +412,7 @@
           "scope": "All eight hosted jobs passed for local-confirmed archive and selector guidance."
         }
       ],
-      "next": "Verify current HEAD hosted CI for the joint configured bridge + independent panel SDK workflow, including pre-dispatch handoff, stale approval rejection, exact terminal evidence and acceptance/archival after opt-out. Repair any failure; audit P4 remaining conditions and only then accept and activate AGY-005.",
+      "next": "Verify current HEAD CI for corrected joint panel/bridge handoff. Audit all remaining governance gates, including requested vs observed model evidence and route/status; only then accept P4 and activate AGY-005.",
       "remaining": [
         "Initial migration, revisions, opt-in, association and trusted scope approval CI passed (49252862020, 49262872925, 49263263122, 49263461976, 49263802608).",
         "Governed reservation admission, terminal correlation, partial-write/dependency tests and configured SDK governed reuse/scope envelope passed CI 49274013497 and 49283970053 (8/8 each).",
@@ -425,7 +425,8 @@
         "Revision with full snapshot CAS, exact acceptance and orphan reconciliation panel controls implemented; hosted CI pending for both panel increments. Need review/repair CI, full workflow checks including actual configured bridge, handoff/archival and remaining P4 acceptance conditions.",
         "Pre-CI inspection found reused-thread fixture incorrectly re-binding already owned thread; corrected exact lifecycle without production change. Extended actual SDK fixture to cancel a genuine isolated orphan intent after injected reservation persistence failure and opt-out; current CI pending.",
         "Current detail/association/approval CI 49332283852 still had one queued macOS Node 20 job; successor CI 49332815729 passed all eight. Added local confirmed archival of exact settled outcome and explicit agy_task selector guidance with no dispatch; new CI pending. Need configured bridge + panel combined workflow and final governance gate audit.",
-        "CI 49332283852 and 49333322853 both passed 8/8. Joint independent panel SDK and configured bridge integration added; hosted CI pending. Audit P4 remaining gates, including whether observed model evidence and UI route/status are adequately recorded; no real GUI/model test."
+        "CI 49332283852 and 49333322853 both passed 8/8. Joint independent panel SDK and configured bridge integration added; hosted CI pending. Audit P4 remaining gates, including whether observed model evidence and UI route/status are adequately recorded; no real GUI/model test.",
+        "Joint CI 49345145419 Ubuntu assembled job reached successful B execution but failed at the foreign owner assertion: owned() throws on denial, not returns false. Corrected fixture to assert rejection, no production change. Successor CI pending."
       ]
     },
     {

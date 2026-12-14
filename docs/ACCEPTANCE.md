@@ -194,3 +194,5 @@ CI 49332671754 failed both assembled bridge jobs (six root jobs passed) at the r
 ## Joint panel and configured bridge governance workflow
 
 CI 49332283852 and 49333322853 passed all eight jobs each. The configured integration now also drives an independent assembled panel SDK process against the same isolated persistent state. Plan and approve in one observed conversation, hand off before dispatch to another, reject foreign owned thread and stale approval, require fresh local approval, execute through the configured hook/bridge, inspect exact terminal evidence through the panel, then accept and archive after switching native and opting out. No direct Store writes or manual lifecycle calls in the new joint scenario. Local consent and App Server remain offline fixtures; no real Antigravity GUI or paid model. Hosted CI pending; AGY-004 remains active.
+
+Joint CI 49345145419 Ubuntu assembled integration reached successful handoff execution but failed on the test's foreign-owner lookup: the authoritative owned() deliberately throws on foreign ownership. Assert that rejection rather than expecting a false return. No production change; successor CI pending.

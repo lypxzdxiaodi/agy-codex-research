@@ -287,7 +287,7 @@ test('configured bridge and hook subprocess enforce native/hybrid and owned disp
     assert.equal(joint.status,'completed');
     assert.notEqual(joint.thread_id,tid);
     assert.ok(reservations.owned(B,joint.thread_id));
-    assert.ok(!reservations.owned(A,joint.thread_id));
+    assert.throws(()=>reservations.owned(A,joint.thread_id),/Workspace reservation unavailable/);
     const jointWire=JSON.parse(joint.latest_message);
     assert.deepEqual(JSON.parse(jointWire.text.slice(jointWire.text.indexOf('\n')+1)).approvedScope,
       {...handed,mode:'write',...taskScope,goal:'Joint SDK handoff',dependsOn:[]});
