@@ -63,3 +63,5 @@
 - AGY-004: staged independent governance opt-in and local-confirmed observed conversation/owned-thread association history; no runtime tool exposure or task authorization. New hosted tests pending.
 
 - AGY-004: use read-only shared policy lock for task association; add distinct Windows/Tk local confirmation kinds and process-boundary regression. Hosted CI pending.
+
+- AGY-004: bind trusted local task approval to current scope and association; preserve superseded approval on handoff and refuse legacy prepare/accept for trusted tasks. Hosted CI pending.

@@ -308,14 +308,19 @@
           "run": 49262872925,
           "result": "success",
           "scope": "All eight hosted jobs passed for pre-dispatch revision CAS, old approval invalidation and scope intake regression. No runtime gate or desktop."
+        },
+        {
+          "commit": "72e6a0fe55ce1c3a8b6dc4a5557088da36b298e4",
+          "run": 49263263122,
+          "result": "success",
+          "scope": "All 8 hosted jobs passed for staged independent governance opt-in and observed session/owned-thread association. No real GUI or runtime gate."
         }
       ],
-      "next": "Verify CI 49263263122 for staged association and latest CI for shared read-lock and native presenter kinds. Then connect actual guarded task admission and exact lifecycle evidence; remove legacy untrusted MCP prepare/record paths, implement trusted approval/acceptance and native/hybrid-independent UI.",
+      "next": "Verify CI 49263461976 (read lock and local presenter kinds) and latest CI (association-bound local scope approval). Then integrate trusted governance admission into actual guarded dispatch with durable reservation correlation and terminal evidence; remove legacy untrusted MCP paths before exposure, add task UI/acceptance and native-mode management.",
       "remaining": [
-        "v2 migration/dependency and scope intake/revision tests passed CI 49252862020 and 49262872925.",
-        "Staged independent governance preference and pre-dispatch association with exact scope/session/link CAS, local presenter contract and actual owned-thread lookup implemented; hosted CI pending. No runtime tool or GUI exposure until dispatch gate is connected.",
-        "Need actual guarded dispatch, lifecycle/checkpoint evidence (not declared notes), trusted approval and acceptance UI, native-mode task management, remove legacy untrusted surfaces.",
-        "Shared policy read lock for cross-store association and distinct Windows/Tk governance confirmation kinds implemented; hosted CI pending; no actual desktop or runtime exposure."
+        "Initial v2 migration, scope revision and staged session association CI passed (49252862020, 49262872925, 49263263122).",
+        "Read-only shared policy lock/presenter kinds and association-bound local task scope approval with handoff invalidation implemented, latest hosted CI pending. Trusted approval cannot use legacy prepare/accept. No production UI exposure or execution.",
+        "Need actual guarded dispatch, reservation/turn-bound lifecycle and trusted acceptance/checkpoints, native/hybrid-independent task management UI and remove legacy untrusted MCP surfaces."
       ]
     },
     {

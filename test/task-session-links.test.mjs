@@ -14,8 +14,8 @@ function fixture(t){
  const root=fs.realpathSync.native(cwd);
  const policy=new SessionPolicy(path.join(base,'sessions')),reservations=new WorkspaceReservations(policy),store=new Store(path.join(base,'tasks'));
  policy.observe(a,root);policy.observe(b,root);
- store.plan(root,'main',{goal:'Implement',scope:'model only',checks:'unit tests'});
- const presenter=async p=>({decision:p.kind==='governance-opt-in'?'change-governance':'link-task'});
+ store.plan(root,'main',{goal:'Implement',scope:'model only',checks:'unit tests',outOfScope:'other files',allowedOperations:'edit model, run unit tests',stopConditions:'failed tests'});
+ const presenter=async p=>({decision:p.kind==='governance-opt-in'?'change-governance':p.kind==='governance-approve-task'?'approve-task-scope':'link-task'});
  return {root,other,policy,reservations,store,links:new TaskSessionLinks(policy,reservations,store,presenter)};
 }
 const request=(conversationId,policyRevision,extra={})=>({conversationId,policyRevision,taskId:1,taskRevision:1,linkCount:0,threadId:null,
@@ -89,4 +89,48 @@ test('association uses policy read lock, not a second policy write after ledger 
  await links.link(request(a,1));
  assert.ok(fs.readFileSync(policy.file(a)).equals(before));
  assert.equal(store.status(root).tasks[0].governance.sessionLinks.length,1);
+});
+
+test('local approval binds the exact scope and current link, cannot use legacy prepare, and is invalidated by handoff',async t=>{
+ const {policy,reservations,store,links,root}=fixture(t);
+ await links.setEnabled({conversationId:a,policyRevision:0,enabled:true});
+ const approve={conversationId:a,policyRevision:1,taskId:1,taskRevision:1,linkCount:1};
+ await assert.rejects(links.approve(approve));
+ store.approve(root,1,1);
+ await links.link(request(a,1));
+ assert.equal(store.status(root).tasks[0].status,'planned');
+ const legacy=store.status(root).tasks[0].governance.sessionLinks[0].supersededApproval;
+ assert.equal(legacy.revision,1);assert.equal(legacy.source,undefined);
+ const wrong=new TaskSessionLinks(policy,reservations,store,async()=>({decision:'accept'}));
+ await assert.rejects(wrong.approve(approve));
+ await assert.rejects(links.approve({...approve,decision:'approve-task-scope'}));
+ const approved=await links.approve(approve);
+ assert.equal(approved.approval.source,'local-confirmed-governance');assert.equal(approved.approval.conversationId,a);
+ assert.equal(approved.approval.linkCount,1);assert.equal(store.status(root).tasks[0].status,'approved');
+ assert.throws(()=>store.prepare(root,1),/guarded runtime/);
+ assert.equal(reservations.read().active.length,0);
+ await links.setEnabled({conversationId:b,policyRevision:0,enabled:true});
+ await assert.rejects(links.approve({...approve,conversationId:b}));
+ await links.link(request(b,1,{linkCount:1}));
+ const handed=store.status(root).tasks[0];
+ assert.equal(handed.status,'planned');assert.equal(handed.governance.approval,null);
+ assert.deepEqual(handed.governance.sessionLinks[1].supersededApproval,approved.approval);
+ await assert.rejects(links.approve(approve));
+ await links.approve({...approve,conversationId:b,linkCount:2});
+ assert.equal(store.status(root).tasks[0].governance.approval.conversationId,b);
+});
+test('local approval rechecks exact task and policy after confirmation',async t=>{
+ const {policy,reservations,store,links,root}=fixture(t);
+ await links.setEnabled({conversationId:a,policyRevision:0,enabled:true});await links.link(request(a,1));
+ const approve={conversationId:a,policyRevision:1,taskId:1,taskRevision:1,linkCount:1};
+ const changed=new TaskSessionLinks(policy,reservations,store,async()=>{policy.setMode(a,'hybrid',1);return {decision:'approve-task-scope'}});
+ await assert.rejects(changed.approve(approve));
+ const revised=new TaskSessionLinks(policy,reservations,store,async()=>{
+  store.revise(root,1,1,{goal:'new',scope:'model',checks:'unit',outOfScope:'other',allowedOperations:'edit',stopConditions:'failed tests',reason:'changed'});
+  return {decision:'approve-task-scope'};
+ });
+ await assert.rejects(revised.approve({...approve,policyRevision:2}));
+ const task=store.status(root).tasks[0];
+ assert.equal(task.governance.approval,null);assert.equal(task.status,'planned');assert.equal(task.governance.revision,2);
+ await assert.rejects(links.approve({...approve,policyRevision:2,taskRevision:2}));
 });

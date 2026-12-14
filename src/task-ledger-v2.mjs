@@ -5,6 +5,9 @@ const positive = n => Number.isSafeInteger(n) && n > 0;
 const object = x => x !== null && typeof x === 'object' && !Array.isArray(x);
 const statuses = new Set(['planned','approved','dispatching','running','uncertain','completed','failed','accepted','cancelled','archived']);
 const revisionRecord = x => x === null || (object(x) && positive(x.revision) && typeof x.at === 'string');
+const validApproval = x => revisionRecord(x) && (x===null || !Object.hasOwn(x,'source') ||
+  (x.source==='local-confirmed-governance' && typeof x.conversationId==='string' &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(x.conversationId) && positive(x.linkCount)));
 // Optional fields on historical v2 ledgers are deliberately not fabricated.
 const scopeKeys = ['outOfScope','allowedOperations','stopConditions'];
 const scopeText = x => typeof x === 'string' && x.trim().length>0 && x.length<=20000;
@@ -36,7 +39,7 @@ export function validateTaskLedger(s, root) {
     if (!object(t) || !positive(t.id) || t.id > s.sequence || ids.has(t.id) ||
         !statuses.has(t.status) || !Array.isArray(t.events) ||
         !object(g) || !positive(g.revision) || typeof g.legacy !== 'boolean' ||
-        !revisionRecord(g.approval) || !revisionRecord(g.acceptance) ||
+        !validApproval(g.approval) || !revisionRecord(g.acceptance) ||
         (g.approval && g.approval.revision > g.revision) ||
         (g.acceptance && g.acceptance.revision > g.revision) ||
         !(g.archivedFrom === null || ['accepted','failed','cancelled'].includes(g.archivedFrom)) ||
@@ -47,7 +50,7 @@ export function validateTaskLedger(s, root) {
       if (!Array.isArray(g.revisions) || g.revisions.length!==g.revision-1 ||
           g.revisions.some((h,i)=>!object(h)||h.revision!==i+1||!scopeText(h.goal)||
             !scopeText(h.scope)||!scopeText(h.checks)||!scopeText(h.reason)||
-            !Array.isArray(h.dependsOn)||!revisionRecord(h.approval)||
+            !Array.isArray(h.dependsOn)||!validApproval(h.approval)||
             (h.approval && h.approval.revision!==h.revision)||
             (h.intake!==null && !validScope(h.intake))||typeof h.at!=='string')) fail();
     } else if (g.revision!==1) fail();
@@ -57,7 +60,13 @@ export function validateTaskLedger(s, root) {
       !Number.isSafeInteger(h.policyRevision)||h.policyRevision<0||
       !(h.threadId===null||(typeof h.threadId==='string'&&h.threadId.length>0&&h.threadId.length<=512&&!/[\s\0]/.test(h.threadId)))||
       !['native','hybrid'].includes(h.mode)||h.source!=='local-confirmed-association'||
-      !scopeText(h.checkpoint)||!scopeText(h.evidence)||!scopeText(h.remaining)||typeof h.at!=='string'))) fail();
+      !scopeText(h.checkpoint)||!scopeText(h.evidence)||!scopeText(h.remaining)||typeof h.at!=='string'||
+      (Object.hasOwn(h,'supersededApproval')&&(!validApproval(h.supersededApproval)||h.supersededApproval===null))))) fail();
+    if (g.approval?.source==='local-confirmed-governance') {
+      const link=g.sessionLinks?.[g.approval.linkCount-1];
+      if(!link||g.sessionLinks.length!==g.approval.linkCount||link.conversationId!==g.approval.conversationId||
+        link.taskRevision!==g.approval.revision||g.approval.revision!==g.revision) fail();
+    }
     ids.set(t.id,t);
   }
   // Existing tasks can be referenced, not fabricated. Iterative graph walk
