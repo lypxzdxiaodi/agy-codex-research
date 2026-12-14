@@ -57,3 +57,5 @@
 - P3: verified exact preference CAS CI 49225513910; wire configured profiles into guarded execution with fresh catalog, original revision admission, exact process and explicit model/effort RPCs. Deny unverified configured-profile native review; retain staged unset path until final picker integration. Hosted regression results pending.
 
 - P3: configured dispatch CI 49226014192 passed 8/8; add fresh bridge configured restart/resume wire checks after explicit recovery and deterministic process-replacement send-boundary regressions. New CI pending.
+
+- AGY-004: record initial v2 CI evidence; add scope intake, pre-dispatch scope revision history and exact revision approval/acceptance. New hosted tests pending.

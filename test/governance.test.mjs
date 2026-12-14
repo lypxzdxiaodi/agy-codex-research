@@ -112,3 +112,43 @@ test('dependencies need accepted current revision, including accepted archive bu
  fs.writeFileSync(file,JSON.stringify(state));
  assert.throws(()=>s.status(cwd),/dependencies/);
 });
+
+const fullScope={...brief,outOfScope:'other files',allowedOperations:'edit model; run unit tests',stopConditions:'stop on failed tests'};
+test('scope revision atomically invalidates approval, preserves ID and old reviewed scope, requires explicit fresh revision',t=>{
+ const {s,cwd,home}=fixture(t);
+ const task=s.plan(cwd,'main',fullScope);
+ assert.deepEqual(task.governance.intake,{outOfScope:fullScope.outOfScope,allowedOperations:fullScope.allowedOperations,stopConditions:fullScope.stopConditions});
+ s.approve(cwd,task.id,1);
+ const revised=s.revise(cwd,task.id,1,{...fullScope,scope:'src/model2.py only',reason:'new requirement'});
+ assert.equal(revised.id,task.id);assert.equal(revised.status,'planned');assert.equal(revised.governance.revision,2);
+ assert.equal(revised.governance.approval,null);
+ assert.equal(revised.governance.revisions[0].scope,brief.scope);
+ assert.equal(revised.governance.revisions[0].approval.revision,1);
+ assert.deepEqual(new Store(home).status(cwd).tasks[0],revised);
+ assert.throws(()=>s.prepare(cwd,task.id),/approved/);
+ assert.throws(()=>s.approve(cwd,task.id,1),/revision/);
+ assert.throws(()=>s.approve(cwd,task.id),/revision/);
+ assert.throws(()=>s.revise(cwd,task.id,1,{...fullScope,reason:'stale'}),/revision/);
+ s.approve(cwd,task.id,2);
+ const args=s.prepare(cwd,task.id).codex_run;
+ assert.match(args.prompt,/src\/model2.py only/);assert.match(args.prompt,/Stop conditions: stop on failed tests/);
+ assert.throws(()=>s.revise(cwd,task.id,2,{...fullScope,reason:'while running'}),/after dispatch/);
+ s.record(cwd,task.id,{status:'completed',thread_id:'thread',result:'done',evidence:'checks passed'});
+ assert.throws(()=>s.accept(cwd,task.id,1),/revision/);
+ assert.throws(()=>s.accept(cwd,task.id),/revision/);
+ assert.equal(s.accept(cwd,task.id,2).governance.acceptance.revision,2);
+ assert.throws(()=>s.revise(cwd,task.id,2,{...fullScope,reason:'after acceptance'}),/after dispatch/);
+});
+test('incomplete intake, cyclic revision and stale competing revision leave the ledger unchanged',t=>{
+ const {s,cwd}=fixture(t);
+ assert.throws(()=>s.plan(cwd,'main',{...brief,outOfScope:'other'}),/Complete/);
+ const a=s.plan(cwd,'main',brief),b=s.plan(cwd,'other',{...brief,dependsOn:[a.id]});
+ s.approve(cwd,a.id,1);
+ const before=s.status(cwd);
+ assert.throws(()=>s.revise(cwd,a.id,1,{...fullScope,reason:'cycle',dependsOn:[b.id]}),/dependencies/);
+ assert.throws(()=>s.revise(cwd,a.id,1,{...brief,reason:'incomplete'}),/Complete/);
+ assert.deepEqual(s.status(cwd),before);
+ s.revise(cwd,a.id,1,{...fullScope,reason:'changed'});
+ assert.throws(()=>s.revise(cwd,a.id,1,{...fullScope,reason:'stale'}),/revision/);
+ assert.equal(s.status(cwd).tasks[0].governance.revisions.length,1);
+});

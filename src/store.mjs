@@ -3,7 +3,7 @@ import path from 'node:path';
 import os from 'node:os';
 import {createHash,randomUUID} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
-import { taskGovernance, validateTaskLedger, migrateTaskLedger, requireDependencies } from './task-ledger-v2.mjs';
+import { taskGovernance, validateTaskLedger, migrateTaskLedger, requireDependencies, scopeIntake, requireRevision } from './task-ledger-v2.mjs';
 const fail = msg => { throw new Error(msg); };
 const str = (x,n,max=20000) => typeof x==='string' && x.trim() && x.length<=max ? x.trim() : fail(`Invalid ${n}`);
 const laneName = x => /^[a-zA-Z0-9_-]{1,64}$/.test(x??'') && !Object.hasOwn(Object.prototype,x)&&x!=='prototype' ? x : fail('Invalid lane');
@@ -47,14 +47,36 @@ export class Store {
   status(cwd){return this.transaction(cwd,s=>s,false);}
   profile(cwd,lane,profile){lane=laneName(lane);if(!profile||typeof profile!=='object'||Array.isArray(profile)||Object.keys(profile).some(k=>!['model','effort','speedNote'].includes(k)))fail('Invalid profile');return this.transaction(cwd,s=>{if(s.tasks.some(t=>t.lane===lane&&!['accepted','archived','cancelled'].includes(t.status)))fail('Finish or cancel lane tasks before changing profile');const old=s.lanes[lane]??{};const next={...old};for(const k of ['model','effort','speedNote'])if(profile[k]!==undefined)next[k]=str(profile[k],k,200);s.lanes[lane]=next;return next;});}
   bind(cwd,lane,thread){lane=laneName(lane);return this.transaction(cwd,s=>{if(s.tasks.some(t=>t.lane===lane&&!['accepted','archived','cancelled'].includes(t.status)))fail('Finish or cancel lane tasks before binding');const id=str(thread,'thread_id',200);if(Object.entries(s.lanes).some(([k,v])=>k!==lane&&v.thread_id===id))fail('Thread already bound to another lane');return s.lanes[lane]={...s.lanes[lane],thread_id:id};});}
-  plan(cwd,lane,p){lane=laneName(lane);return this.transaction(cwd,s=>{const mode=p.mode??'write';if(!['write','review'].includes(mode))fail('Invalid mode');const t={id:++s.sequence,lane,mode,goal:str(p.goal,'goal'),scope:str(p.scope,'scope'),checks:str(p.checks,'checks'),status:'planned',created:stamp(),events:[],governance:taskGovernance(p.dependsOn??[])};s.tasks.push(t);s.lanes[lane]??={};return t;});}
+  plan(cwd,lane,p){lane=laneName(lane);return this.transaction(cwd,s=>{const mode=p.mode??'write';if(!['write','review'].includes(mode))fail('Invalid mode');const t={id:++s.sequence,lane,mode,goal:str(p.goal,'goal'),scope:str(p.scope,'scope'),checks:str(p.checks,'checks'),status:'planned',created:stamp(),events:[],governance:taskGovernance(p.dependsOn??[])};const intake=scopeIntake(p);if(intake)t.governance.intake=intake;s.tasks.push(t);s.lanes[lane]??={};return t;});}
+  // Scope changes are deliberately limited to work not yet dispatched.
+  // Previously executed work needs reconciliation and a distinct follow-up
+  // task; never clear existing execution evidence to make it dispatchable.
+  revise(cwd,id,expected,p){
+    return this.transaction(cwd,s=>{
+      const t=this.task(s,id),g=t.governance;
+      if(expected===undefined)fail('Explicit expected revision required');
+      requireRevision(t,expected);
+      if(!['planned','approved'].includes(t.status)||t.dispatch||t.thread_id)fail('Cannot revise a task after dispatch; reconcile and register a follow-up');
+      if(!p||typeof p!=='object'||Array.isArray(p)||Object.keys(p).some(k=>!['goal','scope','checks','dependsOn','outOfScope','allowedOperations','stopConditions','reason'].includes(k)))fail('Invalid scope revision');
+      const goal=str(p.goal,'goal'),scope=str(p.scope,'scope'),checks=str(p.checks,'checks');
+      const intake=scopeIntake(p,true),reason=str(p.reason,'revision reason');
+      const deps=taskGovernance(p.dependsOn??g.dependsOn).dependsOn;
+      if(!Number.isSafeInteger(g.revision+1))fail('Task revision exhausted');
+      g.revisions??=[];
+      g.revisions.push({revision:g.revision,goal:t.goal,scope:t.scope,checks:t.checks,
+        dependsOn:[...g.dependsOn],intake:g.intake??null,approval:g.approval,reason,at:stamp()});
+      g.revision++;g.dependsOn=deps;g.intake=intake;g.approval=null;g.acceptance=null;
+      t.goal=goal;t.scope=scope;t.checks=checks;
+      return this.event(t,'planned','Scope revised; fresh approval required');
+    });
+  }
   task(s,id){if(!Number.isSafeInteger(id)||id<1)fail('Invalid task id');return s.tasks.find(t=>t.id===id)??fail('Task not found');}
   event(t,status,note){t.status=status;t.events.push({status,at:stamp(),...(note?{note}:{} )});return t;}
-  approve(cwd,id){return this.transaction(cwd,s=>{const t=this.task(s,id);if(t.status!=='planned'&&!(t.status==='approved'&&t.governance.legacy&&t.governance.approval===null))fail('Only planned or unverified legacy approved tasks can be approved');t.governance.approval={revision:t.governance.revision,at:stamp()};return this.event(t,'approved');});}
+  approve(cwd,id,expected){return this.transaction(cwd,s=>{const t=this.task(s,id);requireRevision(t,expected);if(t.status!=='planned'&&!(t.status==='approved'&&t.governance.legacy&&t.governance.approval===null))fail('Only planned or unverified legacy approved tasks can be approved');t.governance.approval={revision:t.governance.revision,at:stamp()};return this.event(t,'approved');});}
   prepare(cwd,id){return this.transaction(cwd,s=>{const t=this.task(s,id);if(t.status!=='approved'||t.governance.approval?.revision!==t.governance.revision)fail('Task must be approved once for its current revision by user CLI; do not re-dispatch');requireDependencies(s,t);if(s.tasks.some(x=>x.id!==id&&['dispatching','running','uncertain'].includes(x.status)))fail('Another task may be executing in this project');const p=s.lanes[t.lane]??{};if(t.mode==='review'&&p.thread_id)fail('Review requires an unbound separate lane (fresh read-only thread)');
-    const args={prompt:`Task ${t.id}; lane ${t.lane}\nGoal: ${t.goal}\nAuthorized scope: ${t.scope}\nAcceptance checks: ${t.checks}\nDo not exceed scope, delete experiment data, commit/push, or claim unrun checks passed. Report changed files, commands, actual results, limitations, artifact paths.`,cwd:s.root, sandbox:t.mode==='review'?'read-only':'workspace-write',approval:'on-request',wait_seconds:90,...(p.thread_id?{thread_id:p.thread_id}:{}),...(p.model?{model:p.model}:{}),...(p.effort?{effort:p.effort}:{})};t.dispatch={args,at:stamp()};this.event(t,'dispatching');return {task_id:id,codex_run:args,speed_note:p.speedNote??'Use locally configured Codex service tier; not passed by this extension.'};});}
+    const args={prompt:`Task ${t.id}; lane ${t.lane}\nGoal: ${t.goal}\nAuthorized scope: ${t.scope}\nAcceptance checks: ${t.checks}${t.governance.intake?`\nOut of scope: ${t.governance.intake.outOfScope}\nAllowed operations: ${t.governance.intake.allowedOperations}\nStop conditions: ${t.governance.intake.stopConditions}`:''}\nDo not exceed scope, delete experiment data, commit/push, or claim unrun checks passed. Report changed files, commands, actual results, limitations, artifact paths.`,cwd:s.root, sandbox:t.mode==='review'?'read-only':'workspace-write',approval:'on-request',wait_seconds:90,...(p.thread_id?{thread_id:p.thread_id}:{}),...(p.model?{model:p.model}:{}),...(p.effort?{effort:p.effort}:{})};t.dispatch={args,at:stamp()};this.event(t,'dispatching');return {task_id:id,codex_run:args,speed_note:p.speedNote??'Use locally configured Codex service tier; not passed by this extension.'};});}
   record(cwd,id,r){return this.transaction(cwd,s=>{const t=this.task(s,id);if(!['dispatching','running','uncertain'].includes(t.status))fail('Task is not in execution');const status=r.status;if(!['running','completed','failed','uncertain'].includes(status))fail('Invalid record status');const tid=r.thread_id===undefined?t.thread_id:str(r.thread_id,'thread_id',200);if(t.dispatch.args.thread_id&&tid&&tid!==t.dispatch.args.thread_id)fail('Returned thread differs from bound thread');if(t.thread_id&&tid&&tid!==t.thread_id)fail('Thread changed');if(['running','completed'].includes(status)&&!tid)fail('Thread ID required');if(tid&&Object.entries(s.lanes).some(([k,v])=>k!==t.lane&&v.thread_id===tid))fail('Thread bound to another lane');if(tid){t.thread_id=tid;if(t.mode==='write')s.lanes[t.lane].thread_id=tid;}if(['completed','failed'].includes(status)){t.result=str(r.result,'result');t.evidence=str(r.evidence,'evidence');}return this.event(t,status,r.note===undefined?undefined:str(r.note,'note'));});}
-  accept(cwd,id){return this.transaction(cwd,s=>{const t=this.task(s,id);if(t.status!=='completed'||t.governance.approval?.revision!==t.governance.revision)fail('Only completed revision-approved tasks can be accepted after human verification');requireDependencies(s,t);t.governance.acceptance={revision:t.governance.revision,at:stamp()};return this.event(t,'accepted');});}
+  accept(cwd,id,expected){return this.transaction(cwd,s=>{const t=this.task(s,id);requireRevision(t,expected);if(t.status!=='completed'||t.governance.approval?.revision!==t.governance.revision)fail('Only completed revision-approved tasks can be accepted after human verification');requireDependencies(s,t);t.governance.acceptance={revision:t.governance.revision,at:stamp()};return this.event(t,'accepted');});}
   cancel(cwd,id,note){return this.transaction(cwd,s=>{const t=this.task(s,id);if(!['planned','approved','failed','uncertain','dispatching','running','completed'].includes(t.status))fail('Cannot cancel');return this.event(t,'cancelled',str(note,'confirmation of stopped/reconciled execution'));});}
   archive(cwd,id,note){return this.transaction(cwd,s=>{const t=this.task(s,id);if(!['accepted','cancelled','failed'].includes(t.status))fail('Accept, cancel, or fail task first');t.governance.archivedFrom=t.status;return this.event(t,'archived',str(note,'handoff summary'));});}
 }

@@ -5,6 +5,24 @@ const positive = n => Number.isSafeInteger(n) && n > 0;
 const object = x => x !== null && typeof x === 'object' && !Array.isArray(x);
 const statuses = new Set(['planned','approved','dispatching','running','uncertain','completed','failed','accepted','cancelled','archived']);
 const revisionRecord = x => x === null || (object(x) && positive(x.revision) && typeof x.at === 'string');
+// Optional fields on historical v2 ledgers are deliberately not fabricated.
+const scopeKeys = ['outOfScope','allowedOperations','stopConditions'];
+const scopeText = x => typeof x === 'string' && x.trim().length>0 && x.length<=20000;
+const validScope = x => object(x) && Object.keys(x).length===scopeKeys.length && scopeKeys.every(k=>scopeText(x[k]));
+export function scopeIntake(p, required=false) {
+  if (!object(p)) fail();
+  if (!required && !scopeKeys.some(k=>Object.hasOwn(p,k))) return null;
+  const intake=Object.fromEntries(scopeKeys.map(k=>[k,p[k]]));
+  if (!validScope(intake)) throw Error('Complete outOfScope, allowedOperations and stopConditions are required');
+  return Object.fromEntries(scopeKeys.map(k=>[k,intake[k].trim()]));
+}
+export function requireRevision(t, expected) {
+  // Preserve v1/v2 first-revision CLI compatibility only. All changed
+  // scopes require an explicit reviewed revision, never the latest by guess.
+  if ((expected===undefined && t.governance.revision!==1) ||
+      (expected!==undefined && (!positive(expected) || expected!==t.governance.revision)))
+    throw Error('Stale or missing task scope revision');
+}
 export function taskGovernance(dependsOn = [], legacy = false) {
   if (!Array.isArray(dependsOn) || dependsOn.some(x => !positive(x)) || new Set(dependsOn).size !== dependsOn.length) fail();
   return { revision: 1, dependsOn: [...dependsOn], approval: null, acceptance: null, archivedFrom: null, legacy };
@@ -24,6 +42,15 @@ export function validateTaskLedger(s, root) {
         !(g.archivedFrom === null || ['accepted','failed','cancelled'].includes(g.archivedFrom)) ||
         !Array.isArray(g.dependsOn) || g.dependsOn.some(x => !positive(x)) ||
         new Set(g.dependsOn).size !== g.dependsOn.length) fail();
+    if (g.intake!==undefined && g.intake!==null && !validScope(g.intake)) fail();
+    if (g.revisions!==undefined) {
+      if (!Array.isArray(g.revisions) || g.revisions.length!==g.revision-1 ||
+          g.revisions.some((h,i)=>!object(h)||h.revision!==i+1||!scopeText(h.goal)||
+            !scopeText(h.scope)||!scopeText(h.checks)||!scopeText(h.reason)||
+            !Array.isArray(h.dependsOn)||!revisionRecord(h.approval)||
+            (h.approval && h.approval.revision!==h.revision)||
+            (h.intake!==null && !validScope(h.intake))||typeof h.at!=='string')) fail();
+    } else if (g.revision!==1) fail();
     ids.set(t.id,t);
   }
   // Existing tasks can be referenced, not fabricated. Iterative graph walk

@@ -296,11 +296,18 @@
         "AGY-003"
       ],
       "scope": "Optional task governance with ordered dependencies, task registration, scoped review gates and handoff records.",
-      "evidence": [],
-      "next": "Verify CI for v2 Store migration, revision records and dependency gate. Then add full scope intake/revision changes, actual session/owned-thread handoff, trusted local authorization and optional governance UI; integrate guarded execution without model/effort override or ledger bypass.",
+      "evidence": [
+        {
+          "commit": "10acd9e008e563a1dc6c19d32b6590646fdb19b7",
+          "run": 49252862020,
+          "result": "success",
+          "scope": "All eight hosted CI jobs passed for initial v2 migration, dependency and revision gates. No trusted runtime integration or desktop test."
+        }
+      ],
+      "next": "Verify hosted CI for complete scope intake, pre-dispatch scope revision CAS and prior approval invalidation. Then add explicit opt-in and actual host session/owned-thread handoff with local confirmation and guarded execution integration; do not expose legacy model-supplied records as trusted evidence.",
       "remaining": [
-        "Initial v2 Store migration and exact-byte legacy backup, dependency graph validation, revision-bound approval/acceptance and archive outcome implemented; hosted CI pending. Existing MCP tool surface remains legacy; not final runtime enforcement.",
-        "Need revisioned scope intake, explicit opt-in, actual session/thread association and checkpoint/evidence, independent native/hybrid support, guarded dispatch and UI. Legacy profiles and model-supplied records are not trusted execution evidence."
+        "Initial v2 migration/dependency gate passed CI 49252862020. Scope intake and pre-dispatch revision history/CAS implemented, pending hosted CI; after dispatch reconcile and register follow-up rather than reset execution evidence.",
+        "Need actual session/thread association, trusted authorization, checkpoint/evidence, native/hybrid-independent opt-in, guarded dispatch and UI; legacy MCP/CLI remain staged, not trusted runtime enforcement."
       ]
     },
     {
