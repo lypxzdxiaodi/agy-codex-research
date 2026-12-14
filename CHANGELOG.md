@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.2.0-dev
+- Repair reservation fixtures for revision-bound host workspace observations; test stale receipt admission after workspace removal/restoration and use current revisions for linked-worktree exclusion. CI 49197867647 failed six root jobs; both assembled jobs passed. New CI pending; no runtime authorization changes.
 - Bind new dispatch receipt to current observed host cwd; clear stale workspace on empty observation and invalidate revision-bound receipts when workspace changes without stopping owned work. Scoped inventory CI 49197455902 passed 8/8. New CI pending.
 - Align guarded assembled inventory, tool schemas, active routing, manifest and documentation with native-default direct conversation workflow; governance independent, no upstream subagent or blocked tools advertised. Preserve vendor and attribution. CRLF CI 49197140300 passed 8/8; new CI pending.
 - Fix Windows CRLF-sensitive guarded source transform; add LF/CRLF and changed-anchor regression. Guarded assembly CI 49190456909 passed 8/8; configured-entry CI 49190566513 failed 2 Windows jobs, Linux configured fixture passed. New CI pending.

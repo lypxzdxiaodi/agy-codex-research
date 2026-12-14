@@ -184,15 +184,21 @@
           "run": 49197455902,
           "result": "success",
           "scope": "All 8 jobs passed. Linux actual configured MCP/registered hook fixture 1/1 with scoped inventory/schema; guarded bridge 5/5; upstream 24/24; production audit zero vulnerabilities."
+        },
+        {
+          "commit": "d411c138da8c7eeaad2ad23d78735f0f585a66f2",
+          "run": 49197867647,
+          "result": "failure",
+          "scope": "2/8 jobs passed (both assembled bridge integration jobs); all six root matrix jobs failed. Linux Node 22 log: 68 pass, 2 fail in workspace-reservations.test.mjs: stale revision after observing a different workspace and missing trusted hook cwd. Not accepted."
         }
       ],
-      "next": "Verify hosted CI for exact host cwd binding and observation revision changes. This is a final P2 audit correction: no stale workspace retained when host cwd is empty, and new start receipts require current trusted PreToolUse cwd matching observed policy. If CI passes and no gate regression, accept P2 and activate AGY-003 in the same update; begin actual MCP Apps panel backend and SDK resource contract. Real desktop receipt propagation/visibility and Windows GUI remain P5 smoke limits.",
+      "next": "Verify hosted CI for reservation fixture updates (current host cwd and explicit revision after workspace changes, including consumed receipt invalidation across cwd removal/restoration and linked-worktree denial with the current revision). If all eight jobs pass and P2 gate review finds no regression, accept P2, activate AGY-003 in the same register update and begin MCP Apps backend/resource contract. Desktop receipt propagation/visibility and Windows GUI remain P5 smoke limits.",
       "remaining": [
-        "Configured entry, scoped tool inventory and routing CI 49197455902 passed 8/8; Linux configured fixture 1/1, guarded 5/5, upstream 24/24, audit clean. Final audit found old observed cwd could survive empty host context. Correction and regression pending CI.",
+        "CI 49197867647 failed six root jobs; both assembled integration jobs passed. Fixed stale reservation test assumptions, retained production guard and added workspace-cycle admission regression. New CI pending.",
         "Verify actual eager/lazy payload and overwrite behavior, including whether the host preserves the reserved field and whether it can be kept out of model-visible output; current fixture only models object-valued Arguments. Fail closed for unsupported forms.",
         "Guarded fixture permits explicit owned status/wait, negative and trusted local approval/question replies, explicit local-confirmed witnessed recovery, exact live interrupt in either mode, steer only in hybrid. Generic MCP cancellation is intentionally ignored (no conversation identity); overlapping typed IDs dropped before receipt consumption. Legacy requests, unwitnessed restart settlement, thread listing, worktree and compact remain blocked. Configured assembled launcher and hook now wired; runtime integration verification pending.",
         "Exact correlated starts and terminal events retain exclusion on uncertainty. Detached single-thread status is read-only; explicit witnessed local-confirmed recovery releases only after fresh evidence and exact CAS. Cleanup must not return cached uncertain reports after cross-bridge settlement. No detached wait/control or automatic settlement. Cannot constrain native Gemini or external/descendant writers.",
-        "Scoped inventory/routing CI passed. New host cwd and revision guard awaits CI. External/descendant writers, receipt visibility and actual Antigravity/Windows GUI remain documented limitations."
+        "Scoped inventory/routing CI passed. Workspace authorization correction awaits successful rerun after fixture repairs. External/descendant writers, receipt visibility and actual Antigravity/Windows GUI remain documented limitations."
       ]
     },
     {

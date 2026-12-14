@@ -52,7 +52,9 @@ test('uncertainty without thread or turn never releases, unrelated workspace can
   const { p, cwd, sibling, r } = setup(t), first = r.reserve(input(a, cwd));
   r.markUncertain(first.id);
   p.observe(b, sibling);
-  const second = r.reserve(input(b, sibling));
+  assert.equal(p.read(b).revision, 2);
+  assert.throws(() => r.reserve(input(b, sibling, 1)));
+  const second = r.reserve(input(b, sibling, 2));
   r.bindThread(first.id, 'one');
   assert.throws(() => r.bindThread(second.id, 'one'));
   r.bindThread(second.id, 'two');
@@ -62,8 +64,9 @@ test('uncertainty without thread or turn never releases, unrelated workspace can
   r.settle(second.id, 'two', 'turn', 'interrupted');
   assert.equal(r.owned(a, 'one').active.uncertain, true);
   p.observe(b, cwd);
-  assert.throws(() => r.reserve(input(b, cwd)));
-  assert.throws(() => r.reserve({ ...input(b, cwd), threadId: 'two' }));
+  assert.equal(p.read(b).revision, 3);
+  assert.throws(() => r.reserve(input(b, cwd, 3)));
+  assert.throws(() => r.reserve({ ...input(b, cwd, 3), threadId: 'two' }));
 });
 
 test('global lock, corrupt records and unobserved or stale policy deny admission', t => {
@@ -99,14 +102,15 @@ test('linked worktrees share exclusion across independent observed sessions', t 
   git('init','-q'); git('-c','user.name=fixture','-c','user.email=fixture@example.invalid','commit','--allow-empty','-qm','fixture');
   git('worktree','add','--detach',sibling,'HEAD'); p.observe(b, sibling);
   r.reserve(input(a,cwd));
-  assert.throws(() => r.reserve(input(b,sibling)));
+  assert.equal(p.read(b).revision, 2);
+  assert.throws(() => r.reserve(input(b,sibling,2)));
 });
 
 test('consumed revision survives boundary and rejects mode cycling before actual reservation', t => {
   const { p, cwd, r } = setup(t), c = new DispatchLifecycle(r);
   const authorize = callId => {
     const args = { cwd, prompt: 'fixture' };
-    const hook = authorizeHook(p, { hookEventName: 'PreToolUse', conversationId: a,
+    const hook = authorizeHook(p, { hookEventName: 'PreToolUse', conversationId: a, cwd,
       toolCall: { id: callId, name: 'mcp_codex_bridge_codex_run', args } }, 1000);
     assert.equal(hook.decision, 'allow');
     return authorizeBridgeRequest(p, { jsonrpc: '2.0', id: 1, method: 'tools/call',
@@ -116,13 +120,20 @@ test('consumed revision survives boundary and rejects mode cycling before actual
   p.setMode(a, 'native', 1); p.setMode(a, 'hybrid', 2);
   assert.throws(() => c.admitStart(stale));
   assert.equal(r.read().active.length, 0);
-  const fresh = authorize('second');
-  assert.equal(fresh.revision, 3);
+  const workspaceStale = authorize('second');
+  assert.equal(workspaceStale.revision, 3);
+  p.observe(a, '');
+  assert.throws(() => c.admitStart(workspaceStale));
+  p.observe(a, cwd);
+  assert.throws(() => c.admitStart(workspaceStale));
+  assert.equal(r.read().active.length, 0);
+  const fresh = authorize('third');
+  assert.equal(fresh.revision, 5);
   const admitted = c.admitStart(fresh);
   assert.equal(admitted.message.params.arguments.cwd, cwd);
   c.threadResponse(admitted.reservationId, { thread: { id: 'thread' } });
   c.beforeTurn(admitted.reservationId);
-  p.setMode(a, 'native', 3);
+  p.setMode(a, 'native', 5);
   c.notification('turn/completed', { threadId: 'thread', turn: { id: 'turn', status: 'completed' } });
   assert.equal(r.read().active.length, 1);
   c.turnResponse(admitted.reservationId, { turn: { id: 'turn' } });
