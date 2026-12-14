@@ -51,6 +51,13 @@ export function validateTaskLedger(s, root) {
             (h.approval && h.approval.revision!==h.revision)||
             (h.intake!==null && !validScope(h.intake))||typeof h.at!=='string')) fail();
     } else if (g.revision!==1) fail();
+    if (g.sessionLinks!==undefined && (!Array.isArray(g.sessionLinks) || g.sessionLinks.some(h=>
+      !object(h)||!positive(h.taskRevision)||h.taskRevision>g.revision||
+      typeof h.conversationId!=='string'||! /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(h.conversationId)||
+      !Number.isSafeInteger(h.policyRevision)||h.policyRevision<0||
+      !(h.threadId===null||(typeof h.threadId==='string'&&h.threadId.length>0&&h.threadId.length<=512&&!/[\s\0]/.test(h.threadId)))||
+      !['native','hybrid'].includes(h.mode)||h.source!=='local-confirmed-association'||
+      !scopeText(h.checkpoint)||!scopeText(h.evidence)||!scopeText(h.remaining)||typeof h.at!=='string'))) fail();
     ids.set(t.id,t);
   }
   // Existing tasks can be referenced, not fabricated. Iterative graph walk

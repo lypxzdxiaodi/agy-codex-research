@@ -302,12 +302,19 @@
           "run": 49252862020,
           "result": "success",
           "scope": "All eight hosted CI jobs passed for initial v2 migration, dependency and revision gates. No trusted runtime integration or desktop test."
+        },
+        {
+          "commit": "d5939bfa4c024f7d6fd3aa9c4c18eda948cddd02",
+          "run": 49262872925,
+          "result": "success",
+          "scope": "All eight hosted jobs passed for pre-dispatch revision CAS, old approval invalidation and scope intake regression. No runtime gate or desktop."
         }
       ],
-      "next": "Verify hosted CI for complete scope intake, pre-dispatch scope revision CAS and prior approval invalidation. Then add explicit opt-in and actual host session/owned-thread handoff with local confirmation and guarded execution integration; do not expose legacy model-supplied records as trusted evidence.",
+      "next": "Verify hosted CI for staged local-confirmed opt-in and actual observed-session/owned-thread association with history. Then connect trusted governance admission to guarded dispatch and exact lifecycle evidence, remove legacy untrusted MCP mutation/prepare paths, add native/hybrid-independent task UI and real local presenter kinds.",
       "remaining": [
-        "Initial v2 migration/dependency gate passed CI 49252862020. Scope intake and pre-dispatch revision history/CAS implemented, pending hosted CI; after dispatch reconcile and register follow-up rather than reset execution evidence.",
-        "Need actual session/thread association, trusted authorization, checkpoint/evidence, native/hybrid-independent opt-in, guarded dispatch and UI; legacy MCP/CLI remain staged, not trusted runtime enforcement."
+        "v2 migration/dependency and scope intake/revision tests passed CI 49252862020 and 49262872925.",
+        "Staged independent governance preference and pre-dispatch association with exact scope/session/link CAS, local presenter contract and actual owned-thread lookup implemented; hosted CI pending. No runtime tool or GUI exposure until dispatch gate is connected.",
+        "Need actual guarded dispatch, lifecycle/checkpoint evidence (not declared notes), trusted approval and acceptance UI, native-mode task management, remove legacy untrusted surfaces."
       ]
     },
     {

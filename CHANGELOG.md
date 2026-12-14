@@ -59,3 +59,5 @@
 - P3: configured dispatch CI 49226014192 passed 8/8; add fresh bridge configured restart/resume wire checks after explicit recovery and deterministic process-replacement send-boundary regressions. New CI pending.
 
 - AGY-004: record initial v2 CI evidence; add scope intake, pre-dispatch scope revision history and exact revision approval/acceptance. New hosted tests pending.
+
+- AGY-004: staged independent governance opt-in and local-confirmed observed conversation/owned-thread association history; no runtime tool exposure or task authorization. New hosted tests pending.

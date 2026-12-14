@@ -31,6 +31,7 @@ export class SessionPolicy {
     if (!fs.existsSync(f)) return { id, mode: 'native', revision: 0, observed: false, appliedRevision: -1 };
     const s = JSON.parse(fs.readFileSync(f, 'utf8'));
     if (s.id !== id || !modes.has(s.mode) || !Number.isSafeInteger(s.revision) || !Number.isSafeInteger(s.appliedRevision) || s.observed !== true) throw Error('Invalid conversation policy');
+    if (Object.hasOwn(s, 'governanceEnabled') && typeof s.governanceEnabled !== 'boolean') throw Error('Invalid governance preference');
     if (Object.hasOwn(s, 'modelPreference')) exactModelPreference(s.modelPreference);
     return s;
   }
@@ -59,6 +60,19 @@ export class SessionPolicy {
       if (!s.observed) throw Error('Conversation has not been observed by the host hook');
       if (s.revision !== expectedRevision) throw Error('Stale configuration; reload before changing mode');
       return s.mode === mode ? s : { ...s, mode, revision: s.revision + 1 };
+    });
+  }
+  // Staged internal opt-in. Not exposed until the runtime governance gate
+  // is connected; the caller must obtain exact local user consent.
+  setGovernanceEnabled(id, enabled, expectedRevision) {
+    if (typeof enabled !== 'boolean' || !Number.isSafeInteger(expectedRevision) || expectedRevision < 0) throw Error('Invalid governance preference');
+    return this.mutate(id, s => {
+      if (!s.observed || (enabled && !s.cwd)) throw Error('Observed workspace required');
+      if (s.revision !== expectedRevision) throw Error('Stale governance preference');
+      if ((s.governanceEnabled === true) === enabled) return s;
+      const revision=s.revision+1;
+      if (!Number.isSafeInteger(revision)) throw Error('Invalid policy revision');
+      return {...s,governanceEnabled:enabled,revision};
     });
   }
   // Internal CAS only. The caller must obtain explicit user consent and a
