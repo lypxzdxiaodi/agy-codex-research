@@ -15,7 +15,7 @@ const A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 
 function makeGuardedFixture(fixture) {
-  let source = fs.readFileSync('server.mjs', 'utf8');
+  let source = fs.readFileSync('upstream-test-server.mjs', 'utf8');
   const once = (a, b) => { assert.equal(source.split(a).length, 2, 'pinned server anchor changed'); source = source.replace(a, b); };
   assert.equal(source.split('server.registerTool(').length, 12);
   source = source.replaceAll('server.registerTool(', 'registerGuardedTool(');

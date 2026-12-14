@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
+import {guardedEntry, hookConfig} from './guarded-entry.mjs';
 const here=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const args=process.argv.slice(2), flag=args.includes('--windows');
 const positional=args.filter(x=>x!=='--windows');
@@ -18,9 +19,13 @@ try {
  if(manifest.name!=='codex'||pkg.name!=='codex-antigravity-plugin'||!config.mcpServers?.bridge)throw Error('Unrecognized upstream layout; review compatibility before assembly');
  if(manifest.version!=='0.2.1'||pkg.version!=='0.2.1')throw Error('Expected upstream 0.2.1; audit new version before changing this gate');
  for(const p of ['research-governance','skills/research-delegate','rules/research-governance.md','RESEARCH-EXTENSION.md','RESEARCH-THIRD-PARTY.md','RESEARCH-LICENSE','RESEARCH-BUILD.json'])if(fs.existsSync(path.join(source,p)))throw Error(`Upstream path collision: ${p}`);
- if(config.mcpServers.research)throw Error('MCP server name collision');
+ if(Object.keys(config.mcpServers).length!==1||config.mcpServers.research)throw Error('Unexpected upstream MCP inventory');
+ if(fs.existsSync(path.join(source,'hooks.json')))throw Error('Upstream hook collision');
  const isVendored=fs.existsSync(vendored)&&source===fs.realpathSync(vendored);
  const pin=isVendored?JSON.parse(fs.readFileSync(path.join(here,'upstream-lock.json'),'utf8')):null;
+ const original=fs.readFileSync(path.join(source,'server.mjs'),'utf8');
+ if(original!==fs.readFileSync(path.join(vendored,'server.mjs'),'utf8'))throw Error('Unreviewed upstream server');
+ const guarded=guardedEntry(original);
  const rev=fs.existsSync(path.join(source,'.git'))?spawnSync('git',['-C',source,'rev-parse','HEAD'],{encoding:'utf8'}):{status:1};
  const dirty=fs.existsSync(path.join(source,'.git'))?spawnSync('git',['-C',source,'status','--porcelain'],{encoding:'utf8'}):{status:1};
  if(fs.existsSync(path.join(source,'.git'))&&(rev.status!==0||dirty.status!==0||dirty.stdout.trim()))throw Error('Use a clean upstream checkout; commit or remove local changes before assembling');
@@ -34,14 +39,20 @@ try {
   fs.copyFileSync(path.join(here,'THIRD_PARTY.md'),path.join(tmp,'RESEARCH-THIRD-PARTY.md'));
   fs.copyFileSync(path.join(here,'LICENSE'),path.join(tmp,'RESEARCH-LICENSE'));
   const win=flag||process.platform==='win32';
-  if(win){config.mcpServers.bridge.command='node';config.mcpServers.bridge.args=['${PLUGIN_ROOT}/server.mjs'];}
+  // Both host configurations and npm start/bin target the guarded entry.
+  // Direct Node avoids an unverified alternate shell entry. Node must be on PATH.
+  config.mcpServers.bridge.command='node';config.mcpServers.bridge.args=['${PLUGIN_ROOT}/server.mjs'];
+  fs.writeFileSync(path.join(tmp,'server.mjs'),guarded);
+  // Do not advertise blocked worktree actions as eager tools.
+  delete config.mcpServers.bridge.tools?.codex_worktree;
   config.mcpServers.research={command:'node',args:['${PLUGIN_ROOT}/research-governance/server.mjs'],timeoutSeconds:60,tools:{research_status:{eager:true},research_plan:{eager:true},research_prepare:{eager:true},research_record:{eager:true}}};
   const write=(p,x)=>fs.writeFileSync(path.join(tmp,p),JSON.stringify(x,null,2)+'\n');
   write('mcp_config.json',config);
+  write('hooks.json',hookConfig());
   // Apply security override only to assembled package; regenerate its lock before npm ci.
   pkg.overrides={...pkg.overrides,'cross-spawn':'^7.1.1'};
   write('package.json',pkg);
-  write('RESEARCH-BUILD.json',{extension:'0.2.0-dev',upstreamVersion:pkg.version,upstreamCommit:pin?.commit??(rev.status===0?rev.stdout.trim():null),upstreamDirty:dirty.status===0?Boolean(dirty.stdout.trim()):null,windowsLauncher:win});
+  write('RESEARCH-BUILD.json',{extension:'0.2.0-dev',upstreamVersion:pkg.version,upstreamCommit:pin?.commit??(rev.status===0?rev.stdout.trim():null),upstreamDirty:dirty.status===0?Boolean(dirty.stdout.trim()):null,windowsLauncher:win,guardedBridge:true});
   fs.renameSync(tmp,dest);
  }finally{if(fs.existsSync(tmp))fs.rmSync(tmp,{recursive:true,force:true});}
  console.log(`Assembled ${dest}. Inspect files and run npm ci / npm test in output before installation.`);

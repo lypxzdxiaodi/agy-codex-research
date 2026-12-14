@@ -1,15 +1,17 @@
 import fs from 'node:fs';
-import { SessionPolicy, preToolUse } from './session-policy.mjs';
+import { SessionPolicy } from './session-policy.mjs';
+import { authorizeHook } from './dispatch-boundary.mjs';
 let e;
 try {
   e = JSON.parse(fs.readFileSync(0, 'utf8'));
   const policy = new SessionPolicy();
-  const result = e.hookEventName === 'PreToolUse' ? preToolUse(policy, e) :
+  const result = e.hookEventName === 'PreToolUse' ? authorizeHook(policy, e) :
     e.hookEventName === 'PreInvocation' ? policy.invocation(e.conversationId, e.cwd) : {};
   console.log(JSON.stringify(result));
-} catch (error) {
-  // Hook failures otherwise fail open in the host. Never globally block unrelated tools.
-  console.error('[research-session]', error.message);
+} catch {
+  // Never include input or receipt values in diagnostics. The bridge denies
+  // calls without a valid receipt even if the host ignores a failed hook.
+  console.error('[research-session] Hook unavailable.');
   console.log(JSON.stringify(e?.hookEventName === 'PreToolUse' ?
-    preToolUse({read(){throw Error('unavailable');}}, e) : {}));
+    authorizeHook({read(){throw Error('unavailable');}}, e) : {}));
 }

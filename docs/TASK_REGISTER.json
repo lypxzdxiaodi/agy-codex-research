@@ -154,13 +154,19 @@
           "run": 49183729537,
           "result": "success",
           "scope": "All 8 hosted jobs passed, including stale owned lookup race unit and assembled same-bridge/cross-bridge recovery fixtures; no actual desktop or production activation."
+        },
+        {
+          "commit": "03c339219f9f15417f0fb80e00015d786a840926",
+          "run": 49183890269,
+          "result": "success",
+          "scope": "All 8 jobs passed; Linux assembled guarded fixture 5/5 including overlapping wire ID/cancellation scenario, upstream 24/24, audit clean."
         }
       ],
-      "next": "Verify cancellation/overlapping typed JSON-RPC ID isolation CI and assembled active wait fixture. If green, stage guarded production entrypoint and register host hook based on official contracts; verify all configured bridge paths fail closed and preserve original upstream pin, then test actual assembled package in CI. Actual host receipt propagation remains a desktop gate.",
+      "next": "Verify hosted CI for guarded assembled entry and registered hook. Run actual configured entry with offline fake Codex and real hook subprocess for native denial, authorized eager/lazy dispatch and cross-session denial; verify production instructions, alternative launch paths and host receipt visibility/propagation limitations.",
       "remaining": [
-        "Recovery cleanup/race CI 49183729537 passed 8/8. Unwitnessed-crash quarantine documented. Explicit generic cancellation isolation and overlapping in-flight request ID protection added; hosted CI pending. Actual Windows GUI and production launcher not yet exercised.",
+        "Cancellation CI 49183890269 passed 8/8. Assembly now replaces configured server entry with guarded build and registers hook; actual configured runtime test and hosted CI pending. No actual Windows GUI or desktop.",
         "Verify actual eager/lazy payload and overwrite behavior, including whether the host preserves the reserved field and whether it can be kept out of model-visible output; current fixture only models object-valued Arguments. Fail closed for unsupported forms.",
-        "Guarded fixture permits explicit owned status/wait, negative and trusted local approval/question replies, explicit local-confirmed witnessed recovery, exact live interrupt in either mode, steer only in hybrid. Generic MCP cancellation is intentionally ignored (no conversation identity); overlapping typed IDs dropped before receipt consumption. Legacy requests, unwitnessed restart settlement, thread listing, worktree and compact remain blocked. Production launcher and hook not enabled.",
+        "Guarded fixture permits explicit owned status/wait, negative and trusted local approval/question replies, explicit local-confirmed witnessed recovery, exact live interrupt in either mode, steer only in hybrid. Generic MCP cancellation is intentionally ignored (no conversation identity); overlapping typed IDs dropped before receipt consumption. Legacy requests, unwitnessed restart settlement, thread listing, worktree and compact remain blocked. Configured assembled launcher and hook now wired; runtime integration verification pending.",
         "Exact correlated starts and terminal events retain exclusion on uncertainty. Detached single-thread status is read-only; explicit witnessed local-confirmed recovery releases only after fresh evidence and exact CAS. Cleanup must not return cached uncertain reports after cross-bridge settlement. No detached wait/control or automatic settlement. Cannot constrain native Gemini or external/descendant writers."
       ]
     },

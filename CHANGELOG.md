@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.2.0-dev
+- Wire guarded entry and host hook in assembled package; direct Node host launch, keep vendor untouched, isolate upstream raw test entry in CI. Cancellation CI 49183890269 passed 8/8. Configured entry runtime test and new CI pending.
 - Explicitly isolate generic MCP cancellation and overlapping typed wire IDs; preserve existing turn/receipt/workspace ownership and test active wait with foreign colliding interrupt. Recovery cleanup CI 49183729537 passed 8/8; new CI pending; no production activation.
 - Close cross-bridge stale cleanup/ownership race; add same-bridge and deferred cross-bridge confirmation fixtures and safe unwitnessed-crash quarantine guidance. Prior explicit recovery CI 49177672504 passed 8/8; new CI pending. No force unlock, desktop or production activation.
 - Stage exact request-bound AppServer process generation and actual child-exit evidence without release; isolated child tests 2/2; assembled restart CI 49158406117 passed 8/8. New CI pending, no production activation.
