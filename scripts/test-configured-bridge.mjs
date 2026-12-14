@@ -293,6 +293,15 @@ test('configured bridge and hook subprocess enforce native/hybrid and owned disp
       {...handed,mode:'write',...taskScope,goal:'Joint SDK handoff',dependsOn:[]});
     const settled=await pOk('panel_task_detail',{...pScope(B),...handed});
     assert.equal(settled.status,'completed');
+    const provenance=settled.runtime.modelEvidence;
+    assert.deepEqual(provenance.selectedProfile,profile);
+    assert.equal(provenance.selectedSource,'session-policy-at-admission');
+    assert.equal(provenance.threadConfiguration.source,'thread/start');
+    assert.equal(provenance.threadConfiguration.threadId,joint.thread_id);
+    assert.equal(provenance.actualModel,null);
+    assert.equal(provenance.actualSource,'unknown');
+    const otherAfter=await pOk('panel_task_detail',{...pScope(A),...handed});
+    assert.equal(otherAfter.runtime,null);
     assert.deepEqual(settled.runtime.terminal,{threadId:joint.thread_id,turnId:joint.turn_id,status:'completed'});
     const evaluation={...handed,reservationId:settled.runtime.reservationId,
       threadId:joint.thread_id,turnId:joint.turn_id,evaluation:'Verified offline fixture result'};
@@ -305,6 +314,7 @@ test('configured bridge and hook subprocess enforce native/hybrid and owned disp
     const archived=store.status(cwd).tasks.find(t=>t.id===handed.taskId);
     assert.equal(archived.status,'archived');
     assert.equal(archived.governance.sessionLinks.length,2);
+    assert.deepEqual(archived.governance.runtime.modelEvidence,provenance);
     assert.equal(archived.governance.acceptance.source,'local-confirmed-runtime-acceptance');
     assert.equal(reservations.read().active.length,0);
   } finally { await panel.close(); }

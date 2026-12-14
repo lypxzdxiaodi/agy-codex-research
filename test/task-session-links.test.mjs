@@ -559,3 +559,33 @@ test('local archive preserves settled outcome, rejects stale, forged and cross-c
  store.approve(root,2,1);
  assert.throws(()=>store.prepare(root,2),/dependencies/);
 });
+
+test('task model provenance freezes selected profile and distinguishes configuration from inference',async t=>{
+ const {policy,reservations,store,links,root}=fixture(t);
+ const profile={model:'fixture-model',effort:'medium'};
+ await links.setEnabled({conversationId:a,policyRevision:0,enabled:true});
+ await links.link(request(a,1));
+ policy.setMode(a,'hybrid',1);
+ policy.setModelPreference(a,profile,2);
+ const task={taskId:1,taskRevision:1,linkCount:1};
+ await links.approve({conversationId:a,policyRevision:3,...task});
+ const res=reservations.reserve({conversationId:a,revision:3,cwd:root,taskSelection:task,sandbox:'workspace-write'});
+ const read=()=>store.status(root).tasks[0].governance.runtime.modelEvidence;
+ assert.deepEqual(read(),{selectedProfile:profile,selectedSource:'session-policy-at-admission',threadConfiguration:null,actualModel:null,actualSource:'unknown'});
+ reservations.bindThread(res.id,'thread-a');
+ const reply={thread:{id:'thread-a'},model:profile.model,reasoningEffort:profile.effort};
+ assert.throws(()=>reservations.recordTaskModelResponse(res.id,'thread/resume',reply));
+ assert.throws(()=>reservations.recordTaskModelResponse(res.id,'thread/start',{...reply,model:'other'}));
+ assert.throws(()=>reservations.recordTaskModelResponse(res.id,'thread/start',{...reply,thread:{id:'foreign'}}));
+ reservations.recordTaskModelResponse(res.id,'thread/start',reply);
+ reservations.recordTaskModelResponse(res.id,'thread/start',reply);
+ assert.throws(()=>reservations.recordTaskModelResponse(res.id,'thread/start',{thread:reply.thread}));
+ const evidence=read();
+ assert.deepEqual(evidence.threadConfiguration,{source:'thread/start',threadId:'thread-a',model:profile.model,effort:profile.effort});
+ policy.setModelPreference(a,{model:'different',effort:'high'},3);
+ assert.deepEqual(read(),evidence);
+ reservations.bindTurn(res.id,'thread-a','turn-a');
+ assert.throws(()=>reservations.recordTaskModelResponse(res.id,'thread/start',reply));
+ reservations.settle(res.id,'thread-a','turn-a','completed');
+ assert.deepEqual(read(),evidence);
+});

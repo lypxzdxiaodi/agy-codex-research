@@ -359,6 +359,7 @@ export class BridgeStartGuard {
         this.lifecycle.threadResponse(s.id, res);
         s.threadId = res.thread.id;
         checkProfileResponse(res, s.profile);
+        if(s.governed&&s.profile)this.lifecycle.reservations.recordTaskModelResponse(s.id,method,res);
         return res;
       }
       if (method === 'thread/resume') {
@@ -370,6 +371,7 @@ export class BridgeStartGuard {
         const res = await call(method, profileParams(method, { ...params, cwd: s.cwd }, s.profile), ...rest);
         if (res.thread?.id !== s.threadId || (res.cwd !== undefined && res.cwd !== s.cwd)) fail();
         checkProfileResponse(res, s.profile);
+        if(s.governed&&s.profile)this.lifecycle.reservations.recordTaskModelResponse(s.id,method,res);
         return res;
       }
       if (method === (s.name === 'codex_review' ? 'review/start' : 'turn/start')) {

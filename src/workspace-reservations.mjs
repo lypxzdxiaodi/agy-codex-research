@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { workspaceFor, workspacesConflict } from './canonical-workspace.mjs';
 import { Store } from './store.mjs';
-import { admitTask, checkpointTask, settleTask } from './task-runtime.mjs';
+import { admitTask, checkpointTask, settleTask, recordTaskModelResponse } from './task-runtime.mjs';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const identifier = v => typeof v === 'string' && v.length > 0 && v.length <= 512 && !/[\s\0]/.test(v);
@@ -112,7 +112,7 @@ export class WorkspaceReservations {
         if (owner && !sameWorkspace(owner.workspace, workspace)) fail();
         if (s.active.some(r => r.conversationId === p.id || workspacesConflict(r.workspace, workspace))) fail();
         const r = { id: randomUUID(), conversationId: p.id, revision, workspace, threadId, turnId: null, uncertain: false };
-        if (p.governanceEnabled === true) r.task = admitTask(this.taskStore,r,taskSelection,sandbox);
+        if (p.governanceEnabled === true) r.task = admitTask(this.taskStore,r,taskSelection,sandbox,p.modelPreference??null);
         else if (taskSelection !== undefined) fail();
         s.active.push(r);
         return r;
@@ -134,6 +134,10 @@ export class WorkspaceReservations {
       s.owners.push({ conversationId: r.conversationId, threadId, workspace: r.workspace });
       return r;
     });
+  }
+  // The exact owned reservation must still exist when recording the reply.
+  recordTaskModelResponse(id,method,response) {
+    return this.withReadLock(s=>recordTaskModelResponse(this.taskStore,this.active(s,id),method,response));
   }
   bindTurn(id, threadId, turnId) {
     return this.transaction(s => {

@@ -1,5 +1,6 @@
 // Local task schema, dependency and revision gates. Historical v1 approval
 // and acceptance are not authorization under the v2 criteria.
+import {exactModelPreference} from './model-catalog.mjs';
 const fail = () => { throw Error('Invalid task ledger schema or dependencies'); };
 const positive = n => Number.isSafeInteger(n) && n > 0;
 const object = x => x !== null && typeof x === 'object' && !Array.isArray(x);
@@ -86,6 +87,21 @@ export function validateTaskLedger(s, root) {
         !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(r.reservationId??'')||
         !(r.requestedThreadId===null||wireId(r.requestedThreadId))||
         r.sandbox!==(t.mode==='review'?'read-only':'workspace-write')||typeof r.at!=='string')fail();
+      // Older v2 records keep absent provenance; never backfill from today's policy.
+      const e=r.modelEvidence;
+      if(e!==undefined){
+        if(!object(e)||Object.keys(e).length!==5||e.actualModel!==null||e.actualSource!=='unknown'||
+           (e.selectedProfile===null?e.selectedSource!=='unset':e.selectedSource!=='session-policy-at-admission'))fail();
+        if(e.selectedProfile!==null)exactModelPreference(e.selectedProfile);
+        const o=e.threadConfiguration;
+        if(o!==null&&(!object(o)||Object.keys(o).length!==4||!e.selectedProfile||
+           o.source!==(r.requestedThreadId===null?'thread/start':'thread/resume')||
+           !wireId(o.threadId)||(r.requestedThreadId!==null&&o.threadId!==r.requestedThreadId)||
+           (o.model!==null&&o.model!==e.selectedProfile.model)||
+           (o.effort!==null&&o.effort!==e.selectedProfile.effort)||
+           (r.checkpoint?.threadId!=null&&o.threadId!==r.checkpoint.threadId)||
+           (r.terminal&&o.threadId!==r.terminal.threadId)))fail();
+      }
       const c=r.checkpoint;
       if(c!==undefined&&(!object(c)||Object.keys(c).length!==4||
         !['running','uncertain'].includes(c.status)||typeof c.at!=='string'||

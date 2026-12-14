@@ -3,6 +3,7 @@
 // reservation persistence; a partial write denies retry, never authorizes RPC.
 import {isDeepStrictEqual} from 'node:util';
 import {requireDependencies} from './task-ledger-v2.mjs';
+import {exactModelPreference} from './model-catalog.mjs';
 
 const fail=()=>{throw Error('Governed task admission or settlement unavailable');};
 const positive=n=>Number.isSafeInteger(n)&&n>0;
@@ -10,7 +11,7 @@ const stamp=()=>new Date().toISOString();
 const exactSelection=s=>s&&typeof s==='object'&&!Array.isArray(s)&&
   Object.keys(s).length===3&&['taskId','taskRevision','linkCount'].every(k=>Object.hasOwn(s,k)&&positive(s[k]));
 
-export function admitTask(store,reservation,selection,sandbox) {
+export function admitTask(store,reservation,selection,sandbox,preference=null) {
   if(!exactSelection(selection))fail();
   const {taskId,taskRevision,linkCount}=selection;
   const {id:reservationId,conversationId,threadId,workspace}=reservation;
@@ -27,9 +28,34 @@ export function admitTask(store,reservation,selection,sandbox) {
     requireDependencies(state,t);
     if(state.tasks.some(x=>x.id!==taskId&&['dispatching','running','uncertain'].includes(x.status)))fail();
     const binding={taskId,taskRevision,linkCount};
-    g.runtime={...binding,reservationId,conversationId,requestedThreadId:threadId,sandbox,at:stamp()};
+    g.runtime={...binding,reservationId,conversationId,requestedThreadId:threadId,sandbox,at:stamp(),
+      modelEvidence:{selectedProfile:preference===null?null:exactModelPreference(preference),
+        selectedSource:preference===null?'unset':'session-policy-at-admission',
+        threadConfiguration:null,actualModel:null,actualSource:'unknown'}};
     store.event(t,'dispatching','Trusted admission intent; does not establish a running or completed turn');
     return binding;
+  });
+}
+
+// Record only the trusted thread/start or thread/resume configuration reply.
+// It is not evidence of which model served an inference request.
+export function recordTaskModelResponse(store,reservation,method,response) {
+  const {task,workspace,id:reservationId,conversationId,threadId,turnId}=reservation;
+  if(!task||!threadId||turnId!==null||response?.thread?.id!==threadId||
+     !['thread/start','thread/resume'].includes(method))fail();
+  return store.transaction(workspace.root,state=>{
+    if(state.root!==workspace.root)fail();
+    const t=store.task(state,task.taskId),r=t.governance.runtime,e=r?.modelEvidence;
+    if(t.status!=='dispatching'||!e?.selectedProfile||r.reservationId!==reservationId||
+       r.conversationId!==conversationId||r.taskRevision!==task.taskRevision||
+       r.linkCount!==task.linkCount||r.taskId!==task.taskId||
+       (r.requestedThreadId===null?method!=='thread/start':
+         method!=='thread/resume'||r.requestedThreadId!==threadId))fail();
+    if((response.model!==undefined&&response.model!==e.selectedProfile.model)||
+       (response.reasoningEffort!==undefined&&response.reasoningEffort!==e.selectedProfile.effort))fail();
+    const observation={source:method,threadId,model:response.model??null,effort:response.reasoningEffort??null};
+    if(e.threadConfiguration!==null&&!isDeepStrictEqual(e.threadConfiguration,observation))fail();
+    e.threadConfiguration=observation;
   });
 }
 

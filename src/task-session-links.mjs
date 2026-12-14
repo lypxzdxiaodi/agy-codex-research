@@ -92,7 +92,7 @@ export class TaskSessionLinks {
           association:link?(own?'selected':'other'):'none',
           link:own?{taskRevision:link.taskRevision,threadId:link.threadId,checkpoint:link.checkpoint,evidence:link.evidence,remaining:link.remaining}:null,
           approvedForSelected:own&&g.approval?.source==='local-confirmed-governance'&&g.approval.revision===taskRevision&&g.approval.linkCount===linkCount,
-          runtime:ownRuntime?{reservationId:r.reservationId,checkpoint:r.checkpoint??null,
+          runtime:ownRuntime?{reservationId:r.reservationId,checkpoint:r.checkpoint??null,modelEvidence:r.modelEvidence??null,
             terminal:r.terminal?{threadId:r.terminal.threadId,turnId:r.terminal.turnId,status:r.terminal.status}:null,
             orphanCancelled:!!r.orphanCancellation}:null};
         if(Buffer.byteLength(JSON.stringify(result))>131072)fail();
