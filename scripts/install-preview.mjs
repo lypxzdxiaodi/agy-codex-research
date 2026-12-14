@@ -16,6 +16,12 @@ function childDir(parent,name){const p=path.join(directory(parent),name);if(!sta
 function readFile(p){const s=stat(p);if(!s?.isFile()||s.isSymbolicLink())throw Error('Expected ordinary file: '+p);return fs.readFileSync(p)}
 function json(p){return JSON.parse(readFile(p).toString('utf8'))}
 function sha(bytes){return createHash('sha256').update(bytes).digest('hex')}
+// Resolve existing ancestors too: e.g. macOS /var vs /private/var with a new state leaf.
+function canonicalFuture(p){
+  p=path.resolve(p);const suffix=[];
+  while(!stat(p)){const parent=path.dirname(p);if(parent===p)throw Error('Cannot resolve path');suffix.unshift(path.basename(p));p=parent}
+  return path.join(fs.realpathSync(p),...suffix);
+}
 function overlap(a,b){
   // Conservative case folding also prevents case-alias conflicts on Windows/macOS.
   const x=path.resolve(a).toLowerCase(),y=path.resolve(b).toLowerCase();
@@ -72,15 +78,15 @@ function restoreOrThrow(error,backup,active){
   }
   throw error;
 }
-export function managePreview({action,source,backupId,hostStopped=false,home=os.homedir(),stateHome=process.env.AGY_RESEARCH_SESSION_HOME}={}){
+export function managePreview({action,source,backupId,hostStopped=false,home=os.homedir(),stateHome=process.env.AGY_RESEARCH_SESSION_HOME,taskHome=process.env.AGY_RESEARCH_HOME}={}){
   if(hostStopped!==true)throw Error('Close Antigravity and independently verify all related workers have stopped; explicit --host-stopped required');
   if(!['install','update','uninstall','rollback'].includes(action))throw Error('Unknown preview action');
   if((action==='install'||action==='update')!==Boolean(source)||(action==='rollback')!==Boolean(backupId)||
      (backupId&&!idPattern.test(backupId)))throw Error('Invalid source or backup ID for action');
   const root=fs.realpathSync(directory(home)),configPath=path.join(root,'.gemini','config');
   const activePath=path.join(configPath,'plugins','codex'),archivePath=path.join(configPath,'agy-codex-research-backups');
-  for(const state of [path.join(root,'.agy-codex-research'),...(stateHome?[path.resolve(stateHome)]:[])]){
-    const resolved=stat(state)?fs.realpathSync(state):state;
+  for(const state of [path.join(root,'.agy-codex-research'),...(stateHome?[stateHome]:[]),...(taskHome?[taskHome]:[])]){
+    const resolved=canonicalFuture(state);
     if(overlap(resolved,activePath)||overlap(resolved,archivePath))throw Error('Runtime state overlaps plugin or backup path; refusing modification');
   }
   const src=source?fs.realpathSync(directory(path.resolve(source))):null;

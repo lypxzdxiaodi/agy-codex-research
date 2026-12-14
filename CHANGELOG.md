@@ -117,3 +117,5 @@ Joint CI 49345145419 Ubuntu assembled integration reached successful handoff exe
 - Verify all eight derived lock capture jobs; add staged Windows native exe resolver (no shell shim), deferred resolution, Windows PATH casing, and isolated actual pinned Codex initialize/exit CI smoke. New CI pending, no real host or inference claim.
 
 - Verify pinned lock and actual Windows Codex initialize/exit CI (both 8/8); implement staged manual-folder install/update/archive-uninstall/rollback with exact ownership and state separation. Synthetic lifecycle tests added; current CI and actual versioned package integration pending.
+
+- Fix installer state overlap check for nonexistent leaves under realpath aliases; protect explicit task store override and add alias regression. CI pending.

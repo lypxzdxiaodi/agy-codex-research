@@ -64,6 +64,7 @@ test('bad candidate, modified active, invalid backup, and overlapping state all 
   assert.equal(fs.readFileSync(path.join(active,'server.mjs'),'utf8'),'fixture 1');
   assert.throws(()=>run('rollback',{backupId:'../codex'}),/Invalid/);
   assert.throws(()=>run('uninstall',{stateHome:path.join(active,'state')}),/overlaps/);
+  assert.throws(()=>run('uninstall',{taskHome:path.join(active,'new-task-state')}),/overlaps/);
   fs.writeFileSync(path.join(active,'server.mjs'),'locally edited');
   assert.throws(()=>run('uninstall'),/modified/);
   assert.equal(fs.readFileSync(path.join(active,'server.mjs'),'utf8'),'locally edited');
@@ -82,4 +83,12 @@ test('rejects directory links and unexpected private files before replacing acti
   fs.symlinkSync(a,path.join(b,'link'),'junction');
   assert.throws(()=>run('update',{source:b}),/Package link/);
   assert.equal(fs.readFileSync(path.join(active,'server.mjs'),'utf8'),'fixture 1');
+});
+
+test('future state paths under existing directory aliases are resolved before install',t=>{
+  const {home,run,source,active}=fixture(t);run('install',{source:source(1)});
+  const alias=path.join(home,'alias');fs.symlinkSync(path.dirname(active),alias,'junction');
+  assert.throws(()=>run('uninstall',{stateHome:path.join(alias,'codex','future','state')}),/overlaps/);
+  assert.throws(()=>run('uninstall',{taskHome:path.join(alias,'codex','future','tasks')}),/overlaps/);
+  assert.equal(fs.existsSync(active),true);
 });

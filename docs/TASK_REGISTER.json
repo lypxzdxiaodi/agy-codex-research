@@ -468,13 +468,19 @@
           "run": 49383182916,
           "result": "success",
           "scope": "All eight jobs passed. Windows Node 22 job 151987071489 log explicitly confirms official native Codex 0.177.4 initialize/initialized and child exit; no inference. Windows production audit clean."
+        },
+        {
+          "commit": "b7cf8da1749d2b2ddde9e1f794c87875ad087a1b",
+          "run": 49394662007,
+          "result": "partial-failure",
+          "scope": "Ubuntu root jobs and macOS assembled integration passed; macOS Node 20/22 root failed overlapping non-existing state path test (realpath /var versus /private/var); other jobs still running at review."
         }
       ],
-      "next": "Review current installer CI (root lifecycle fixtures on all OS/Node versions); then integrate a versioned assembled candidate, real prepared package install/update/rollback and deterministic artifact packaging. Verify host CLI contract and smoke instructions; no release claim until all automatable gates pass.",
+      "next": "Review canonical future-path fix CI and actual installer integration; then versioned assembled candidate and reproducible package. No release until full gates.",
       "remaining": [
-        "Native Windows executable smoke and pinned-lock CI passed, including actual handshake/exit.",
-        "Manual local-directory lifecycle implementation and synthetic fixtures added; hosted CI pending. Real prepared package integration and versioned reproducible package pending.",
-        "Actual host discovery, GUI, model inference and explicit operator quiescence remain manual smoke limitations."
+        "Pinned lock and real Windows native CLI handshake passed.",
+        "Initial manual installer CI exposed macOS alias on nonexistent state leaf. Resolve nearest existing ancestors and include AGY_RESEARCH_HOME override; add junction regression. Fix CI pending.",
+        "Versioned candidate, actual prepared package integration, reproducible artifact and host smoke instructions pending."
       ]
     },
     {
