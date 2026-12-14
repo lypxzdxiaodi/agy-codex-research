@@ -38,6 +38,8 @@ jobs:
         working-directory: dist/codex
       - run: npm ci --ignore-scripts
         working-directory: dist/codex
+      - run: npm run build:panel
+        working-directory: dist/codex
       - run: node ../../scripts/prepare-bridge-tests.mjs
         working-directory: dist/codex
       - run: npm test
@@ -50,6 +52,8 @@ jobs:
           node --test research-governance/test-guarded-bridge.mjs
           cp ../../scripts/test-configured-bridge.mjs research-governance/test-configured-bridge.mjs
           node --test research-governance/test-configured-bridge.mjs
+          cp ../../scripts/test-panel-mcp.mjs research-governance/test-panel-mcp.mjs
+          node --test research-governance/test-panel-mcp.mjs
         working-directory: dist/codex
       - if: always()
         run: npm audit --omit=dev --json

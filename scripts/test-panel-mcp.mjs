@@ -1,0 +1,74 @@
+// Run inside the assembled package with installed official SDK dependencies.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { SessionPolicy } from './session-policy.mjs';
+const uri = 'ui://agy-research/control.html';
+const a = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', b = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+test('assembled offline panel MCP tool/resource contract, local presenter fixture and exact mode update', async t => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-mcp-panel-'));
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  const cwd = path.join(base, 'workspace'); fs.mkdirSync(cwd);
+  const policy = new SessionPolicy(path.join(base, 'state'));
+  policy.observe(a,cwd); policy.observe(b,cwd);
+  const here = new URL('.', import.meta.url);
+  const module = f => JSON.stringify(new URL(f,here).href);
+  const script = [
+    'import {readFileSync} from "node:fs";',
+    'import {StdioServerTransport} from "@modelcontextprotocol/sdk/server/stdio.js";',
+    'import {SessionPolicy} from ' + module('session-policy.mjs') + ';',
+    'import {WorkspaceReservations} from ' + module('workspace-reservations.mjs') + ';',
+    'import {createPanelServer} from ' + module('panel-mcp.mjs') + ';',
+    'const policy=new SessionPolicy(' + JSON.stringify(policy.base) + ');',
+    'const presenter=async p=>({decision:p.kind==="panel-access"?"view":"change-mode"});',
+    'const html=readFileSync(new URL(' + module('panel.html') + '),"utf8");',
+    'await createPanelServer({policy,reservations:new WorkspaceReservations(policy),presenter,html}).connect(new StdioServerTransport());'
+  ].join('\n');
+  const client = new Client({name:'panel-fixture',version:'1.0.0'});
+  const transport = new StdioClientTransport({command:process.execPath,args:['--input-type=module','-e',script],
+    cwd:fileURLToPath(new URL('../',here)),stderr:'pipe'});
+  t.after(async()=>{ await client.close(); });
+  await client.connect(transport);
+  const tools = (await client.listTools()).tools;
+  assert.deepEqual(tools.map(x=>x.name).sort(), ['panel_list','panel_open','panel_set_mode']);
+  const open=tools.find(x=>x.name==='panel_open');
+  assert.equal(open._meta.ui.resourceUri,uri);
+  assert.equal(open._meta['com.google.antigravity/ui'].entrypoints[0].type,'aux_pane');
+  for(const name of ['panel_list','panel_set_mode']) assert.deepEqual(tools.find(x=>x.name===name)._meta.ui.visibility,['app']);
+  assert.ok((await client.listResources()).resources.some(x=>x.uri===uri));
+  const resource = (await client.readResource({uri})).contents[0];
+  assert.equal(resource.mimeType,'text/html;profile=mcp-app');
+  assert.match(resource.text,/Gemini \/ Codex/);
+  assert.match(resource.text,/<script>/);
+  assert.ok(!resource.text.includes('<!--PANEL_SCRIPT-->'));
+  assert.ok(!/<script[^>]+src=/i.test(resource.text));
+  const opening=await client.callTool({name:'panel_open',arguments:{}});
+  assert.ok(!opening.structuredContent);
+  assert.ok(!JSON.stringify(opening).includes(a));
+  const list=await client.callTool({name:'panel_list',arguments:{}});
+  assert.equal(list.structuredContent.selection,null);
+  assert.deepEqual(list.structuredContent.conversations.map(x=>x.conversationId),[a,b]);
+  const bad=await client.callTool({name:'panel_set_mode',arguments:{conversationId:a,mode:'hybrid',revision:0,approved:true}});
+  assert.equal(bad.isError,true); assert.equal(policy.read(a).mode,'native');
+  const changed=await client.callTool({name:'panel_set_mode',arguments:{conversationId:a,mode:'hybrid',revision:0}});
+  assert.equal(changed.structuredContent.mode,'hybrid');
+  assert.equal(policy.read(a).mode,'hybrid'); assert.equal(policy.read(b).mode,'native');
+  const stale=await client.callTool({name:'panel_set_mode',arguments:{conversationId:a,mode:'native',revision:0}});
+  assert.equal(stale.isError,true); assert.equal(policy.read(a).mode,'hybrid');
+});
+test('configured production panel entry opens without disclosing sessions; headless POSIX refuses listing', {skip:process.platform==='win32'},async t=>{
+  const config=JSON.parse(fs.readFileSync(new URL('../mcp_config.json',import.meta.url),'utf8')).mcpServers.panel;
+  const root=fileURLToPath(new URL('../',import.meta.url));
+  const client=new Client({name:'panel-config-fixture',version:'1.0.0'});
+  const transport=new StdioClientTransport({command:process.execPath,args:config.args.map(x=>x.replace('${PLUGIN_ROOT}',root)),cwd:root,stderr:'pipe'});
+  t.after(async()=>{await client.close();});
+  await client.connect(transport);
+  assert.ok(!(await client.callTool({name:'panel_open',arguments:{}})).isError);
+  const list=await client.callTool({name:'panel_list',arguments:{}});
+  assert.equal(list.isError,true); assert.ok(!list.structuredContent);
+});

@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.2.0-dev
+- Add separate official ext-apps 1.7.5 side panel, offline HTML build, explicit observed-session selection and local confirmation, configured entry and actual SDK contract fixtures. Backend CI 49211020358 passed 8/8; new CI pending. No real desktop or model settings yet.
 - Accept P2 offline at 253fd3d / CI 49203883442 (8/8); activate P3. Add staged explicit local-consent panel list and revision-bound mode change backend, Windows prompt variants and tests. No active UI or real desktop; new CI pending.
 - Repair reservation fixtures for revision-bound host workspace observations; test stale receipt admission after workspace removal/restoration and use current revisions for linked-worktree exclusion. CI 49197867647 failed six root jobs; both assembled jobs passed. New CI pending; no runtime authorization changes.
 - Bind new dispatch receipt to current observed host cwd; clear stale workspace on empty observation and invalidate revision-bound receipts when workspace changes without stopping owned work. Scoped inventory CI 49197455902 passed 8/8. New CI pending.

@@ -1,0 +1,10 @@
+import { readFileSync } from 'node:fs';
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { SessionPolicy } from './session-policy.mjs';
+import { WorkspaceReservations } from './workspace-reservations.mjs';
+import { windowsUserPresenter } from './local-user-prompt.mjs';
+import { createPanelServer } from './panel-mcp.mjs';
+const policy = new SessionPolicy();
+const html = readFileSync(new URL('./panel.html', import.meta.url), 'utf8');
+const server = createPanelServer({ policy, reservations: new WorkspaceReservations(policy), presenter: windowsUserPresenter, html });
+await server.connect(new StdioServerTransport());

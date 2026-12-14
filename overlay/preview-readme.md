@@ -7,3 +7,5 @@ The assembled package uses the guarded Node MCP entry and registered conversatio
 The legacy research ledger is not yet the completed optional governance feature. No automatic activation, no assumed existing-thread import, no release claim. See the extension repository task register and acceptance document for current evidence and remaining gates. Do not install into a production profile until a versioned candidate and smoke-test instructions are provided.
 
 The original upstream README is preserved as UPSTREAM-README.md for attribution and reference only; its invocation, approval and worktree examples do not apply to this guarded assembly. See LICENSE, NOTICE, RESEARCH-LICENSE and RESEARCH-THIRD-PARTY.md.
+
+Development panel: after regenerating the derived dependency lock and running `npm ci --ignore-scripts` in the assembled package, run `npm run build:panel`. The Antigravity App side panel (2.34+) requires explicit observed-conversation selection and local Windows confirmation. POSIX/headless requests currently fail closed. This is not a release or installation acceptance.

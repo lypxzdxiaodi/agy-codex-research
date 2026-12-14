@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gemini / Codex collaboration</title>
+<style>
+:root{color-scheme:light dark;font:14px system-ui,sans-serif}
+body{margin:0;padding:16px;background:var(--color-background-primary,Canvas);color:var(--color-text-primary,CanvasText)}
+h1{font-size:18px;margin:0 0 8px}p{line-height:1.45}label{display:block;margin:14px 0 4px;font-weight:600}
+select{width:100%;padding:8px}button{padding:8px 12px;margin:6px 6px 6px 0;cursor:pointer}button:disabled{cursor:default}
+#details{white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid GrayText;border-radius:6px;padding:10px;min-height:64px}
+#notice{min-height:36px;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<h1>Gemini / Codex</h1>
+<p>Native mode uses Gemini alone. Hybrid mode lets Gemini plan and delegate technical execution to Codex in the selected conversation. Turning hybrid off does not stop existing work.</p>
+<button id="refresh" disabled>Show observed conversations</button>
+<label for="sessions">Choose the exact conversation (no automatic selection)</label>
+<select id="sessions" disabled><option value="">Choose a conversation</option></select>
+<p id="details">No conversation selected.</p>
+<button id="native" disabled>Use native Gemini</button><button id="hybrid" disabled>Enable hybrid</button>
+<p id="notice" role="status" aria-live="polite">Connecting to Antigravity…</p>
+<p>Local confirmation is required for each list request and mode change. Reserved or uncertain work is not proof of a live running process. Model/effort settings are not implemented in this development build.</p>
+<!--PANEL_SCRIPT-->
+</body>
+</html>

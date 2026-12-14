@@ -54,12 +54,17 @@ try {
   // Do not advertise blocked worktree actions as eager tools.
   delete config.mcpServers.bridge.tools?.codex_worktree;
   config.mcpServers.research={command:'node',args:['${PLUGIN_ROOT}/research-governance/server.mjs'],timeoutSeconds:60,tools:{research_status:{eager:true},research_plan:{eager:true},research_prepare:{eager:true},research_record:{eager:true}}};
+  config.mcpServers.panel={command:'node',args:['${PLUGIN_ROOT}/research-governance/panel-server.mjs'],timeoutSeconds:180};
   const write=(p,x)=>fs.writeFileSync(path.join(tmp,p),JSON.stringify(x,null,2)+'\n');
   write('plugin.json',manifest);
   write('mcp_config.json',config);
   write('hooks.json',hookConfig());
   // Apply security override only to assembled package; regenerate its lock before npm ci.
   pkg.overrides={...pkg.overrides,'cross-spawn':'^7.1.1'};
+  // ext-apps 1.x uses the existing MCP SDK 1.x and zod; pin the UI dependency.
+  pkg.dependencies={...pkg.dependencies,'@modelcontextprotocol/ext-apps':'1.7.5'};
+  pkg.devDependencies={...pkg.devDependencies,esbuild:'0.28.2'};
+  pkg.scripts={...pkg.scripts,'build:panel':'node research-governance/panel-build.mjs'};
   write('package.json',pkg);
   write('RESEARCH-BUILD.json',{extension:'0.2.0-dev',upstreamVersion:pkg.version,upstreamCommit:pin?.commit??(rev.status===0?rev.stdout.trim():null),upstreamDirty:dirty.status===0?Boolean(dirty.stdout.trim()):null,windowsLauncher:win,guardedBridge:true});
   fs.renameSync(tmp,dest);

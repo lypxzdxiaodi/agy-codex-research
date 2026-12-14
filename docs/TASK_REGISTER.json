@@ -213,13 +213,20 @@
         "AGY-002"
       ],
       "scope": "Official MCP Apps UI, explicit conversation selection, durable thread and model settings, authorized UI mutations.",
-      "evidence": [],
-      "next": "Verify CI for staged control-panel local-consent backend and exact revision CAS tests; then register a separate panel MCP server with the compatible official ext-apps 1.x SDK, linked side-panel resource, offline bundled client, and actual SDK contract tests. Explicit user selection, no recency inference. Add real model/effort catalog validation, thread/status presentation and controlled settings; no model-inferred approval or silent fallback.",
+      "evidence": [
+        {
+          "commit": "003f46484a9948129f3de9258f2a707a763530ca",
+          "run": 49211020358,
+          "result": "success",
+          "scope": "All eight hosted jobs passed; staged local-consent panel backend, exact mode CAS and local presenter fixture. No real Windows GUI or MCP Apps yet."
+        }
+      ],
+      "next": "Verify hosted CI for official ext-apps 1.7.5 side-panel resource and configured entry, including actual SDK contract, strict schemas, offline bundle, dependency audit and root assembly. Repair any failures without relaxing authorization. Then add validated Codex model/effort preferences and durable application at guarded dispatch, explicit owned thread/status selection, usable local confirmation on supported POSIX hosts, and UI tests.",
       "remaining": [
-        "Staged ControlPanel.list and setMode require separate local consent; tests pending hosted CI. Not connected to MCP or UI yet.",
-        "Confirm ext-apps 1.x exact package peer requirements before dependency change; bundle offline; app visibility is not authorization.",
-        "Windows presenter remains untested on desktop; POSIX/headless panel access fails closed. Need usable POSIX local user confirmation or documented supported-client decision before preview.",
-        "No model/effort settings or live status integration yet. No implicit thread selection or paid model calls."
+        "Panel backend CI 49211020358 passed 8/8. Official SDK side panel, offline esbuild resource and actual SDK configured-entry tests awaiting new CI. No real Antigravity iframe test.",
+        "Panel uses one local confirmation per list and per exact revision mode update; Windows GUI remains untested and POSIX/headless operations fail closed. Need supported POSIX local presenter or explicit supported-client decision.",
+        "No model/effort selection or actual model catalog validation yet. Thread display only; no implicit selection or live status claim.",
+        "Final reproducible dependency lock, build packaging, install/update/rollback remain later gates."
       ]
     },
     {
