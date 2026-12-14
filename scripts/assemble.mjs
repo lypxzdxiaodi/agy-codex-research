@@ -34,6 +34,8 @@ try {
  try {
   fs.cpSync(source,tmp,{recursive:true,filter:p=>!['.git','node_modules'].includes(path.basename(p))&&!/^\.env(?:$|\.)/.test(path.basename(p))});
   fs.cpSync(path.join(here,'src'),path.join(tmp,'research-governance'),{recursive:true});
+  // Legacy developer-only MCP and CLI must not ship as host entrypoints.
+  for(const p of ['server.mjs','cli.mjs'])fs.rmSync(path.join(tmp,'research-governance',p));
   // Remove only incompatible upstream host entrypoints from the staged output.
   // The reviewed vendor checkout, LICENSE and NOTICE remain untouched.
   for(const p of ['agents/codex.md','skills/codex-delegate','skills/codex-review'])fs.rmSync(path.join(tmp,p),{recursive:true,force:true});
@@ -42,7 +44,8 @@ try {
   fs.copyFileSync(path.join(here,'overlay','preview-readme.md'),path.join(tmp,'README.md'));
   manifest.description='Opt-in, conversation-scoped Gemini planning and Codex execution; native by default. Development build, not yet an installable preview.';
   manifest.suggestedPrompts=['Check the collaboration mode for this conversation before delegating.','Review the status of the explicitly owned Codex thread without starting another task.'];
-  for(const p of ['skills/research-delegate','rules/research-governance.md'])fs.cpSync(path.join(here,'overlay',p),path.join(tmp,p),{recursive:true});
+  // The old research-delegate skill and governance rule used untrusted prepare/record.
+  // The guarded routing rule and official panel are the only shipped guidance.
   fs.copyFileSync(path.join(here,'README.md'),path.join(tmp,'RESEARCH-EXTENSION.md'));
   fs.copyFileSync(path.join(here,'THIRD_PARTY.md'),path.join(tmp,'RESEARCH-THIRD-PARTY.md'));
   fs.copyFileSync(path.join(here,'LICENSE'),path.join(tmp,'RESEARCH-LICENSE'));
@@ -54,7 +57,7 @@ try {
   // Do not advertise blocked worktree actions as eager tools.
   delete config.mcpServers.bridge.tools?.codex_worktree;
   delete config.mcpServers.bridge.tools?.codex_review;
-  config.mcpServers.research={command:'node',args:['${PLUGIN_ROOT}/research-governance/server.mjs'],timeoutSeconds:60,tools:{research_status:{eager:true},research_plan:{eager:true},research_prepare:{eager:true},research_record:{eager:true}}};
+  // No model-facing legacy ledger server. Trusted management is exposed via the panel.
   config.mcpServers.panel={command:'node',args:['${PLUGIN_ROOT}/research-governance/panel-server.mjs'],timeoutSeconds:180};
   const write=(p,x)=>fs.writeFileSync(path.join(tmp,p),JSON.stringify(x,null,2)+'\n');
   write('plugin.json',manifest);

@@ -81,3 +81,5 @@
 - Verify orphan reconciliation CI 49296416081 (8/8); add exact settled local human task acceptance, dependency snapshot CAS, distinct local presenters and regression tests. Human attestation is not automatic validation; new CI pending.
 
 - Correct the acceptance race fixture's missing blocker thread argument after CI 49306484707 (Linux Node 22 106/107); no production changes, new CI pending.
+
+- Retire legacy production governance MCP/CLI and routing skill; add locally confirmed independent governance toggle to actual MCP Apps panel. Trusted acceptance CI 49306735042 passed 8/8; new assembly and SDK checks pending CI. Task management UI remains incomplete.

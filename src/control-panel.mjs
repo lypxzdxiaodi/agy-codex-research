@@ -16,7 +16,7 @@ function project(s) {
       !(s.cwd === null || typeof s.cwd === 'string') ||
       typeof s.lastSeen !== 'string') fail();
   return { conversationId: s.id, mode: s.mode, revision: s.revision,
-    cwd: s.cwd, lastSeen: s.lastSeen,
+    cwd: s.cwd, lastSeen: s.lastSeen, governanceEnabled: s.governanceEnabled === true,
     modelPreference: Object.hasOwn(s, 'modelPreference') ? exactModelPreference(s.modelPreference) : null };
 }
 

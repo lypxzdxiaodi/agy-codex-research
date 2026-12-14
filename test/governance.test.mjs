@@ -38,7 +38,9 @@ test('assembly guards the pinned entry, registers hooks, and rejects overwrite',
  assert.equal(cfg.mcpServers.bridge.command,'node');
  assert.deepEqual(cfg.mcpServers.bridge.args,['${PLUGIN_ROOT}/server.mjs']);
  assert.equal(cfg.mcpServers.bridge.env.CODEX_APPROVAL,'on-request');
- assert.equal(cfg.mcpServers.research.command,'node');
+ assert.deepEqual(Object.keys(cfg.mcpServers).sort(),['bridge','panel']);
+ for(const p of ['research-governance/server.mjs','research-governance/cli.mjs','skills/research-delegate','rules/research-governance.md'])assert.ok(!fs.existsSync(path.join(dest,p)),p);
+ assert.doesNotMatch(routing,/research_prepare|research_record/);
  assert.deepEqual(cfg.mcpServers.panel.args,['${PLUGIN_ROOT}/research-governance/panel-server.mjs']);
  assert.equal(JSON.parse(fs.readFileSync(path.join(dest,'package.json'))).dependencies['@modelcontextprotocol/ext-apps'],'1.7.5');
  assert.equal(JSON.parse(fs.readFileSync(path.join(dest,'package.json'))).overrides['cross-spawn'],'^7.1.1');

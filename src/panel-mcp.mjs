@@ -1,15 +1,19 @@
-// Separate control-plane server: no Codex execution, approvals or governance tools.
+// Separate control-plane server: no Codex execution or model-supplied consent.
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server';
 import { z } from 'zod';
 import { ControlPanel } from './control-panel.mjs';
+import { TaskSessionLinks } from './task-session-links.mjs';
+import { Store } from './store.mjs';
 
 export const PANEL_URI = 'ui://agy-research/control.html';
 const empty = z.strictObject({});
 const text = message => ({ content: [{ type: 'text', text: message }] });
-export function createPanelServer({ policy, reservations, presenter, html, catalogReader, statusReader }) {
+export function createPanelServer({ policy, reservations, presenter, html, catalogReader, statusReader, store = new Store() }) {
   if (typeof html !== 'string' || !html.length || Buffer.byteLength(html) > 10 * 1024 * 1024) throw Error('Build the offline control panel first.');
   const panel = new ControlPanel(policy, reservations, presenter, catalogReader, statusReader);
+  const governance = new TaskSessionLinks(policy, reservations, store, presenter);
+  let pending = false;
   const server = new McpServer({ name: 'agy-research-control', version: '0.2.0' });
   registerAppResource(server, 'Collaboration controls', PANEL_URI, {
     mimeType: RESOURCE_MIME_TYPE,
@@ -24,12 +28,14 @@ export function createPanelServer({ policy, reservations, presenter, html, catal
   const helper = (name, description, inputSchema, run) => registerAppTool(server, name, {
     description, inputSchema, _meta: { ui: { resourceUri: PANEL_URI, visibility: ['app'] } }
   }, async (args, extra) => {
+    if (pending) return { ...text('Another control panel request is pending.'), isError: true };
+    pending = true;
     try {
       const result = await run(args, extra.signal);
       return { ...text('Local user confirmation completed. View the result in the panel.'), structuredContent: result };
     } catch {
       return { ...text('Control panel request denied or unavailable. Refresh and explicitly confirm locally.'), isError: true };
-    }
+    } finally { pending = false; }
   });
   helper('panel_list', 'Request local user confirmation to view observed conversations.', empty, (a,s) => panel.list(a,s));
   helper('panel_models', 'Request local confirmation to read the configured Codex model catalog. Does not start a task.', empty, (a,s) => panel.models(a,s));
@@ -42,5 +48,8 @@ export function createPanelServer({ policy, reservations, presenter, html, catal
   helper('panel_thread_status', 'Request explicit local confirmation to inspect advisory stored status for an exact owned thread. Does not resume, stop or release work.', z.strictObject({
     conversationId: z.string(), revision: z.number().int().nonnegative(), threadId: z.string()
   }), (a,s) => panel.threadStatus(a,s));
+  helper('panel_set_governance', 'Request local confirmation to change optional governance independently of collaboration mode. No task is approved or started.', z.strictObject({
+    conversationId: z.string(), policyRevision: z.number().int().nonnegative(), enabled: z.boolean()
+  }), (a,s) => governance.setEnabled(a,s));
   return server;
 }

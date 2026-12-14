@@ -3,6 +3,7 @@ const app = new App({ name: 'AGY Research Control', version: '0.2.0' });
 const el = id => document.getElementById(id);
 const refresh = el('refresh'), select = el('sessions'), native = el('native'), hybrid = el('hybrid'), notice = el('notice'), details = el('details');
 const models = el('models'), catalog = el('catalog');
+const governanceOn = el('governance-on'), governanceOff = el('governance-off');
 const model = el('model'), effort = el('effort'), save = el('save-model');
 const thread = el('owned-thread'), readStatus = el('read-status'), threadStatus = el('thread-status');
 let connected = false, busy = false, sessions = [], options = [];
@@ -21,9 +22,12 @@ function render() {
   save.disabled = !connected || busy || !s || !m || !m.efforts.includes(effort.value);
   native.disabled = !connected || busy || !s || s.mode === 'native';
   hybrid.disabled = !connected || busy || !s || s.mode === 'hybrid';
+  governanceOn.disabled = !connected || busy || !s || !s.cwd || s.governanceEnabled !== false;
+  governanceOff.disabled = !connected || busy || !s || s.governanceEnabled !== true;
   details.textContent = s ? [
     'Conversation: ' + s.conversationId, 'Workspace: ' + (s.cwd ?? '(none)'),
     'Mode: ' + s.mode, 'Revision: ' + s.revision,
+    'Task governance: ' + (s.governanceEnabled === true ? 'enabled' : 'disabled'),
     'Codex profile: ' + (s.modelPreference ? s.modelPreference.model + ' / ' + s.modelPreference.effort : '(unset — new Codex work is blocked)'),
     'Owned threads: ' + (s.ownedThreadIds.join(', ') || '(none)'),
     'Reservation: ' + (s.reservation?.state ?? 'none')
@@ -124,6 +128,18 @@ function change(mode) {
     notice.textContent = 'Mode saved for ' + changed.conversationId + '. Show conversations again to inspect current state.';
   });
 }
+function changeGovernance(enabled) {
+  const s = chosen();
+  if (!s || s.governanceEnabled === enabled) return;
+  return act(async () => {
+    const changed = await request('panel_set_governance', { conversationId: s.conversationId, policyRevision: s.revision, enabled });
+    if (changed.conversationId !== s.conversationId || changed.enabled !== enabled || changed.mode !== s.mode) throw Error('Unexpected response');
+    clearSnapshots();
+    notice.textContent = 'Task governance setting saved. Collaboration mode and existing work are unchanged. Show conversations again.';
+  });
+}
+governanceOn.addEventListener('click', () => changeGovernance(true));
+governanceOff.addEventListener('click', () => changeGovernance(false));
 native.addEventListener('click', () => change('native'));
 hybrid.addEventListener('click', () => change('hybrid'));
 render();
