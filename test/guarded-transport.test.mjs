@@ -68,3 +68,50 @@ test('SDK handshake and lifecycle are forwarded without receipt or admission', a
   await s.transport.close(); s.inner.onclose(); s.inner.onerror(Error('fixture error'));
   assert.deepEqual(s.lifecycle, ['start', 'close', 'onclose', 'fixture error']);
 });
+
+test('unscoped cancellation and colliding typed IDs cannot change the original request', async () => {
+  let authorizations = 0;
+  const s = setup(message => { authorizations++; return allow(message); }, () => true);
+  await s.transport.start();
+  s.inner.onmessage(call('codex_wait', {}, 7));
+  s.inner.onmessage({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: 7, reason: 'untrusted' } });
+  s.inner.onmessage(call('codex_interrupt', {}, 7));
+  s.inner.onmessage({ jsonrpc: 'invalid', id: 7, method: 'ping' });
+  s.inner.onmessage({ jsonrpc: '2.0', id: 7, method: 'notifications/cancelled', params: { requestId: 7 } });
+  s.inner.onmessage(call('codex_status', {}, '7'));
+  await tick();
+  assert.deepEqual(s.received.map(([m]) => [m.id, m.params.name]), [[7, 'codex_wait'], ['7', 'codex_status']]);
+  assert.equal(authorizations, 2);
+  assert.equal(s.sent.length, 0);
+  let finish;
+  s.inner.send = () => new Promise(resolve => { finish = resolve; });
+  const response = s.transport.send({ jsonrpc: '2.0', id: 7, result: {} });
+  s.inner.onmessage(call('codex_interrupt', {}, 7));
+  assert.equal(authorizations, 2);
+  finish();
+  await response;
+  assert.equal(s.transport.inFlight.has(7), false);
+  assert.equal(s.transport.inFlight.has('7'), true);
+  s.inner.onclose();
+  assert.equal(s.transport.inFlight.size, 0);
+});
+
+test('rejected ID stays occupied until its sanitized error is written', async () => {
+  let authorizations = 0;
+  const s = setup(message => { authorizations++; if (authorizations === 1) throw Error('private'); return allow(message); }, () => true);
+  await s.transport.start();
+  let finish;
+  s.inner.send = message => { s.sent.push([message]); return new Promise(resolve => { finish = resolve; }); };
+  s.inner.onmessage(call('codex_run', {}, 9));
+  s.inner.onmessage(call('codex_run', {}, 9));
+  await tick();
+  assert.equal(authorizations, 1);
+  assert.equal(s.received.length, 0);
+  assert.equal(s.sent.length, 1);
+  assert.ok(!JSON.stringify(s.sent).includes('private'));
+  s.inner.onmessage(call('codex_run', {}, 9));
+  assert.equal(authorizations, 1);
+  finish();
+  await tick();
+  assert.equal(s.transport.inFlight.has(9), false);
+});

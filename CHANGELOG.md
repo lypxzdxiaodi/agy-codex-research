@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.2.0-dev
+- Explicitly isolate generic MCP cancellation and overlapping typed wire IDs; preserve existing turn/receipt/workspace ownership and test active wait with foreign colliding interrupt. Recovery cleanup CI 49183729537 passed 8/8; new CI pending; no production activation.
 - Close cross-bridge stale cleanup/ownership race; add same-bridge and deferred cross-bridge confirmation fixtures and safe unwitnessed-crash quarantine guidance. Prior explicit recovery CI 49177672504 passed 8/8; new CI pending. No force unlock, desktop or production activation.
 - Stage exact request-bound AppServer process generation and actual child-exit evidence without release; isolated child tests 2/2; assembled restart CI 49158406117 passed 8/8. New CI pending, no production activation.
 - Add assembled restart fixture with independent fake AppServer history and same-bridge uncertain status recovery; previous detached diagnostic CI 49152130777 passed 8/8. New CI pending. Exclusion retained, no production activation.

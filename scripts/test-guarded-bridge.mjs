@@ -148,6 +148,20 @@ test('assembled guarded server executes original run/review callbacks with real 
   assert.equal(status[0].agy_reservation_state, 'active');
   const wait = success(await call('codex_wait', issue('codex_wait', { thread_id: tid, wait_seconds: 0 }, A, true)));
   assert.equal(wait.status, 'inProgress');
+  // Generic MCP cancellation carries no trusted host conversation. It must
+  // neither cancel the SDK wait nor interrupt the admitted Codex turn. A
+  // different request reusing the live wire ID must not poison its response.
+  const waiting = call('codex_wait', issue('codex_wait', { thread_id: tid, wait_seconds: 1 }));
+  const waitId = seq;
+  write({ method: 'notifications/cancelled', params: { requestId: waitId, reason: 'unscoped fixture cancellation' } });
+  write({ id: waitId, method: 'tools/call', params: {
+    name: 'codex_interrupt', arguments: issue('codex_interrupt', { thread_id: tid }, B)
+  } });
+  const waited = success(await waiting);
+  assert.equal(waited.thread_id, tid);
+  assert.equal(waited.status, 'inProgress');
+  assert.equal(waited.agy_reservation_state, 'active');
+  assert.equal(reservations.read().active[0].id, pendingStart.id);
   assert.equal(authorizeHook(policy, { hookEventName: 'PreToolUse', conversationId: A, toolCall: {
     id: 'native-steer', name: 'mcp_codex_bridge_codex_steer', args: { thread_id: tid, prompt: 'deny' }
   } }).decision, 'deny');
