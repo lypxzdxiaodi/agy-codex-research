@@ -231,13 +231,20 @@
           "run": 49218212152,
           "result": "success",
           "scope": "8/8 hosted jobs passed. Linux Node 22 root 77/77, upstream 24/24, SDK fixture 1/1, guarded bridge 5/5, configured entry 1/1, actual panel SDK 2/2; production audit zero vulnerabilities. Offline catalog only."
+        },
+        {
+          "commit": "8fc9f337de9ae9631f456a4e6d18402399889ded",
+          "run": 49225513910,
+          "result": "success",
+          "scope": "All 8 hosted jobs passed. Linux Node 22 root 80/80, actual panel SDK 2/2, guarded bridge 5/5, configured entry 1/1, upstream 24/24, SDK fixture 1/1, production audit clean. Staged preference CAS only."
         }
       ],
-      "next": "Verify hosted CI for staged exact model preference CAS and local confirmation fixtures; wire exact preference into guarded dispatch on the actual App Server connection with fresh model/list validation before reservation, revision check at admission, no unapproved overrides/fallback and explicit handling of review/start semantics. Only then expose the setter and picker. Add owned status and supported local presenter tests.",
+      "next": "Verify hosted CI for guarded configured-profile execution and actual assembled wire fixtures. Extend restart/resume and process-generation race tests, resolve native reviewer model/effort semantics (deny configured-profile native review until verified), and enforce explicit user-selected profile/no model-callable overrides for preview dispatch before exposing picker setter. Complete owned status and supported local presenter tests.",
       "remaining": [
-        "Staged internal exact model/effort preference CAS and consent backend added; awaiting hosted CI. Not exposed via MCP/UI and not applied to execution yet.",
-        "Panel local Windows GUI remains untested and POSIX/headless operations fail closed. Need supported POSIX local presenter or explicit supported-client decision.",
-        "Wire model/effort on actual thread/start and turn/start, resolve review/start behavior without silent fallback; test new/resumed thread and races. Thread display only; no implicit selection or live status claim.",
+        "Internal preference CAS and local consent tests passed 8/8 CI 49225513910. Guarded configured-profile execution on real AppServer connection, exact send-boundary generation and wire fixture awaiting hosted CI. Setter still not exposed.",
+        "Legacy unset profiles retain prior dispatch behavior during staging only; final preview must enforce explicit profile or an explicitly user-approved default policy. No silent fallback.",
+        "Native review with a configured profile is denied before admission because review/start does not carry model/effort overrides; verify native review semantics or explicitly scope alternative before release. Add actual restart/resume and generation-race evidence.",
+        "Panel local Windows GUI remains untested; POSIX/headless operations fail closed. Need supported POSIX presenter or explicit supported-client decision. Thread display only; no live status claim.",
         "Final reproducible dependency lock, build packaging, install/update/rollback remain later gates."
       ]
     },

@@ -53,7 +53,13 @@ test('assembled guarded server executes original run/review callbacks with real 
   for (const id of [A, B]) { policy.observe(id, cwd); policy.setMode(id, 'hybrid', 0); }
   const fixture = path.resolve('guarded-test-server.mjs');
   makeGuardedFixture(fixture);
-  const fake = path.resolve('test/fake-codex.mjs'); fs.chmodSync(fake, 0o755);
+  // Extend only this test's temporary copy of the pinned fake catalog with
+  // the current official wire model field. Keep vendor and upstream tests intact.
+  const fake = path.join(base, 'profile-fake-codex.mjs');
+  const fakeSource = fs.readFileSync('test/fake-codex.mjs', 'utf8');
+  const modelAnchor = "data: [{ id: 'fake-model', displayName: 'Fake'";
+  assert.equal(fakeSource.split(modelAnchor).length, 2);
+  fs.writeFileSync(fake, fakeSource.replace(modelAnchor, "data: [{ id: 'fake-model', model: 'fake-model', displayName: 'Fake'"), { mode: 0o755 });
   const child = spawn(process.execPath, [fixture], { env: { ...process.env,
     AGY_RESEARCH_SESSION_HOME: state, CODEX_BIN: fake, CODEX_SANDBOX: 'workspace-write',
     CODEX_APPROVAL: 'on-request', CODEX_WAIT_SECONDS: '2', CODEX_RPC_TIMEOUT_MS: '5000' } });
@@ -218,6 +224,28 @@ test('assembled guarded server executes original run/review callbacks with real 
   const answered = success(await call('codex_respond', issue('codex_respond', { request_id: questionId, wait_seconds: 2 }, A, true)));
   assert.equal(answered.status, 'completed'); assert.equal(answered.latest_message, 'answer=fixture-user-answer');
   assert.equal(answered.agy_reservation_state, 'none');
+  // Persist through the internal CAS only (no public picker save yet).
+  // Confirm actual wire values via the pinned fake's inspect-meta prompt.
+  policy.setModelPreference(A, { model: 'fake-model', effort: 'low' }, policy.read(A).revision);
+  denied(await call('codex_run', issue('codex_run', { ...run, model: 'fake-model' })));
+  denied(await call('codex_review', issue('codex_review', { cwd, wait_seconds: 2 })));
+  assert.equal(reservations.read().active.length, 0);
+  const exact = success(await call('codex_run', issue('codex_run', { cwd, prompt: 'inspect-meta', wait_seconds: 2 })));
+  assert.equal(exact.status, 'completed');
+  const firstMeta = JSON.parse(exact.latest_message).meta;
+  assert.equal(firstMeta.startModel, 'fake-model');
+  assert.equal(firstMeta.startEffort, 'low');
+  assert.equal(firstMeta.lastTurnParams.model, 'fake-model');
+  assert.equal(firstMeta.lastTurnParams.effort, 'low');
+  policy.setModelPreference(A, { model: 'fake-model', effort: 'medium' }, policy.read(A).revision);
+  const reuse = success(await call('codex_run', issue('codex_run', { thread_id: exact.thread_id, prompt: 'inspect-meta', wait_seconds: 2 })));
+  assert.equal(reuse.thread_id, exact.thread_id);
+  const reuseMeta = JSON.parse(reuse.latest_message).meta;
+  assert.equal(reuseMeta.lastTurnParams.model, 'fake-model');
+  assert.equal(reuseMeta.lastTurnParams.effort, 'medium');
+  policy.setModelPreference(B, { model: 'absent-fixture-model', effort: 'low' }, policy.read(B).revision);
+  denied(await call('codex_run', issue('codex_run', run, B)));
+  assert.equal(reservations.read().active.length, 0);
 });
 
 

@@ -7,12 +7,43 @@ import { recoveryPrompt, recoveryResponse } from './local-user-prompt.mjs';
 import { OwnedServerRequests } from './owned-server-requests.mjs';
 import { GuardedTransport } from './guarded-transport.mjs';
 import { authorizeBridgeRequest } from './dispatch-boundary.mjs';
+import { exactModelPreference, readModelCatalog, requireModelPreference } from './model-catalog.mjs';
 
 const starts = new Set(['codex_run', 'codex_review']);
 const reconcile = new Set(['codex_status', 'codex_wait', 'codex_interrupt', 'codex_steer', 'codex_respond', 'codex_recover']);
 const control = new Set(['codex_interrupt', 'codex_steer']);
 const validId = id => typeof id === 'string' && id.length > 0 && id.length <= 512 && !/[\s\0]/.test(id);
 const fail = () => { throw Error('Codex session authorization unavailable.'); };
+
+// The trusted profile, not the tool caller or upstream defaults, supplies
+// model/effort. Force the exact values even when the pinned Bridge would omit
+// unchanged values. Reject conflicting fields rather than silently replacing.
+function profileParams(method, params, profile) {
+  if (!profile) return params;
+  if (params.model !== undefined && params.model !== profile.model) fail();
+  if (method === 'turn/start') {
+    if ((params.effort !== undefined && params.effort !== profile.effort) ||
+        params.collaborationMode !== undefined || params.serviceTier !== undefined ||
+        params.serviceTierForTurn !== undefined) fail();
+    return { ...params, model: profile.model, effort: profile.effort };
+  }
+  if (!['thread/start','thread/resume'].includes(method)) fail();
+  const config = params.config ?? {};
+  if (typeof config !== 'object' || Array.isArray(config) ||
+      (config.model !== undefined && config.model !== profile.model) ||
+      (config.model_reasoning_effort !== undefined && config.model_reasoning_effort !== profile.effort) ||
+      config.model_provider !== undefined || params.modelProvider !== undefined ||
+      params.serviceTier !== undefined) fail();
+  return { ...params, model: profile.model, config: { ...config,
+    model: profile.model, model_reasoning_effort: profile.effort } };
+}
+function checkProfileResponse(response, profile) {
+  if (!profile) return;
+  // The exact request is mandatory. Some protocol versions omit effective
+  // values; never claim actual inference verification from an acknowledgement.
+  if ((response?.model !== undefined && response.model !== profile.model) ||
+      (response?.reasoningEffort !== undefined && response.reasoningEffort !== profile.effort)) fail();
+}
 
 export class BridgeStartGuard {
   constructor(bridge, policy, reservations, { userPresenter = null } = {}) {
@@ -54,6 +85,16 @@ export class BridgeStartGuard {
     if (typeof app.request === 'function') {
       const rawRequest = app.request.bind(app);
       app.request = (method, params, ...rest) => {
+        const context = this.context.getStore();
+        if (method === 'model/list' && context?.catalog) {
+          const c = context.catalog;
+          if (!app.proc || (c.process && c.process !== app.proc)) fail();
+          c.process = app.proc;
+        }
+        // Catalog validation and execution must use the same exact process.
+        // AppServer.call() may restart during await start(); check at send.
+        if (context?.start?.profile && ['thread/start','thread/resume','turn/start','review/start'].includes(method) &&
+            (!context.start.catalogProcess || app.proc !== context.start.catalogProcess)) fail();
         if (method === 'turn/start' || method === 'review/start') {
           const start = this.context.getStore()?.start;
           if (!start || start.threadId !== params?.threadId) fail();
@@ -64,6 +105,7 @@ export class BridgeStartGuard {
       };
     }
     const call = app.call.bind(app);
+    this.catalogCall = call;
     this.recovery = new StoredThreadRecovery(policy, reservations, call, {
       confirmRecovery: present ? async scope => recoveryResponse(await present(recoveryPrompt(scope))) : null
     });
@@ -138,11 +180,31 @@ export class BridgeStartGuard {
       if (name === 'codex_run' && (args.worktree || (args.approval ?? this.bridge.defaults.approval) === 'never' ||
           (args.sandbox ?? this.bridge.defaults.sandbox) === 'danger-full-access')) fail();
       const a = ctx.authorized;
+      const p = this.policy.read(a.conversationId);
+      if (!p.observed || p.revision !== a.revision) fail();
+      let profile = null, catalogProcess = null;
+      if (Object.hasOwn(p, 'modelPreference')) {
+        if (p.mode !== 'hybrid' || args.model !== undefined || args.effort !== undefined) fail();
+        // review/start has no model/effort fields. Do not promise that the
+        // native reviewer uses the profile until its override semantics are verified.
+        if (name !== 'codex_run') fail();
+        const requested = exactModelPreference(p.modelPreference);
+        const catalog = { process: null };
+        const options = await this.context.run({ ...ctx, catalog }, () => readModelCatalog(this.catalogCall));
+        profile = requireModelPreference(requested, options);
+        catalogProcess = catalog.process;
+        if (typeof this.bridge.app.request === 'function' &&
+            (!catalogProcess || this.bridge.app.proc !== catalogProcess)) fail();
+        args = { ...args, ...profile };
+      }
+      // The actual reservation CAS checks the original consumed receipt
+      // revision after the asynchronous catalog lookup, not a fresh revision.
       const admitted = this.lifecycle.admitStart({ ...a, message: { ...a.message,
         params: { ...a.message.params, arguments: args } } });
       const canonical = admitted.message.params.arguments;
       const start = { id: admitted.reservationId, name, cwd: canonical.cwd,
-        threadId: canonical.thread_id ?? null, resumeSent: false, turnBound: false };
+        threadId: canonical.thread_id ?? null, resumeSent: false, turnBound: false,
+        profile, catalogProcess };
       try {
         const result = await this.context.run({ ...ctx, start }, () => handler(canonical, ...extra));
         if (!start.turnBound) fail();
@@ -270,10 +332,11 @@ export class BridgeStartGuard {
         if (s.threadId !== null || params.cwd !== s.cwd ||
             (s.name === 'codex_review' ? params.sandbox !== 'read-only' :
               params.approvalPolicy === 'never' || params.sandbox === 'danger-full-access')) fail();
-        const res = await call(method, params, ...rest);
+        const res = await call(method, profileParams(method, params, s.profile), ...rest);
         if (res.cwd !== s.cwd) fail();
         this.lifecycle.threadResponse(s.id, res);
         s.threadId = res.thread.id;
+        checkProfileResponse(res, s.profile);
         return res;
       }
       if (method === 'thread/resume') {
@@ -281,8 +344,9 @@ export class BridgeStartGuard {
         if (s.name !== 'codex_run' || s.resumeSent || params.threadId !== s.threadId ||
             (params.cwd !== undefined && params.cwd !== s.cwd) || params.approvalPolicy === 'never' || params.sandbox === 'danger-full-access') fail();
         s.resumeSent = true;
-        const res = await call(method, { ...params, cwd: s.cwd }, ...rest);
+        const res = await call(method, profileParams(method, { ...params, cwd: s.cwd }, s.profile), ...rest);
         if (res.thread?.id !== s.threadId || (res.cwd !== undefined && res.cwd !== s.cwd)) fail();
+        checkProfileResponse(res, s.profile);
         return res;
       }
       if (method === (s.name === 'codex_review' ? 'review/start' : 'turn/start')) {
@@ -290,7 +354,7 @@ export class BridgeStartGuard {
             (params.cwd !== undefined && params.cwd !== s.cwd) || params.approvalPolicy === 'never' ||
             (method === 'review/start' && params.delivery !== 'inline')) fail();
         this.lifecycle.beforeTurn(s.id);
-        const res = await call(method, method === 'turn/start' ? { ...params, cwd: s.cwd } : params, ...rest);
+        const res = await call(method, profileParams(method, method === 'turn/start' ? { ...params, cwd: s.cwd } : params, s.profile), ...rest);
         if (method === 'review/start' && res.reviewThreadId !== s.threadId) fail();
         this.lifecycle.turnResponse(s.id, res);
         this.exitWitness.prune(id => this.lifecycle.pending.has(id));

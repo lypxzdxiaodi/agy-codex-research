@@ -2,13 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BridgeStartGuard } from '../src/bridge-start-guard.mjs';
 
-function fixture({ deferTerminal = false, presenter = null, stored = null } = {}) {
-  let revision = 1, mode = 'native';
+function fixture({ deferTerminal = false, presenter = null, stored = null, profile = undefined, catalog = null } = {}) {
+  let revision = 1, mode = profile ? 'hybrid' : 'native';
   const calls = [], records = new Map(), app = {
     handlers: { onNotification() {}, onExit() {}, onServerRequest(rawId, method, params) { calls.push(['request']); bridge.requests.set('req_' + rawId, { rawId, method, params, threadId: params.threadId }); } },
     respondError() { calls.push(['reject']); },
     async call(method, params) {
       calls.push([method, params]);
+      if (method === 'model/list' && catalog) return catalog();
       if (method === 'thread/start') return { thread: { id: 'thread' }, cwd: params.cwd };
       if (method === 'thread/resume') return { thread: { id: params.threadId }, cwd: params.cwd };
       if (method === 'turn/start' || method === 'review/start') {
@@ -23,7 +24,7 @@ function fixture({ deferTerminal = false, presenter = null, stored = null } = {}
   const bridge = { app, defaults: { sandbox: 'workspace-write', approval: 'on-request' }, threads: new Map(), requests: new Map(), pendingFor() { return []; }, changed() {}, respond(id, input) { calls.push(['reply', id, input]); this.requests.delete(id); return Promise.resolve('thread'); } };
   const reservations = {
     read() { return { active: [...records.values()] }; },
-    reserve(a) { const r = { id: 'r', conversationId: a.conversationId, threadId: a.threadId, turnId: null, workspace: { cwd: '/canonical' } }; records.set(r.id, r); return { ...r }; },
+    reserve(a) { if (a.revision !== revision) throw Error('stale reservation'); const r = { id: 'r', conversationId: a.conversationId, threadId: a.threadId, turnId: null, workspace: { cwd: '/canonical' } }; records.set(r.id, r); return { ...r }; },
     bindThread(id, threadId) { const r = records.get(id); r.threadId = threadId; return { ...r }; },
     bindTurn(id, threadId, turnId) { const r = records.get(id); assert.equal(r.threadId, threadId); r.turnId = turnId; return { ...r }; },
     settle(id, threadId, turnId, status) { assert.equal(records.get(id).turnId, turnId); assert.equal(status, deferTerminal ? 'interrupted' : 'completed'); records.delete(id); },
@@ -34,7 +35,8 @@ function fixture({ deferTerminal = false, presenter = null, stored = null } = {}
       return { conversationId, threadId, workspace: active.workspace, active: { ...active } };
     }
   };
-  const guard = new BridgeStartGuard(bridge, { mutate(id, fn) { return fn({ id, observed: true, revision, mode }); } }, reservations, { userPresenter: presenter });
+  const state = id => ({ id, observed: true, revision, mode, ...(profile === undefined ? {} : { modelPreference: profile }) });
+  const guard = new BridgeStartGuard(bridge, { read: state, mutate(id, fn) { return fn(state(id)); } }, reservations, { userPresenter: presenter });
   const invoke = (name, args, handler, conversationId = 'session') => guard.context.run({ used: false, authorized: { conversationId, revision,
     message: { params: { name, arguments: args } } } }, () => guard.wrap(name, handler)(args));
   return { app, bridge, guard, invoke, calls, records, switchMode(next) { mode = next; revision++; } };
@@ -217,4 +219,52 @@ test('cross-bridge settlement between stale cleanup and owned lookup never expos
   assert.equal(f.bridge.requests.has('old'), false);
   assert.equal(f.bridge.requests.has('unrelated'), true);
   assert.equal(f.calls.length, calls);
+});
+
+const profile = { model: 'fixture-wire-model', effort: 'fixture-effort' };
+const catalog = { data: [{ id: 'fixture-catalog-id', model: profile.model, displayName: 'Fixture', supportedReasoningEfforts: [{ reasoningEffort: profile.effort }] }], nextCursor: null };
+test('profile path refreshes catalog then forces exact model and effort for new or reused threads', async () => {
+  for (const existing of [false, true]) {
+    const f = fixture({ profile, catalog: async () => catalog });
+    const args = existing ? { thread_id: 'owned' } : { cwd: '/alias' };
+    await f.invoke('codex_run', args, async a => {
+      assert.equal(a.model, profile.model); assert.equal(a.effort, profile.effort);
+      const r = existing ? await f.app.call('thread/resume', { threadId: 'owned' })
+        : await f.app.call('thread/start', { cwd: a.cwd, sandbox: 'workspace-write' });
+      await f.app.call('turn/start', { threadId: r.thread.id });
+      return 'ok';
+    });
+    assert.deepEqual(f.calls.map(c => c[0]), ['model/list', existing ? 'thread/resume' : 'thread/start', 'turn/start']);
+    assert.equal(f.calls[1][1].model, profile.model);
+    assert.equal(f.calls[1][1].config.model_reasoning_effort, profile.effort);
+    assert.equal(f.calls[2][1].model, profile.model);
+    assert.equal(f.calls[2][1].effort, profile.effort);
+    assert.equal(f.records.size, 0);
+  }
+});
+test('profile path denies caller override, unverified native review, missing option and stale catalog race before admission', async () => {
+  const f = fixture({ profile, catalog: async () => catalog });
+  const unexpected = () => assert.fail('must not dispatch');
+  await assert.rejects(f.invoke('codex_run', { cwd: '/alias', model: profile.model }, unexpected));
+  await assert.rejects(f.invoke('codex_run', { cwd: '/alias', effort: 'other' }, unexpected));
+  await assert.rejects(f.invoke('codex_review', { cwd: '/alias' }, unexpected));
+  assert.equal(f.calls.length, 0);
+  const missing = fixture({ profile, catalog: async () => ({ data: [], nextCursor: null }) });
+  await assert.rejects(missing.invoke('codex_run', { cwd: '/alias' }, unexpected));
+  assert.equal(missing.records.size, 0);
+  let finish;
+  const racing = fixture({ profile, catalog: () => new Promise(r => { finish = r; }) });
+  const pending = racing.invoke('codex_run', { cwd: '/alias' }, unexpected);
+  racing.switchMode('native');
+  finish(catalog);
+  await assert.rejects(pending);
+  assert.equal(racing.records.size, 0);
+  assert.deepEqual(racing.calls.map(c => c[0]), ['model/list']);
+});
+test('profile RPC conflict cannot silently substitute a model and retains admitted uncertainty', async () => {
+  const f = fixture({ profile, catalog: async () => catalog });
+  await assert.rejects(f.invoke('codex_run', { cwd: '/alias' }, a =>
+    f.app.call('thread/start', { cwd: a.cwd, sandbox: 'workspace-write', model: 'other' })));
+  assert.deepEqual(f.calls.map(c => c[0]), ['model/list']);
+  assert.equal(f.records.get('r').uncertain, true);
 });

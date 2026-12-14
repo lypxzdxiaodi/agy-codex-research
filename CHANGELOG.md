@@ -47,3 +47,5 @@
 - Staged explicit owned recovery tool, shared trusted local confirmation and stale uncertain lifecycle cleanup; observed-child-exit and internal recovery CI 8/8 each, new assembled regression pending CI.
 
 - P3: verified bounded catalog CI 49218212152; stage exact locally confirmed model/effort preference CAS and fresh catalog matching, without exposing a setting that execution does not yet honor. Hosted regression results pending.
+
+- P3: verified exact preference CAS CI 49225513910; wire configured profiles into guarded execution with fresh catalog, original revision admission, exact process and explicit model/effort RPCs. Deny unverified configured-profile native review; retain staged unset path until final picker integration. Hosted regression results pending.
