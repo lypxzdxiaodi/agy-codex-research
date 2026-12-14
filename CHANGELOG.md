@@ -113,3 +113,5 @@ Joint CI 49345145419 Ubuntu assembled integration reached successful handoff exe
 - Accept AGY-004 offline at a2bd8014 / CI 49370283041 (8/8); activate AGY-005 and add audited derived-lock capture/validation and regression fixture. No pinned derived lock, installation or real host acceptance yet; new CI pending.
 
 - Pin exact audited derived lock captured in successful Ubuntu job 151984372542 / run 49382416590, verify bytes at assembly and use npm ci directly. Add Windows dependency install and panel build checks; cross-platform CI pending, not install acceptance.
+
+- Verify all eight derived lock capture jobs; add staged Windows native exe resolver (no shell shim), deferred resolution, Windows PATH casing, and isolated actual pinned Codex initialize/exit CI smoke. New CI pending, no real host or inference claim.

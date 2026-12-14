@@ -30,6 +30,12 @@ jobs:
       - if: runner.os == 'Windows'
         run: npm audit --omit=dev --json
         working-directory: dist/codex
+      - name: Install pinned official Codex CLI for isolated native smoke
+        if: runner.os == 'Windows' && matrix.node == 22
+        run: npm install --prefix "$env:RUNNER_TEMP/agy-codex-smoke" --ignore-scripts --no-audit --no-fund @openai/codex@0.177.4
+      - name: Real Windows Codex App Server initialize only
+        if: runner.os == 'Windows' && matrix.node == 22
+        run: node scripts/test-windows-native-app-server.mjs dist/codex "$env:RUNNER_TEMP/agy-codex-smoke" 0.177.4
   bridge-integration:
     # Upstream fake-Codex tests rely on a POSIX executable script and /tmp.
     strategy:

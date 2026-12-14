@@ -4,6 +4,7 @@ import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {guardedEntry, hookConfig} from './guarded-entry.mjs';
 import {lockSnapshot} from './capture-derived-lock.mjs';
+import {guardedAppServer} from './guarded-app-server.mjs';
 const here=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const args=process.argv.slice(2), flag=args.includes('--windows');
 const positional=args.filter(x=>x!=='--windows');
@@ -55,6 +56,9 @@ try {
   // Direct Node avoids an unverified alternate shell entry. Node must be on PATH.
   config.mcpServers.bridge.command='node';config.mcpServers.bridge.args=['${PLUGIN_ROOT}/server.mjs'];
   fs.writeFileSync(path.join(tmp,'server.mjs'),guarded);
+  const appSource=fs.readFileSync(path.join(source,'lib','app-server.mjs'),'utf8');
+  if(appSource!==fs.readFileSync(path.join(vendored,'lib','app-server.mjs'),'utf8'))throw Error('Unreviewed upstream App Server');
+  fs.writeFileSync(path.join(tmp,'lib','app-server.mjs'),guardedAppServer(appSource));
   // Do not advertise blocked worktree actions as eager tools.
   delete config.mcpServers.bridge.tools?.codex_worktree;
   delete config.mcpServers.bridge.tools?.codex_review;

@@ -450,12 +450,19 @@
           "run": 49382416590,
           "result": "partial-success",
           "scope": "Ubuntu assembled integration job 151984372542 completed successfully, including production audit (0 vulnerabilities), validated lock capture (58878 bytes, SHA-256 9daec7f62b4ce3bd2ae48a652d57aa83fb0c3293d4d74720f482b88b184eb0b8). Other matrix jobs not used as accepted evidence yet."
+        },
+        {
+          "commit": "9a226699cc56621098de9b7e23621e28b1445f36",
+          "run": 49382416590,
+          "result": "success",
+          "scope": "All eight hosted capture CI jobs passed, including exact Ubuntu lock capture and artifact."
         }
       ],
-      "next": "Verify all jobs of capture CI 49382416590 and current pinned-lock CI; confirm exact digest and successful npm ci without re-resolution on Windows and POSIX, inspect failures if any. Then implement safe native Windows Codex executable resolution and an offline real App Server handshake; continue package/install/update/rollback.",
+      "next": "Verify pinned-lock CI 49382762681 and current native executable CI. Inspect actual Windows CLI install/initialize/child-exit logs, repair any failures; no model inference or host claims. Then implement safe install/update/uninstall/rollback and reproducible preview package.",
       "remaining": [
-        "Pinned exact audited Ubuntu lock bytes and provenance in overlay; Windows/POSIX npm ci and panel build from pin pending CI.",
-        "Actual Windows native executable handshake and safe install/update/rollback, versioned reproducible package and smoke instructions remain open."
+        "Pinned lock capture CI 49382416590 fully passed; pinned lock CI 49382762681 was 7/8 completed successfully, Windows Node 20 still running.",
+        "Windows native executable resolver, exact staged App Server transform and isolated official CLI 0.177.4 handshake smoke added; hosted CI pending.",
+        "Safe cross-platform install/update/uninstall/rollback, versioned reproducible package and host smoke instructions remain open."
       ]
     },
     {

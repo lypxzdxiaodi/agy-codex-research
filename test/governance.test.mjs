@@ -7,6 +7,7 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {Store,rootFor} from '../src/store.mjs';
 import {guardedEntry} from '../scripts/guarded-entry.mjs';
+import {guardedAppServer} from '../scripts/guarded-app-server.mjs';
 const repo=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 function fixture(t){const base=fs.mkdtempSync(path.join(os.tmpdir(),'research-test-'));t.after(()=>fs.rmSync(base,{recursive:true,force:true}));const cwd=path.join(base,'project');fs.mkdirSync(cwd);const home=path.join(base,'ledger');return {base,cwd,home,s:new Store(home)};}
 const brief={goal:'Implement neuron',scope:'src/model.py only',checks:'unit tests'};
@@ -24,6 +25,7 @@ test('assembly guards the pinned entry, registers hooks, and rejects overwrite',
  const r=run();assert.equal(r.status,0,r.stderr);
  assert.equal(fs.readFileSync(path.join(dest,'LICENSE'),'utf8'),fs.readFileSync(path.join(source,'LICENSE'),'utf8'));
  assert.equal(fs.readFileSync(path.join(dest,'NOTICE'),'utf8'),fs.readFileSync(path.join(source,'NOTICE'),'utf8'));
+ assert.equal(fs.readFileSync(path.join(dest,'lib/app-server.mjs'),'utf8'),guardedAppServer(fs.readFileSync(path.join(source,'lib/app-server.mjs'),'utf8')));
  assert.equal(fs.readFileSync(path.join(dest,'UPSTREAM-README.md'),'utf8'),fs.readFileSync(path.join(source,'README.md'),'utf8'));
  for(const p of ['agents/codex.md','skills/codex-delegate','skills/codex-review']){assert.ok(fs.existsSync(path.join(source,p)));assert.ok(!fs.existsSync(path.join(dest,p)));}
  const routing=fs.readFileSync(path.join(dest,'rules/codex-routing.md'),'utf8');
