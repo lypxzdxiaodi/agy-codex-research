@@ -25,7 +25,17 @@ function makeGuardedFixture(fixture) {
     "import { WorkspaceReservations } from './research-governance/workspace-reservations.mjs';",
     'const policy = new SessionPolicy();',
     // Test-only presenter, deliberately not the real Windows dialog.
-    "const guard = new BridgeStartGuard(bridge, policy, new WorkspaceReservations(policy), { userPresenter: async p => p.kind === 'recovery' ? { decision: 'release' } : p.kind === 'command' ? { decision: 'accept' } : { answers: { color: 'fixture-user-answer' } } });",
+    "const guard = new BridgeStartGuard(bridge, policy, new WorkspaceReservations(policy), { userPresenter: async p => {",
+    "  if (p.kind !== 'recovery') return p.kind === 'command' ? { decision: 'accept' } : { answers: { color: 'fixture-user-answer' } };",
+    "  const gate = process.env.AGY_FIXTURE_RECOVERY_GATE;",
+    "  if (gate) {",
+    "    const io = await import('node:fs');",
+    "    io.writeFileSync(gate + '.ready', '', { flag: 'wx' });",
+    "    for (let i = 0; i < 160 && !io.existsSync(gate + '.release'); i++) await new Promise(r => setTimeout(r, 50));",
+    "    if (!io.existsSync(gate + '.release')) throw Error('fixture confirmation timeout');",
+    "  }",
+    "  return { decision: 'release' };",
+    "} });",
     'const registerGuardedTool = (name, config, handler) => server.registerTool(name, config, guard.wrap(name, handler));',
     'const json = '
   ].join('\n'));
@@ -199,15 +209,18 @@ test('assembled guarded server executes original run/review callbacks with real 
 
 // Separate actual MCP/SDK bridge processes and separate fake AppServer
 // processes. The fake history file is independent of the durable guard state.
-for (const exitChildFirst of [false, true]) {
-test('assembled restart reads owned persistent history without resuming or releasing exclusion (' +
-  (exitChildFirst ? 'observed child exit' : 'bridge shutdown') + ')', { timeout: 25000 }, async t => {
+for (const scenario of ['bridge shutdown', 'observed child exit', 'same bridge recovery', 'cross bridge confirmation race']) {
+const exitChildFirst = scenario !== 'bridge shutdown';
+const keepFirst = scenario === 'same bridge recovery' || scenario === 'cross bridge confirmation race';
+const race = scenario === 'cross bridge confirmation race';
+test('assembled owned restart and recovery (' + scenario + ')', { timeout: 25000 }, async t => {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-restart-'));
   const cwd = fs.realpathSync.native(base), state = path.join(cwd, 'state');
   const history = path.join(cwd, 'fake-history.json'), trace = path.join(cwd, 'fake-rpc.log');
   const policy = new SessionPolicy(state), reservations = new WorkspaceReservations(policy);
   for (const id of [A, B]) { policy.observe(id, cwd); policy.setMode(id, 'hybrid', 0); }
-  const fixture = path.resolve('guarded-restart-test-server-' + Number(exitChildFirst) + '.mjs');
+  const fixture = path.resolve('guarded-restart-test-server-' + scenario.replaceAll(' ', '-') + '.mjs');
+  const gate = path.join(cwd, 'fixture-confirmation');
   const exitMarker = path.join(cwd, 'fixture-exit');
   const fake = path.join(cwd, 'fake-codex.mjs');
   const clients = [];
@@ -234,8 +247,9 @@ test('assembled restart reads owned persistent history without resuming or relea
     assert.ok(r.result && !r.result.isError, JSON.stringify(r));
     return JSON.parse(r.result.content[0].text);
   };
-  async function launch() {
+  async function launch(recoveryGate = '') {
     const child = spawn(process.execPath, [fixture], { env: { ...process.env,
+      AGY_FIXTURE_RECOVERY_GATE: recoveryGate,
       AGY_RESEARCH_SESSION_HOME: state, CODEX_BIN: fake, CODEX_SANDBOX: 'workspace-write',
       CODEX_APPROVAL: 'on-request', CODEX_WAIT_SECONDS: '2', CODEX_RPC_TIMEOUT_MS: '5000',
       AGY_FIXTURE_HISTORY: history, AGY_FIXTURE_TRACE: trace, AGY_FIXTURE_EXIT_MARKER: exitMarker } });
@@ -271,7 +285,7 @@ test('assembled restart reads owned persistent history without resuming or relea
     send({ method: 'notifications/initialized' });
     return client;
   }
-  const first = await launch();
+  const first = await launch(race ? gate : '');
   const run = { cwd, prompt: 'offline restart fixture', wait_seconds: 0 };
   const started = success(await first.call('codex_run', issue('codex_run', run)));
   assert.equal(started.status, 'inProgress');
@@ -311,7 +325,7 @@ test('assembled restart reads owned persistent history without resuming or relea
     prefix.push('initialize', 'thread/read', 'thread/turns/list');
     assert.deepEqual(methods(), prefix);
   }
-  await first.close();
+  if (!keepFirst) await first.close();
   const afterExit = reservations.read().active[0];
   assert.equal(afterExit.id, active.id);
   assert.equal(afterExit.uncertain, true);
@@ -356,18 +370,46 @@ test('assembled restart reads owned persistent history without resuming or relea
   assert.deepEqual(reservations.read().active, [afterExit]);
   fs.writeFileSync(history, JSON.stringify(persisted));
   if (exitChildFirst) {
+    const winner = scenario === 'same bridge recovery' ? first : second;
+    // In the race case, keep the original bridge's local confirmation pending
+    // while another independently assembled bridge settles the same snapshot.
+    let pending;
+    if (race) {
+      pending = first.call('codex_recover', issue('codex_recover', recover));
+      // Attach a handler immediately in case fixture shutdown rejects it.
+      pending.catch(() => {});
+      for (let i = 0; i < 80 && !fs.existsSync(gate + '.ready'); i++) await delay(50);
+      assert.ok(fs.existsSync(gate + '.ready'), 'first local confirmation must be pending');
+      assert.deepEqual(reservations.read().active, [afterExit]);
+    }
     const receipt = issue('codex_recover', recover, A, true);
-    const recovered = success(await second.call('codex_recover', receipt));
+    const recovered = success(await winner.call('codex_recover', receipt));
     assert.equal(recovered.agy_recovery_state, 'explicitly_settled');
     assert.equal(recovered.agy_reservation_state, 'none');
     assert.equal(recovered.thread_id, active.threadId);
     assert.equal(recovered.turn_id, active.turnId);
     assert.equal(reservations.read().active.length, 0);
     assert.equal(reservations.owned(A, active.threadId).active, null);
-    denied(await second.call('codex_recover', receipt));
-    denied(await second.call('codex_recover', issue('codex_recover', recover)));
-    const [settled] = success(await second.call('codex_status', issue('codex_status', args)));
-    assert.equal(settled.agy_recovery_state, 'no_active_reservation');
+    if (race) {
+      fs.writeFileSync(gate + '.release', '', { flag: 'wx' });
+      denied(await pending);
+    }
+    denied(await winner.call('codex_recover', receipt));
+    const before = methods();
+    for (const client of keepFirst ? [first, second] : [second]) {
+      denied(await client.call('codex_recover', issue('codex_recover', recover)));
+      const [settled] = success(await client.call('codex_status', issue('codex_status', args)));
+      assert.equal(settled.agy_recovery_state, 'no_active_reservation');
+      assert.equal(settled.agy_reservation_state, 'none');
+      assert.equal(settled.turn_id, null);
+      denied(await client.call('codex_interrupt', issue('codex_interrupt', recover)));
+      denied(await client.call('codex_wait', issue('codex_wait', { ...recover, wait_seconds: 0 })));
+      denied(await client.call('codex_status', issue('codex_status', args, B)));
+    }
+    // Cleanup and the losing confirmation must not send stale history/control
+    // RPCs after settlement. Owner binding survives but no reservation remains.
+    assert.deepEqual(methods(), before);
+    assert.equal(reservations.owned(A, active.threadId).active, null);
   } else if (afterExit.processWitness?.exited !== true) {
     denied(await second.call('codex_recover', issue('codex_recover', recover)));
     assert.deepEqual(reservations.read().active, [afterExit]);

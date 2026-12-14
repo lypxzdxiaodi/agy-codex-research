@@ -184,9 +184,14 @@ export class BridgeStartGuard {
     this.policy.mutate(conversationId, p => {
       if (!p.observed || p.revision !== revision || (name === 'codex_steer' && p.mode !== 'hybrid')) fail();
       owned = ids.map(id => store.owned(conversationId, id));
-      detached = ids.some((id, i) => !this.bridge.threads.has(id) || this.bridge.threads.get(id)?.loaded === false ||
-        (owned[i].active && (!this.lifecycle.pending.has(owned[i].active.id) ||
-          this.lifecycle.pending.get(owned[i].active.id).phase === 'uncertain')));
+      // Cross-bridge settlement may occur after pruneDetached's disk read
+      // but before this ownership lookup. An uncertain local lifecycle still
+      // invalidates its cached report even if the durable active ID is gone.
+      const uncertainThreads = new Set([...this.lifecycle.pending.values()]
+        .filter(p => p.phase === 'uncertain').map(p => p.reservation.threadId));
+      detached = ids.some((id, i) => uncertainThreads.has(id) ||
+        !this.bridge.threads.has(id) || this.bridge.threads.get(id)?.loaded === false ||
+        (owned[i].active && !this.lifecycle.pending.has(owned[i].active.id)));
       if (detached && (name !== 'codex_status' || ids.length !== 1)) fail();
       return p;
     });

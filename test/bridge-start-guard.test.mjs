@@ -182,3 +182,39 @@ test('detached status reads exact owned stored thread and latest turn, never res
     ['thread/turns/list', { threadId: 'thread', limit: 1, sortDirection: 'desc', itemsView: 'notLoaded' }]
   ]);
 });
+
+test('cross-bridge settlement between stale cleanup and owned lookup never exposes a cached uncertain report', async () => {
+  const f = fixture({ deferTerminal: true });
+  await f.invoke('codex_run', { cwd: '/alias' }, async args => {
+    const r = await f.app.call('thread/start', { cwd: args.cwd, sandbox: 'workspace-write' });
+    await f.app.call('turn/start', { threadId: r.thread.id });
+    return 'ok';
+  });
+  f.bridge.threads.set('thread', { loaded: true });
+  f.app.handlers.onExit();
+  const stale = f.records.get('r');
+  f.bridge.requests.set('old', { agyScope: { reservationId: 'r' }, rawId: 1 });
+  f.bridge.requests.set('unrelated', { agyScope: { reservationId: 'other' }, rawId: 1 });
+  // Model the exact interleaving: prune reads the old durable ID, then the
+  // other bridge settles it before reconcile acquires the policy lock.
+  f.guard.lifecycle.reservations.read = () => ({ active: [stale] });
+  f.guard.lifecycle.reservations.owned = (conversationId, threadId) =>
+    ({ conversationId, threadId, workspace: stale.workspace, active: null });
+  const unexpected = () => assert.fail('stale upstream report/control');
+  const result = await f.invoke('codex_status', { thread_ids: ['thread'] }, unexpected);
+  assert.equal(JSON.parse(result.content[0].text)[0].agy_recovery_state, 'no_active_reservation');
+  assert.equal(f.guard.lifecycle.pending.size, 1);
+  await assert.rejects(f.invoke('codex_wait', { thread_id: 'thread' }, unexpected));
+  await assert.rejects(f.invoke('codex_interrupt', { thread_id: 'thread' }, unexpected));
+  // Next successful durable read cleans only the settled lifecycle and
+  // its request objects, without sending a raw RPC ID to a replacement server.
+  f.guard.lifecycle.reservations.read = () => ({ active: [] });
+  const calls = f.calls.length;
+  const clean = await f.invoke('codex_status', { thread_ids: ['thread'] }, unexpected);
+  assert.deepEqual(JSON.parse(clean.content[0].text), JSON.parse(result.content[0].text));
+  assert.equal(f.guard.lifecycle.pending.size, 0);
+  assert.equal(f.bridge.threads.get('thread').loaded, false);
+  assert.equal(f.bridge.requests.has('old'), false);
+  assert.equal(f.bridge.requests.has('unrelated'), true);
+  assert.equal(f.calls.length, calls);
+});

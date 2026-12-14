@@ -142,14 +142,20 @@
           "run": 49171237752,
           "result": "success",
           "scope": "All 8 CI jobs passed; internal recovery coordinator, durable-store CAS and confirmation-race tests. No production activation."
+        },
+        {
+          "commit": "0606daa4711798c4315d181408fcb4086dfb6d2b",
+          "run": 49177672504,
+          "result": "success",
+          "scope": "All 8 jobs passed; Linux assembled guarded fixture 3/3 including witnessed recovery and restart, upstream 24/24, audit clean. No actual Windows GUI or production activation."
         }
       ],
-      "next": "Verify new staged codex_recover and trusted local presenter CI. Fix any failures, add same-bridge and cross-bridge recovery cleanup/race cases, and document safe operator recovery for unwitnessed crashes (no automatic release). Then scoped MCP cancellation and guarded production assembly/host integration.",
+      "next": "Verify CI for the stale cleanup/owned-lookup race fix and same/cross-bridge recovery fixtures, including losing deferred confirmation and no stale RPCs. If green, advance within AGY-002 to scoped MCP cancellation (never turn/interrupt on generic cancellation), then guarded production assembly/host hook integration.",
       "remaining": [
-        "Observed-child-exit CI 49171103572 and internal recovery coordinator CI 49171237752 passed 8/8. Staged explicit owned codex_recover tool with shared local presenter, strict ID-only input, exact recovery descriptor/response, stale uncertain lifecycle cleanup, and assembled restart settlement test added; new hosted CI pending. Same-bridge/cross-bridge cleanup races and safe unwitnessed-crash operator procedure still needed. Actual Windows GUI and production launcher not yet exercised.",
+        "Staged explicit recovery CI 49177672504 passed 8/8. Stale cleanup/owned-lookup race fix, same-bridge settlement and deferred cross-bridge confirmation fixture added, pending hosted CI. Safe unwitnessed-crash quarantine procedure documented; no automatic/manual force release implemented. Actual Windows GUI and production launcher not yet exercised.",
         "Verify actual eager/lazy payload and overwrite behavior, including whether the host preserves the reserved field and whether it can be kept out of model-visible output; current fixture only models object-valued Arguments. Fail closed for unsupported forms.",
         "Guarded fixture permits explicit owned status/wait, negative and trusted local approval/question replies, and explicit local-confirmed witnessed recovery in either mode; exact live interrupt in either mode and steer only in hybrid. Legacy requests, unwitnessed restart settlement, thread listing, worktree, compact and MCP cancellation remain blocked. Production launcher and hook not enabled.",
-        "Exact correlated starts and terminal events retain exclusion on uncertainty. Detached single-thread status is read-only; explicit witnessed local-confirmed recovery releases only after fresh evidence and exact CAS. New integration CI pending. No detached wait/control or automatic settlement. Cannot constrain native Gemini or external/descendant writers."
+        "Exact correlated starts and terminal events retain exclusion on uncertainty. Detached single-thread status is read-only; explicit witnessed local-confirmed recovery releases only after fresh evidence and exact CAS. Cleanup must not return cached uncertain reports after cross-bridge settlement. No detached wait/control or automatic settlement. Cannot constrain native Gemini or external/descendant writers."
       ]
     },
     {
