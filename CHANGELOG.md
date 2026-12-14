@@ -119,3 +119,5 @@ Joint CI 49345145419 Ubuntu assembled integration reached successful handoff exe
 - Verify pinned lock and actual Windows Codex initialize/exit CI (both 8/8); implement staged manual-folder install/update/archive-uninstall/rollback with exact ownership and state separation. Synthetic lifecycle tests added; current CI and actual versioned package integration pending.
 
 - Fix installer state overlap check for nonexistent leaves under realpath aliases; protect explicit task store override and add alias regression. CI pending.
+
+- Build explicit 0.3.0-preview.1 uninstalled candidate with deterministic ZIP and checksum; add actual extracted candidate lifecycle and configured entrypoint CI on Windows/macOS/Linux. No release or desktop claim; CI pending.

@@ -476,11 +476,12 @@
           "scope": "Ubuntu root jobs and macOS assembled integration passed; macOS Node 20/22 root failed overlapping non-existing state path test (realpath /var versus /private/var); other jobs still running at review."
         }
       ],
-      "next": "Review canonical future-path fix CI and actual installer integration; then versioned assembled candidate and reproducible package. No release until full gates.",
+      "next": "Review canonical state-path fix CI 49394872141 and candidate package/three-OS actual extraction and installed MCP smoke CI for current HEAD. Fix failures and complete P4 release gate audit including documented rollback and short manual Windows/Antigravity smoke. No acceptance before all required evidence.",
       "remaining": [
-        "Pinned lock and real Windows native CLI handshake passed.",
-        "Initial manual installer CI exposed macOS alias on nonexistent state leaf. Resolve nearest existing ancestors and include AGY_RESEARCH_HOME override; add junction regression. Fix CI pending.",
-        "Versioned candidate, actual prepared package integration, reproducible artifact and host smoke instructions pending."
+        "Pinned lock and real Windows executable handshake verified.",
+        "Canonical future-state path fix CI 49394872141 pending at preparation.",
+        "Versioned 0.3.0-preview.1 candidate now built from a clean checkout twice and ZIP compared in CI; actual extracted artifact install/update/rollback/uninstall and configured bridge/panel initialization on 3 OS added, current CI pending.",
+        "Short actual host smoke instructions and P4/P5 acceptance remain open. Actual GUI/host/inference not established."
       ]
     },
     {

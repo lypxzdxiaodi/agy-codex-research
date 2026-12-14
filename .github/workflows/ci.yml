@@ -81,3 +81,52 @@ jobs:
           name: derived-lock-evidence
           path: dist/derived-lock-evidence/
           if-no-files-found: error
+
+  preview-package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          node scripts/build-preview.mjs dist/bundle-a
+          node scripts/build-preview.mjs dist/bundle-b
+          mkdir -p dist/candidate
+          python3 scripts/zip-preview.py dist/bundle-a dist/candidate/agy-codex-research-0.3.0-preview.1.zip
+          python3 scripts/zip-preview.py dist/bundle-b dist/second.zip
+          cmp dist/candidate/agy-codex-research-0.3.0-preview.1.zip dist/second.zip
+          cd dist/candidate
+          sha256sum agy-codex-research-0.3.0-preview.1.zip > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agy-codex-research-0.3.0-preview.1-candidate
+          path: dist/candidate/
+          if-no-files-found: error
+  preview-install:
+    needs: preview-package
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: agy-codex-research-0.3.0-preview.1-candidate
+          path: dist/candidate
+      - run: python scripts/extract-preview-fixture.py dist/candidate dist/extracted
+      - run: npm ci --ignore-scripts
+        working-directory: dist/extracted/plugin
+      - run: npm run build:panel
+        working-directory: dist/extracted/plugin
+      - run: npm audit --omit=dev --json
+        working-directory: dist/extracted/plugin
+      - run: node scripts/test-installed-preview.mjs dist/extracted
