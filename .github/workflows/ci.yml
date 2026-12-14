@@ -21,6 +21,15 @@ jobs:
       - run: npm test
       - run: npm run assemble
       - run: node -e "const x=require('./dist/codex/RESEARCH-BUILD.json'); if(x.upstreamCommit!=='ebdbfadab300f50eb6b9e0535767bfc57dbcafab') process.exit(1)"
+      - if: runner.os == 'Windows'
+        run: npm ci --ignore-scripts
+        working-directory: dist/codex
+      - if: runner.os == 'Windows'
+        run: npm run build:panel
+        working-directory: dist/codex
+      - if: runner.os == 'Windows'
+        run: npm audit --omit=dev --json
+        working-directory: dist/codex
   bridge-integration:
     # Upstream fake-Codex tests rely on a POSIX executable script and /tmp.
     strategy:
@@ -34,8 +43,6 @@ jobs:
         with:
           node-version: 22
       - run: npm run assemble
-      - run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-        working-directory: dist/codex
       - run: npm ci --ignore-scripts
         working-directory: dist/codex
       - run: npm run build:panel

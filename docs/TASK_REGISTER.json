@@ -444,11 +444,18 @@
         "AGY-004"
       ],
       "scope": "Pin audited assembled dependency lock; Windows/POSIX install, update, rollback; package and integration checks.",
-      "evidence": [],
-      "next": "Verify HEAD CI for the derived lock capture and validation fixture; retrieve the exact successful Ubuntu lock bytes and digest, audit and commit the derived lock, then make assembly/CI use it without re-resolution. Continue Windows actual Codex executable smoke and safe install/update/rollback packaging.",
+      "evidence": [
+        {
+          "commit": "9a226699cc56621098de9b7e23621e28b1445f36",
+          "run": 49382416590,
+          "result": "partial-success",
+          "scope": "Ubuntu assembled integration job 151984372542 completed successfully, including production audit (0 vulnerabilities), validated lock capture (58878 bytes, SHA-256 9daec7f62b4ce3bd2ae48a652d57aa83fb0c3293d4d74720f482b88b184eb0b8). Other matrix jobs not used as accepted evidence yet."
+        }
+      ],
+      "next": "Verify all jobs of capture CI 49382416590 and current pinned-lock CI; confirm exact digest and successful npm ci without re-resolution on Windows and POSIX, inspect failures if any. Then implement safe native Windows Codex executable resolution and an offline real App Server handshake; continue package/install/update/rollback.",
       "remaining": [
-        "Derived lock capture/validation and log/artifact export added; CI pending. No pinned derived lock yet.",
-        "Windows actual executable App Server verification, safe installers/update/rollback and reproducible versioned artifact plus smoke instructions remain open."
+        "Pinned exact audited Ubuntu lock bytes and provenance in overlay; Windows/POSIX npm ci and panel build from pin pending CI.",
+        "Actual Windows native executable handshake and safe install/update/rollback, versioned reproducible package and smoke instructions remain open."
       ]
     },
     {

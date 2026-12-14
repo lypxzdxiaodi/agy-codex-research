@@ -3,6 +3,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {guardedEntry, hookConfig} from './guarded-entry.mjs';
+import {lockSnapshot} from './capture-derived-lock.mjs';
 const here=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const args=process.argv.slice(2), flag=args.includes('--windows');
 const positional=args.filter(x=>x!=='--windows');
@@ -63,14 +64,21 @@ try {
   write('plugin.json',manifest);
   write('mcp_config.json',config);
   write('hooks.json',hookConfig());
-  // Apply security override only to assembled package; regenerate its lock before npm ci.
+  // Apply the reviewed security override only to the assembled package.
   pkg.overrides={...pkg.overrides,'cross-spawn':'^7.1.1'};
   // ext-apps 1.x uses the existing MCP SDK 1.x and zod; pin the UI dependency.
   pkg.dependencies={...pkg.dependencies,'@modelcontextprotocol/ext-apps':'1.7.5'};
   pkg.devDependencies={...pkg.devDependencies,esbuild:'0.28.2'};
   pkg.scripts={...pkg.scripts,'build:panel':'node research-governance/panel-build.mjs'};
   write('package.json',pkg);
-  write('RESEARCH-BUILD.json',{extension:'0.2.0-dev',upstreamVersion:pkg.version,upstreamCommit:pin?.commit??(rev.status===0?rev.stdout.trim():null),upstreamDirty:dirty.status===0?Boolean(dirty.stdout.trim()):null,windowsLauncher:win,guardedBridge:true});
+  // Exact audited bytes, including the platform optional dependencies; no install-time resolution.
+  const lock=fs.readFileSync(path.join(here,'overlay','package-lock.json'));
+  const lockEvidence=JSON.parse(fs.readFileSync(path.join(here,'overlay','package-lock.provenance.json'),'utf8'));
+  const actualLock=lockSnapshot(fs.readFileSync(path.join(tmp,'package.json')),lock);
+  if(actualLock.sha256!==lockEvidence.sha256||actualLock.bytes!==lockEvidence.bytes)throw Error('Pinned derived lock digest mismatch');
+  fs.writeFileSync(path.join(tmp,'package-lock.json'),lock);
+  write('RESEARCH-DEPENDENCIES.json',lockEvidence);
+  write('RESEARCH-BUILD.json',{extension:'0.2.0-dev',upstreamVersion:pkg.version,upstreamCommit:pin?.commit??(rev.status===0?rev.stdout.trim():null),upstreamDirty:dirty.status===0?Boolean(dirty.stdout.trim()):null,windowsLauncher:win,guardedBridge:true,derivedLockSha256:actualLock.sha256});
   fs.renameSync(tmp,dest);
  }finally{if(fs.existsSync(tmp))fs.rmSync(tmp,{recursive:true,force:true});}
  console.log(`Assembled ${dest}. Inspect files and run npm ci / npm test in output before installation.`);

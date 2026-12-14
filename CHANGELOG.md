@@ -111,3 +111,5 @@ Joint CI 49345145419 Ubuntu assembled integration reached successful handoff exe
 - Governed task provenance retains bounded exact turn-correlated service reroute evidence without changing selected profile or claiming actual inference; tests for early, foreign, stale and persisted observations. Prior configuration provenance CI 49357884528 passed 8/8; new CI pending.
 
 - Accept AGY-004 offline at a2bd8014 / CI 49370283041 (8/8); activate AGY-005 and add audited derived-lock capture/validation and regression fixture. No pinned derived lock, installation or real host acceptance yet; new CI pending.
+
+- Pin exact audited derived lock captured in successful Ubuntu job 151984372542 / run 49382416590, verify bytes at assembly and use npm ci directly. Add Windows dependency install and panel build checks; cross-platform CI pending, not install acceptance.

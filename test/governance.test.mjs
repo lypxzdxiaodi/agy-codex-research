@@ -44,6 +44,11 @@ test('assembly guards the pinned entry, registers hooks, and rejects overwrite',
  assert.deepEqual(cfg.mcpServers.panel.args,['${PLUGIN_ROOT}/research-governance/panel-server.mjs']);
  assert.equal(JSON.parse(fs.readFileSync(path.join(dest,'package.json'))).dependencies['@modelcontextprotocol/ext-apps'],'1.7.5');
  assert.equal(JSON.parse(fs.readFileSync(path.join(dest,'package.json'))).overrides['cross-spawn'],'^7.1.1');
+ const evidence=JSON.parse(fs.readFileSync(path.join(dest,'RESEARCH-DEPENDENCIES.json'),'utf8'));
+ assert.equal(evidence.sha256,'9daec7f62b4ce3bd2ae48a652d57aa83fb0c3293d4d74720f482b88b184eb0b8');
+ assert.deepEqual(fs.readFileSync(path.join(dest,'package-lock.json')),fs.readFileSync(path.join(repo,'overlay/package-lock.json')));
+ assert.notDeepEqual(fs.readFileSync(path.join(dest,'package-lock.json')),fs.readFileSync(path.join(source,'package-lock.json')));
+ assert.equal(JSON.parse(fs.readFileSync(path.join(dest,'RESEARCH-BUILD.json'),'utf8')).derivedLockSha256,evidence.sha256);
  const hooks=JSON.parse(fs.readFileSync(path.join(dest,'hooks.json')))['research-session'];
  assert.equal(hooks.PreToolUse[0].hooks[0].command,'node ./research-governance/session-hook.mjs');
  assert.equal(hooks.PreInvocation[0].command,hooks.PreToolUse[0].hooks[0].command);
