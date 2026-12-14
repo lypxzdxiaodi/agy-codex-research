@@ -81,7 +81,15 @@ export function validateTaskLedger(s, root) {
         !(c.threadId===null||wireId(c.threadId))||!(c.turnId===null||wireId(c.turnId))||
         (c.turnId!==null&&c.threadId===null)||(c.status==='running'&&(!c.threadId||!c.turnId))||
         (r.requestedThreadId!==null&&c.threadId!==r.requestedThreadId)))fail();
-      if(r.terminal===undefined){
+      const orphan=r.orphanCancellation;
+      if(orphan!==undefined){
+        if(!object(orphan)||Object.keys(orphan).length!==4||
+          orphan.source!=='local-confirmed-orphan-reconciliation'||typeof orphan.at!=='string'||
+          !Number.isSafeInteger(orphan.policyRevision)||orphan.policyRevision<0||
+          orphan.userConfirmedWritersStopped!==true||r.terminal!==undefined||c!==undefined||
+          t.thread_id!==undefined||g.acceptance!==null||
+          !(t.status==='cancelled'||(t.status==='archived'&&g.archivedFrom==='cancelled')))fail();
+      } else if(r.terminal===undefined){
         if(t.status!==(c?.status??'dispatching')||t.thread_id!==undefined)fail();
       }
       else if(!object(r.terminal)||!wireId(r.terminal.threadId)||!wireId(r.terminal.turnId)||

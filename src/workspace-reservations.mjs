@@ -59,6 +59,14 @@ export class WorkspaceReservations {
     catch (e) { if (e.code === 'ENOENT') return { version: 1, owners: [], active: [] }; throw e; }
     return validate(JSON.parse(raw));
   }
+  // Trusted local read/CAS paths can commit a task Store change without
+  // rewriting the reservation file. Same exclusion lock as admission.
+  withReadLock(fn) {
+    fs.mkdirSync(this.policy.base, { recursive: true, mode: 0o700 });
+    const fd = fs.openSync(this.lock, 'wx', 0o600);
+    try { return fn(this.read()); }
+    finally { fs.closeSync(fd); fs.unlinkSync(this.lock); }
+  }
   transaction(fn, afterPersist = null) {
     fs.mkdirSync(this.policy.base, { recursive: true, mode: 0o700 });
     // Single global exclusion domain: hashing each root separately would miss

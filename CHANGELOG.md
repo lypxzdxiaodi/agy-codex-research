@@ -75,3 +75,5 @@
 - AGY-004: extend configured actual SDK governed fresh review, live steer/opt-out and interruption tests; add governed witnessed-recovery assembled SDK fixture with isolated ledger and exact terminal evidence. CI pending.
 
 - AGY-004: project exact running/uncertain checkpoints after durable reservation writes under the existing lock; preserve terminal evidence and exclusion on partial Store failures, with root and assembled SDK regression tests. CI pending.
+
+- AGY-004: staged exact local cancellation of a stranded admission intent with policy/reservation/Store CAS, distinct presenter decision and no fabricated completion or dependency acceptance. CI pending.

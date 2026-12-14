@@ -350,13 +350,19 @@
           "run": 49295044326,
           "result": "success",
           "scope": "All eight hosted jobs passed, including actual configured SDK fresh read-only, live governed steer rejection across opt-out/interruption, and assembled governed witnessed recovery. No real host/model."
+        },
+        {
+          "commit": "9ba4a3e0247f1c7f87d33b780db3b20bdbf3c6b0",
+          "run": 49295726765,
+          "result": "success",
+          "scope": "All eight hosted jobs passed for reservation-first running/uncertain task checkpoints, Store failure injection, terminal non-regression and assembled SDK lifecycle/recovery projections."
         }
       ],
-      "next": "Verify CI for durable reservation-first running/uncertain task checkpoint projection and fault injection. Fix failures, then reconcile partial admission and checkpoint/terminal writes with explicit evidence, implement trusted acceptance, remove legacy untrusted MCP paths before governance UI exposure.",
+      "next": "Verify CI for exact local orphan-intent cancellation with policy/reservation/task CAS and presenter kinds. Fix failures; implement trusted task acceptance from exact settled evidence (no active reservation, explicit human evaluation, dependency revision checks), then remove legacy untrusted MCP paths and expose optional governance control panel.",
       "remaining": [
         "Initial migration, revisions, opt-in, association and trusted scope approval CI passed (49252862020, 49262872925, 49263263122, 49263461976, 49263802608).",
         "Governed reservation admission, terminal correlation, partial-write/dependency tests and configured SDK governed reuse/scope envelope passed CI 49274013497 and 49283970053 (8/8 each).",
-        "Fresh read-only, live steer/opt-out/interruption and governed witnessed recovery passed CI 49295044326 (8/8). Running/uncertain checkpoint projection, post-reservation task Store failure injection and terminal non-regression pending CI. Need safe partial-write/orphan recovery, trusted acceptance, optional UI and removal of legacy untrusted MCP surfaces. No real desktop/model tests."
+        "Fresh read-only, live steer/opt-out/interruption and governed witnessed recovery passed CI 49295044326; running/uncertain checkpoint, Store failure injection and terminal non-regression passed CI 49295726765 (8/8 each). Exact orphan-intent cancellation and local presenter paths pending CI. Need trusted acceptance, optional UI and removal of legacy untrusted MCP surfaces. No real desktop/model tests."
       ]
     },
     {

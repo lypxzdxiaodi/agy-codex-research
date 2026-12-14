@@ -1,7 +1,7 @@
 // Staged control-plane association only; not an execution capability.
 // Policy -> Store lock ordering. No ownership transfer or task transition.
 import {isDeepStrictEqual} from 'node:util';
-import {workspaceFor} from './canonical-workspace.mjs';
+import {workspaceFor,workspacesConflict} from './canonical-workspace.mjs';
 import {requireRevision} from './task-ledger-v2.mjs';
 
 const fail=()=>{throw Error('Task session association denied or unavailable');};
@@ -134,6 +134,53 @@ export class TaskSessionLinks {
         this.store.event(t,'approved','Exact local scope and association confirmation');
         return {taskId,approval};
       });
+    }));
+  }
+
+  // A partial admission can strand a task intent before a reservation is
+  // returned. No automatic retry or synthetic terminal evidence. Require a
+  // distinct local decision and prove absence of any conflicting durable
+  // reservation under the same lock as admission, both before and after it.
+  async reconcileOrphan(args,signal) {
+    if(!exact(args,['conversationId','policyRevision','taskId','taskRevision','linkCount','reservationId'])||
+      typeof args.conversationId!=='string'||!uuid.test(args.conversationId)||
+      !revision(args.policyRevision)||!revision(args.taskId)||args.taskId===0||
+      !revision(args.taskRevision)||args.taskRevision===0||!revision(args.linkCount)||args.linkCount===0||
+      typeof args.reservationId!=='string'||!uuid.test(args.reservationId))fail();
+    const {conversationId,policyRevision,taskId,taskRevision,linkCount,reservationId}=args;
+    // Recovery remains available in native mode and after governance opt-out.
+    // The exact existing approval/link remains required, not the current toggle.
+    const locked=(write,action)=>this.policy.withReadLock(conversationId,p=>{
+      if(!p.observed||p.revision!==policyRevision||!p.cwd)fail();
+      const w=workspaceFor(p.cwd,p.cwd);
+      return this.reservations.withReadLock(rs=>{
+        if(rs.active.some(r=>r.id===reservationId||r.conversationId===p.id||
+          workspacesConflict(r.workspace,w)))fail();
+        return this.store.transaction(w.root,s=>{
+          const t=this.store.task(s,taskId),g=t.governance,r=g.runtime;
+          if(s.root!==w.root||t.status!=='dispatching'||t.dispatch||t.thread_id!==undefined||
+            g.acceptance!==null||!r||r.reservationId!==reservationId||r.conversationId!==p.id||
+            r.taskId!==taskId||r.taskRevision!==taskRevision||r.linkCount!==linkCount||
+            r.checkpoint!==undefined||r.terminal!==undefined||r.orphanCancellation!==undefined)fail();
+          requireRevision(t,taskRevision);
+          return action(w,t);
+        },write);
+      });
+    });
+    const before=locked(false,(workspace,task)=>({workspace,task}));
+    const prompt={kind:'governance-orphan-cancel',conversationId,policyRevision,taskId,taskRevision,linkCount,
+      reservationId,workspace:before.workspace,goal:before.task.goal,scope:before.task.scope,
+      requestedThreadId:before.task.governance.runtime.requestedThreadId,
+      requiresExternalWritersStopped:true,
+      notice:'No conflicting durable reservation or turn checkpoint exists for this intent. This does not prove that no external process ran or no files changed. Personally verify that all external and descendant writers have stopped before cancelling this exact intent. Cancellation does not stop processes, fabricate a terminal result, approve execution, or satisfy dependencies. Register a separate follow-up task if needed.'};
+    if(Buffer.byteLength(JSON.stringify(prompt))>32768)fail();
+    return this.#confirm(prompt,'cancel-orphan',signal,()=>locked(true,(workspace,t)=>{
+      if(!isDeepStrictEqual(workspace,before.workspace)||!isDeepStrictEqual(t,before.task))fail();
+      const orphanCancellation={source:'local-confirmed-orphan-reconciliation',policyRevision,
+        userConfirmedWritersStopped:true,at:new Date().toISOString()};
+      t.governance.runtime.orphanCancellation=orphanCancellation;
+      this.store.event(t,'cancelled','Local orphan-intent reconciliation; no terminal or acceptance evidence');
+      return {taskId,reservationId,status:t.status,orphanCancellation};
     }));
   }
 }

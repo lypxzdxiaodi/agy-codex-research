@@ -294,3 +294,87 @@ test('uncertain before a turn is bound never fabricates a running checkpoint',as
  assert.equal(later.governance.runtime.terminal,undefined);
  assert.equal(reservations.read().active.length,1);
 });
+
+test('orphan admission cancellation requires absent conflicting reservations, exact snapshot and distinct local consent',async t=>{
+ const {policy,reservations,store,links,root}=fixture(t);
+ await links.setEnabled({conversationId:a,policyRevision:0,enabled:true});await links.link(request(a,1));policy.setMode(a,'hybrid',1);
+ const task={taskId:1,taskRevision:1,linkCount:1};
+ await links.approve({conversationId:a,policyRevision:2,...task});
+ const original=reservations.transaction.bind(reservations);
+ reservations.transaction=fn=>{fn(reservations.read());throw Error('fixture reservation persistence failure');};
+ assert.throws(()=>reservations.reserve({conversationId:a,revision:2,cwd:root,taskSelection:task,sandbox:'workspace-write'}),/fixture reservation/);
+ reservations.transaction=original;
+ const stranded=store.status(root).tasks[0], reservationId=stranded.governance.runtime.reservationId;
+ const args={conversationId:a,policyRevision:2,...task,reservationId};
+ const present=async p=>{
+  assert.equal(p.kind,'governance-orphan-cancel');
+  assert.equal(p.reservationId,reservationId);
+  assert.equal(p.requiresExternalWritersStopped,true);
+  return {decision:'cancel-orphan'};
+ };
+ const repair=new TaskSessionLinks(policy,reservations,store,present);
+ await assert.rejects(repair.reconcileOrphan({...args,reservationId:b}));
+ await assert.rejects(repair.reconcileOrphan({...args,conversationId:b,policyRevision:0}));
+ await assert.rejects(repair.reconcileOrphan({...args,decision:'cancel-orphan'}));
+ await assert.rejects(new TaskSessionLinks(policy,reservations,store,async()=>({decision:'release'})).reconcileOrphan(args));
+ const abort=new AbortController();
+ await assert.rejects(new TaskSessionLinks(policy,reservations,store,async()=>{abort.abort();return {decision:'cancel-orphan'}}).reconcileOrphan(args,abort.signal));
+ // A different conversation can acquire this workspace while the dialog is
+ // open. The post-consent CAS must reject instead of editing the task.
+ policy.setMode(b,'hybrid',0);
+ let blocker;
+ const raced=new TaskSessionLinks(policy,reservations,store,async()=>{
+  blocker=reservations.reserve({conversationId:b,revision:1,cwd:root});
+  return {decision:'cancel-orphan'};
+ });
+ await assert.rejects(raced.reconcileOrphan(args));
+ await assert.rejects(repair.reconcileOrphan(args));
+ assert.deepEqual(store.status(root).tasks[0],stranded);
+ reservations.bindThread(blocker.id,'other-thread');reservations.bindTurn(blocker.id,'other-thread','other-turn');
+ reservations.settle(blocker.id,'other-thread','other-turn','completed');
+ const stale=new TaskSessionLinks(policy,reservations,store,async()=>{
+  policy.setMode(a,'native',2);
+  return {decision:'cancel-orphan'};
+ });
+ await assert.rejects(stale.reconcileOrphan(args));
+ await links.setEnabled({conversationId:a,policyRevision:3,enabled:false});
+ const before=fs.readFileSync(reservations.file);
+ const policyBefore=fs.readFileSync(policy.file(a));
+ const cancelled=await repair.reconcileOrphan({...args,policyRevision:4});
+ assert.equal(cancelled.status,'cancelled');
+ assert.ok(fs.readFileSync(reservations.file).equals(before));
+ assert.ok(fs.readFileSync(policy.file(a)).equals(policyBefore));
+ const finished=store.status(root).tasks[0];
+ assert.equal(finished.status,'cancelled');
+ assert.deepEqual(finished.governance.runtime.orphanCancellation,cancelled.orphanCancellation);
+ assert.equal(finished.governance.runtime.terminal,undefined);
+ assert.equal(finished.thread_id,undefined);
+ assert.equal(finished.governance.acceptance,null);
+ await assert.rejects(repair.reconcileOrphan({...args,policyRevision:4}));
+ assert.throws(()=>store.accept(root,1,1));
+ assert.throws(()=>store.revise(root,1,1,{}));
+ store.archive(root,1,'orphan cancelled; no verified outcome');
+ assert.equal(store.status(root).tasks[0].governance.archivedFrom,'cancelled');
+ store.plan(root,'main',{goal:'Dependent',scope:'model only',checks:'unit',dependsOn:[1]});
+ store.approve(root,2,1);
+ assert.throws(()=>store.prepare(root,2),/dependencies/);
+});
+
+test('orphan reconciliation never clears a real reservation or a terminal result',async t=>{
+ const {policy,reservations,store,links,root}=fixture(t);
+ await links.setEnabled({conversationId:a,policyRevision:0,enabled:true});await links.link(request(a,1));policy.setMode(a,'hybrid',1);
+ const task={taskId:1,taskRevision:1,linkCount:1};
+ await links.approve({conversationId:a,policyRevision:2,...task});
+ const r=reservations.reserve({conversationId:a,revision:2,cwd:root,taskSelection:task,sandbox:'workspace-write'});
+ let presented=0;
+ const repair=new TaskSessionLinks(policy,reservations,store,async()=>{presented++;return {decision:'cancel-orphan'}});
+ const args={conversationId:a,policyRevision:2,...task,reservationId:r.id};
+ await assert.rejects(repair.reconcileOrphan(args));
+ reservations.bindThread(r.id,'thread-a');reservations.bindTurn(r.id,'thread-a','turn-a');
+ reservations.markUncertain(r.id);
+ await assert.rejects(repair.reconcileOrphan(args));
+ reservations.settle(r.id,'thread-a','turn-a','completed');
+ await assert.rejects(repair.reconcileOrphan(args));
+ assert.equal(presented,0);
+ assert.equal(store.status(root).tasks[0].governance.runtime.terminal.status,'completed');
+});
