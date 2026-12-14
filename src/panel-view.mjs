@@ -4,6 +4,7 @@ const el = id => document.getElementById(id);
 const refresh = el('refresh'), select = el('sessions'), native = el('native'), hybrid = el('hybrid'), notice = el('notice'), details = el('details');
 const models = el('models'), catalog = el('catalog');
 const model = el('model'), effort = el('effort'), save = el('save-model');
+const thread = el('owned-thread'), readStatus = el('read-status'), threadStatus = el('thread-status');
 let connected = false, busy = false, sessions = [], options = [];
 const chosenModel = () => options.find(m => m.model === model.value);
 const chosen = () => sessions.find(s => s.conversationId === select.value);
@@ -13,6 +14,8 @@ function render() {
   models.disabled = !connected || busy;
   select.disabled = !connected || busy || !sessions.length;
   const m = chosenModel();
+  thread.disabled = !connected || busy || !s || !s.ownedThreadIds.length;
+  readStatus.disabled = !connected || busy || !s || !s.ownedThreadIds.includes(thread.value);
   model.disabled = !connected || busy || !s || !options.length;
   effort.disabled = !connected || busy || !s || !m || !m.efforts.length;
   save.disabled = !connected || busy || !s || !m || !m.efforts.includes(effort.value);
@@ -29,7 +32,12 @@ function render() {
 function fill() {
   select.replaceChildren(new Option('Choose a conversation', ''));
   for (const s of sessions) select.append(new Option(s.conversationId + ' | ' + (s.cwd ?? '(no workspace)') + ' | ' + s.mode, s.conversationId));
-  select.value = ''; fillModels(); render();
+  select.value = ''; fillThreads(); fillModels(); render();
+}
+function fillThreads() {
+  thread.replaceChildren(new Option('Choose a thread', ''));
+  for (const id of chosen()?.ownedThreadIds ?? []) thread.append(new Option(id, id));
+  thread.value = ''; threadStatus.textContent = ''; render();
 }
 function fillEfforts() {
   effort.replaceChildren(new Option('Choose an effort', ''));
@@ -71,7 +79,25 @@ models.addEventListener('click', () => act(async () => {
   options = data.models; fillModels();
   notice.textContent = 'Catalog loaded. Explicitly select a model and effort, then save with local confirmation. Nothing has changed.';
 }));
-select.addEventListener('change', fillModels);
+select.addEventListener('change', () => { fillThreads(); fillModels(); });
+thread.addEventListener('change', () => { threadStatus.textContent = ''; render(); });
+readStatus.addEventListener('click', () => {
+  const s = chosen(), id = thread.value;
+  if (!s || !s.ownedThreadIds.includes(id)) return;
+  return act(async () => {
+    threadStatus.textContent = '';
+    const result = await request('panel_thread_status', { conversationId: s.conversationId, revision: s.revision, threadId: id });
+    if (result.conversationId !== s.conversationId || result.revision !== s.revision || result.threadId !== id || result.liveStatus !== 'unknown') throw Error('Unexpected response');
+    threadStatus.textContent = [
+      'Advisory stored observation (not live process status)',
+      'Thread: ' + id, 'Turn: ' + (result.turnId ?? '(none)'),
+      'Reservation: ' + result.reservationState, 'Observation: ' + result.observation,
+      'Observed terminal result: ' + (result.observedTerminalStatus ?? '(not established)'),
+      'No work was resumed or released.'
+    ].join('\n');
+    notice.textContent = 'Stored status inspected. Refresh the list for a new reservation snapshot.';
+  });
+});
 model.addEventListener('change', fillEfforts);
 effort.addEventListener('change', render);
 save.addEventListener('click', () => {

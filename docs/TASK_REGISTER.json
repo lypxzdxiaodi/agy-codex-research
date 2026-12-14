@@ -249,12 +249,24 @@
           "run": 49233674042,
           "result": "success",
           "scope": "All eight hosted jobs passed, including fresh bridge configured restart/resume and deterministic process replacement regressions; no actual inference or GUI."
+        },
+        {
+          "commit": "ff178f336c06f4eafde6f4c30f1633e535c6188f",
+          "run": 49242369516,
+          "result": "success",
+          "scope": "All eight hosted jobs passed, including strict production profile admission, raw override rejection and native review inventory removal. No desktop or inference."
+        },
+        {
+          "commit": "33b5375060351f675c610034e8cc6c4117dfb797",
+          "run": 49242591602,
+          "result": "success",
+          "scope": "All eight hosted jobs passed, including actual SDK panel setter, exact durable profile, stale/forged/denied/unavailable rejection, and offline bundle. No real iframe or GUI."
         }
       ],
-      "next": "Verify hosted CI for strict production profile admission ff178f336c06f4eafde6f4c30f1633e535c6188f (run 49242369516) and the panel setter/picker commit. Fix regressions before P3 acceptance. Complete owned status and supported local presenter tests, then assess remaining P3 gates.",
+      "next": "Verify hosted CI for explicit owned thread status diagnostic and panel UI. Complete supported local presenter scope/tests and assess all P3 offline gates. If all pass, accept P3 and activate AGY-004 in the same register update.",
       "remaining": [
-        "Strict production profile admission ff178f336c06f4eafde6f4c30f1633e535c6188f CI 49242369516 pending; legacy regression fixtures explicitly opt out, never assembled production entry. Exact profile setter and explicit picker now exposed with offline MCP tests pending CI. No real desktop or inference evidence.",
-        "Panel local Windows GUI remains untested; POSIX/headless operations fail closed. Need supported POSIX presenter or explicit supported-client decision. Thread display only; no live status claim.",
+        "Strict dispatch CI 49242369516 and model picker CI 49242591602 both passed 8/8. Explicit owned read-only thread status panel/SDK fixture awaiting CI; reports advisory stored observation only, no live status or automatic release.",
+        "Panel local Windows GUI remains untested; POSIX/headless operations fail closed. Need supported POSIX presenter or explicit supported-client decision.",
         "Final reproducible dependency lock, build packaging, install/update/rollback remain later gates."
       ]
     },

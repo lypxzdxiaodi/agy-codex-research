@@ -21,6 +21,10 @@ select{width:100%;padding:8px}button{padding:8px 12px;margin:6px 6px 6px 0;curso
 <select id="sessions" disabled><option value="">Choose a conversation</option></select>
 <p id="details">No conversation selected.</p>
 <button id="native" disabled>Use native Gemini</button><button id="hybrid" disabled>Enable hybrid</button>
+<label for="owned-thread">Choose an owned thread for read-only status</label>
+<select id="owned-thread" disabled><option value="">Choose a thread</option></select>
+<button id="read-status" disabled>Inspect stored status</button>
+<pre id="thread-status" style="white-space:pre-wrap;overflow-wrap:anywhere" aria-live="polite"></pre>
 <p id="notice" role="status" aria-live="polite">Connecting to Antigravity…</p>
 <p>Local confirmation is required for each list request, mode change and model save. Reserved or uncertain work is not proof of a live running process. Before new Codex work, explicitly choose a conversation, model and reasoning effort. The host or model may see these choices.</p>
 <button id="models" disabled>Show available Codex models</button>

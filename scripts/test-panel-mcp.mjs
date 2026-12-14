@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { SessionPolicy } from './session-policy.mjs';
+import { WorkspaceReservations } from './workspace-reservations.mjs';
 const uri = 'ui://agy-research/control.html';
 const a = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', b = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 test('assembled offline panel MCP tool/resource contract, local presenter fixture and exact mode update', async t => {
@@ -24,11 +25,14 @@ test('assembled offline panel MCP tool/resource contract, local presenter fixtur
     'import {SessionPolicy} from ' + module('session-policy.mjs') + ';',
     'import {WorkspaceReservations} from ' + module('workspace-reservations.mjs') + ';',
     'import {createPanelServer} from ' + module('panel-mcp.mjs') + ';',
+    'import {StoredThreadRecovery} from ' + module('stored-thread-recovery.mjs') + ';',
     'const policy=new SessionPolicy(' + JSON.stringify(policy.base) + ');',
-    'const presenter=async p=>({decision:p.kind==="panel-access"?"view":p.kind==="panel-models"?"view-models":p.kind==="panel-model-preference"?(p.requestedModel==="denied"?"cancel":"change-model-preference"):"change-mode"});',
+    'const presenter=async p=>({decision:p.kind==="panel-access"?"view":p.kind==="panel-models"?"view-models":p.kind==="panel-model-preference"?(p.requestedModel==="denied"?"cancel":"change-model-preference"):p.kind==="panel-thread-status"?"view-thread-status":"change-mode"});',
     'const catalogReader=async()=>[{model:"fixture-model",name:"Fixture",efforts:["fixture-effort"],defaultEffort:"fixture-effort"}];',
     'const html=readFileSync(new URL(' + module('panel.html') + '),"utf8");',
-    'await createPanelServer({policy,reservations:new WorkspaceReservations(policy),presenter,html,catalogReader}).connect(new StdioServerTransport());'
+    'const reservations=new WorkspaceReservations(policy);',
+    'const statusReader=scope=>new StoredThreadRecovery(policy,reservations,async(method,params)=>{if(method==="thread/read")return {thread:{id:params.threadId,cwd:' + JSON.stringify(cwd) + ',status:{type:"idle"},secret:"not projected"}};if(method==="thread/turns/list")return {data:[{id:"fixture-turn",status:"completed",items:["not projected"]}]};throw Error("unexpected");}).inspect(scope);',
+    'await createPanelServer({policy,reservations,presenter,html,catalogReader,statusReader}).connect(new StdioServerTransport());'
   ].join('\n');
   const client = new Client({name:'panel-fixture',version:'1.0.0'});
   const transport = new StdioClientTransport({command:process.execPath,args:['--input-type=module','-e',script],
@@ -36,11 +40,11 @@ test('assembled offline panel MCP tool/resource contract, local presenter fixtur
   t.after(async()=>{ await client.close(); });
   await client.connect(transport);
   const tools = (await client.listTools()).tools;
-  assert.deepEqual(tools.map(x=>x.name).sort(), ['panel_list','panel_models','panel_open','panel_set_mode','panel_set_model']);
+  assert.deepEqual(tools.map(x=>x.name).sort(), ['panel_list','panel_models','panel_open','panel_set_mode','panel_set_model','panel_thread_status']);
   const open=tools.find(x=>x.name==='panel_open');
   assert.equal(open._meta.ui.resourceUri,uri);
   assert.equal(open._meta['com.google.antigravity/ui'].entrypoints[0].type,'aux_pane');
-  for(const name of ['panel_list','panel_models','panel_set_mode','panel_set_model']) assert.deepEqual(tools.find(x=>x.name===name)._meta.ui.visibility,['app']);
+  for(const name of ['panel_list','panel_models','panel_set_mode','panel_set_model','panel_thread_status']) assert.deepEqual(tools.find(x=>x.name===name)._meta.ui.visibility,['app']);
   assert.ok((await client.listResources()).resources.some(x=>x.uri===uri));
   const resource = (await client.readResource({uri})).contents[0];
   assert.equal(resource.mimeType,'text/html;profile=mcp-app');
@@ -84,6 +88,22 @@ test('assembled offline panel MCP tool/resource contract, local presenter fixtur
   assert.deepEqual(refreshed.structuredContent.conversations[0].modelPreference,saved.structuredContent.modelPreference);
   assert.equal(refreshed.structuredContent.conversations[1].modelPreference,null);
   assert.equal((await client.callTool({name:'panel_set_model',arguments:pair})).isError,true);
+  const reservations = new WorkspaceReservations(policy);
+  const r = reservations.reserve({conversationId:a,revision:2,cwd});
+  reservations.bindThread(r.id,'fixture-thread');
+  reservations.bindTurn(r.id,'fixture-thread','fixture-turn');
+  const scope = {conversationId:a,revision:2,threadId:'fixture-thread'};
+  for (const args of [{...scope,approved:true},{...scope,revision:1},{...scope,conversationId:b,revision:0}]) {
+    assert.equal((await client.callTool({name:'panel_thread_status',arguments:args})).isError,true);
+  }
+  const report = await client.callTool({name:'panel_thread_status',arguments:scope});
+  assert.ok(!report.isError);
+  assert.deepEqual(report.structuredContent,{...scope,turnId:'fixture-turn',reservationState:'active',observation:'exact_terminal_observed',observedTerminalStatus:'completed',liveStatus:'unknown'});
+  assert.ok(!JSON.stringify(report).includes('not projected'));
+  assert.equal(reservations.read().active[0].id,r.id);
+  policy.setMode(a,'native',2);
+  assert.ok(!(await client.callTool({name:'panel_thread_status',arguments:{...scope,revision:3}})).isError);
+  assert.equal(reservations.read().active[0].id,r.id);
 });
 test('configured production panel entry opens without disclosing sessions; headless POSIX refuses listing', {skip:process.platform==='win32'},async t=>{
   const config=JSON.parse(fs.readFileSync(new URL('../mcp_config.json',import.meta.url),'utf8')).mcpServers.panel;

@@ -6,6 +6,7 @@ import { windowsUserPresenter } from './local-user-prompt.mjs';
 import { createPanelServer } from './panel-mcp.mjs';
 import { AppServer } from '../lib/app-server.mjs';
 import { modelCatalogReader } from './model-catalog.mjs';
+import { StoredThreadRecovery } from './stored-thread-recovery.mjs';
 const catalogReader = modelCatalogReader(() => {
   const app = new AppServer(process.env.CODEX_BIN || 'codex', {
     onNotification() {}, onExit() {},
@@ -15,5 +16,21 @@ const catalogReader = modelCatalogReader(() => {
 });
 const policy = new SessionPolicy();
 const html = readFileSync(new URL('./panel.html', import.meta.url), 'utf8');
-const server = createPanelServer({ policy, reservations: new WorkspaceReservations(policy), presenter: windowsUserPresenter, html, catalogReader });
+const reservations = new WorkspaceReservations(policy);
+const statusReader = async (scope, signal) => {
+  if (signal?.aborted) throw Error('Canceled');
+  // Independent diagnostic-only process. Never resume a thread or run a turn.
+  const app = new AppServer(process.env.CODEX_BIN || 'codex', {
+    onNotification() {}, onExit() {},
+    onServerRequest(id) { app.respondError(id, 'No user requests accepted in the diagnostic connection'); }
+  }, { rpcTimeoutMs: 10000 });
+  try {
+    const recovery = new StoredThreadRecovery(policy, reservations, (method, params) => {
+      if (signal?.aborted || !['thread/read','thread/turns/list'].includes(method)) throw Error('Diagnostic unavailable');
+      return app.call(method, params);
+    });
+    return await recovery.inspect(scope);
+  } finally { await app.close(); }
+};
+const server = createPanelServer({ policy, reservations, presenter: windowsUserPresenter, html, catalogReader, statusReader });
 await server.connect(new StdioServerTransport());

@@ -146,3 +146,37 @@ test('staged profile rejects denial, unavailable effort, cancellation and racing
   assert.equal(policy.read(a).modelPreference, undefined);
   assert.equal(policy.read(a).revision, 1);
 });
+
+test('owned thread status requires consent, rejects foreign scope and retains exclusion in native mode', async t => {
+  const { policy, reservations, cwd } = setup(t);
+  policy.setMode(a, 'hybrid', 0);
+  const r = reservations.reserve({conversationId:a,revision:1,cwd});
+  reservations.bindThread(r.id,'thread-a');
+  reservations.bindTurn(r.id,'thread-a','turn-a');
+  policy.setMode(a,'native',1);
+  const scope = {conversationId:a,revision:2,threadId:'thread-a'};
+  let reads = 0;
+  const reader = async input => {
+    reads++;
+    assert.deepEqual(input,scope);
+    return {thread_id:'thread-a',turn_id:'turn-a',status:'unknown',
+      agy_reservation_state:'active',agy_recovery_state:'exact_terminal_observed',
+      agy_observed_terminal_status:'completed',secret:'not projected'};
+  };
+  const denied = new ControlPanel(policy,reservations,async()=>({decision:'cancel'}),null,reader);
+  await assert.rejects(denied.threadStatus(scope));
+  assert.equal(reads,0);
+  const panel = new ControlPanel(policy,reservations,async p=>{
+    assert.equal(p.kind,'panel-thread-status');
+    assert.equal(p.conversationId,a); assert.equal(p.threadId,'thread-a'); assert.equal(p.cwd,cwd);
+    return {decision:'view-thread-status'};
+  },null,reader);
+  await assert.rejects(panel.threadStatus({...scope,conversationId:b,revision:0}));
+  await assert.rejects(panel.threadStatus({...scope,revision:1}));
+  await assert.rejects(panel.threadStatus({...scope,approved:true}));
+  assert.equal(reads,0);
+  const report = await panel.threadStatus(scope);
+  assert.equal(report.liveStatus,'unknown'); assert.equal(report.observedTerminalStatus,'completed');
+  assert.ok(!Object.hasOwn(report,'secret')); assert.equal(reads,1);
+  assert.equal(reservations.read().active[0].id,r.id);
+});

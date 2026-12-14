@@ -22,11 +22,12 @@ function project(s) {
 
 export class ControlPanel {
   #pending = false;
-  constructor(policy, reservations, presenter, catalogReader = null) {
+  constructor(policy, reservations, presenter, catalogReader = null, statusReader = null) {
     this.policy = policy;
     this.reservations = reservations;
     this.presenter = presenter;
     this.catalogReader = catalogReader;
+    this.statusReader = statusReader;
   }
   async #confirmed(prompt, decision, signal, action) {
     checkAbort(signal);
@@ -93,6 +94,35 @@ export class ControlPanel {
       const verified = requireModelPreference(preference, catalog);
       const state = this.policy.setModelPreference(before.conversationId, verified, revision);
       return project(state);
+    });
+  }
+  async threadStatus(args, signal) {
+    exactKeys(args, ['conversationId', 'revision', 'threadId']);
+    const { conversationId, revision, threadId } = args;
+    if (typeof conversationId !== 'string' || !uuid.test(conversationId) ||
+        !Number.isSafeInteger(revision) || revision < 0 ||
+        typeof threadId !== 'string' || !threadId.length || threadId.length > 512 || /[\s\0]/.test(threadId) ||
+        typeof this.statusReader !== 'function') fail();
+    const before = project(this.policy.read(conversationId));
+    if (before.revision !== revision) fail();
+    const owner = this.reservations.owned(before.conversationId, threadId);
+    return this.#confirmed({
+      kind: 'panel-thread-status', conversationId: before.conversationId,
+      cwd: owner.workspace.cwd, revision, threadId,
+      scope: 'Read advisory stored status of this exact owned thread. No resumption, execution, interruption or reservation release. This client may expose the result to the model or logs.'
+    }, 'view-thread-status', signal, async () => {
+      const report = await this.statusReader({ conversationId: before.conversationId, revision, threadId }, signal);
+      checkAbort(signal);
+      // Never surface raw history, prompts or arbitrary RPC fields.
+      if (!report || report.thread_id !== threadId || report.status !== 'unknown' ||
+          !['none','active','uncertain'].includes(report.agy_reservation_state) ||
+          !['no_active_reservation','unbound_turn','runtime_not_idle','exact_turn_not_observed','terminal_not_observed','exact_terminal_observed'].includes(report.agy_recovery_state) ||
+          !(report.turn_id === null || (typeof report.turn_id === 'string' && report.turn_id.length > 0 && report.turn_id.length <= 512 && !/[\s\0]/.test(report.turn_id)))) fail();
+      const terminal = report.agy_observed_terminal_status ?? null;
+      if (report.agy_recovery_state === 'exact_terminal_observed' ? !['completed','failed','interrupted'].includes(terminal) : terminal !== null) fail();
+      return { conversationId: before.conversationId, revision, threadId, turnId: report.turn_id,
+        reservationState: report.agy_reservation_state, observation: report.agy_recovery_state,
+        observedTerminalStatus: terminal, liveStatus: 'unknown' };
     });
   }
   async setMode(args, signal) {
