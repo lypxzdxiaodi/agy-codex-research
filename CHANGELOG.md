@@ -121,3 +121,5 @@ Joint CI 49345145419 Ubuntu assembled integration reached successful handoff exe
 - Fix installer state overlap check for nonexistent leaves under realpath aliases; protect explicit task store override and add alias regression. CI pending.
 
 - Build explicit 0.3.0-preview.1 uninstalled candidate with deterministic ZIP and checksum; add actual extracted candidate lifecycle and configured entrypoint CI on Windows/macOS/Linux. No release or desktop claim; CI pending.
+
+- Verify canonical installer CI 8/8 and deterministic package job; correct extracted SDK denial assertion, add actual installed native hook check and short host smoke instructions. Latest candidate CI pending.

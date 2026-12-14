@@ -474,14 +474,25 @@
           "run": 49394662007,
           "result": "partial-failure",
           "scope": "Ubuntu root jobs and macOS assembled integration passed; macOS Node 20/22 root failed overlapping non-existing state path test (realpath /var versus /private/var); other jobs still running at review."
+        },
+        {
+          "commit": "0707498d5185dbd587db4e02a1ee08611ef9236e",
+          "run": 49394872141,
+          "result": "success",
+          "scope": "All eight jobs passed after canonical state path fix and task-store guard."
+        },
+        {
+          "commit": "e43310ea9c179ce84563dc1de52d1a8073b4c26b",
+          "run": 49395188958,
+          "result": "partial-failure",
+          "scope": "preview-package job 152029735806 passed: two byte-identical ZIPs, internal SHA-256 e55e3a10c6d3d3b68ca64410c9f0100b270e9b3108f4d2539d74c1f2ccb494cc, artifact 16810256866. Linux and macOS extracted candidate reached actual configured bridge and correctly threw SDK MCP error -32000 for missing receipt; fixture expected result.isError. Not accepted; remaining jobs still running."
         }
       ],
-      "next": "Review canonical state-path fix CI 49394872141 and candidate package/three-OS actual extraction and installed MCP smoke CI for current HEAD. Fix failures and complete P4 release gate audit including documented rollback and short manual Windows/Antigravity smoke. No acceptance before all required evidence.",
+      "next": "Review latest candidate CI including all 12 jobs and actual artifact extraction/install on all three OSes. Confirm no-receipt SDK denial and observed native hook denial, both installed servers and lifecycle. If successful audit exact artifact, remaining P4 gates, and advance AGY-005 to accepted / AGY-006 active. No desktop claim.",
       "remaining": [
-        "Pinned lock and real Windows executable handshake verified.",
-        "Canonical future-state path fix CI 49394872141 pending at preparation.",
-        "Versioned 0.3.0-preview.1 candidate now built from a clean checkout twice and ZIP compared in CI; actual extracted artifact install/update/rollback/uninstall and configured bridge/panel initialization on 3 OS added, current CI pending.",
-        "Short actual host smoke instructions and P4/P5 acceptance remain open. Actual GUI/host/inference not established."
+        "Canonical installer fix CI 49394872141 all eight successful.",
+        "First versioned candidate deterministic ZIP verified but installed fixture failed on correct thrown SDK denial; fix assertion, add installed native hook test and manual host smoke. Latest candidate CI pending.",
+        "Exact release artifact and all 12 jobs must pass before acceptance; actual host and model tests remain explicitly user-side."
       ]
     },
     {
