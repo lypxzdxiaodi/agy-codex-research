@@ -1,0 +1,14 @@
+# Local preview installation (implementation under test)
+
+Not a release instruction yet. The guarded plugin intentionally retains the upstream machine identity codex because hook and tool routing depend on it. Never install on top of an unrelated upstream Codex plugin. The official manual global plugin location is ~/.gemini/config/plugins/; see https://antigravity.google/docs/plugins/ and https://antigravity.google/docs/build-plugins/. Do not use workspace installation for this preview.
+
+The portable Node installer operates on a separately prepared, versioned guarded candidate (pinned npm ci --ignore-scripts and built panel). It never downloads or launches a model, invokes a shell, rewrites host settings, modifies permissions, or deletes runtime state. It copies to a private stage outside the discovered plugin directory, rejects links and private metadata (skips unused npm .bin shims), validates the manifest and pinned lock digest, and verifies the staged tree. An existing plugin may only be updated/uninstalled if its installer ownership marker and complete tree digest still match. Backups stay outside plugin discovery; uninstall moves files to a backup instead of deleting them. Rollback selects an exact returned backup ID. The marker detects accidental edits and collisions, not malicious same-user tampering or artifact authenticity.
+
+Windows and POSIX: after verified release instructions are available, close the host and independently verify every associated worker and external writer has stopped. Disabling a conversation or closing a window is not proof of exit. If an uncertain reservation exists, keep its quarantine and state files; installation never resolves it. Use the same state home, never change it to evade exclusion. The installer requires explicit --host-stopped, which is an operator declaration, not automatic process detection. Run from a trusted extracted package, not inside a research project.
+
+    node install-preview.mjs install PREPARED_DIRECTORY --host-stopped
+    node install-preview.mjs update PREPARED_DIRECTORY --host-stopped
+    node install-preview.mjs uninstall --host-stopped
+    node install-preview.mjs rollback BACKUP_ID --host-stopped
+
+The development assembly is deliberately rejected until a versioned candidate is built. A lock prevents overlapping cooperating installer processes. A crash can leave the operation lock or an archived tree; stop, preserve all files, and inspect the exact paths before any manual recovery. Do not force unlock or delete state. No crash-atomic host installation or real Antigravity detection is claimed. If the host changes files in the installed tree, do not bypass the ownership check. The official CLI validation/list and actual desktop load remain separate smoke checks. Reproducible artifact, integrated real assembled install/rollback tests, release smoke instructions and final delivery are pending.

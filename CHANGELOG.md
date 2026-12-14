@@ -115,3 +115,5 @@ Joint CI 49345145419 Ubuntu assembled integration reached successful handoff exe
 - Pin exact audited derived lock captured in successful Ubuntu job 151984372542 / run 49382416590, verify bytes at assembly and use npm ci directly. Add Windows dependency install and panel build checks; cross-platform CI pending, not install acceptance.
 
 - Verify all eight derived lock capture jobs; add staged Windows native exe resolver (no shell shim), deferred resolution, Windows PATH casing, and isolated actual pinned Codex initialize/exit CI smoke. New CI pending, no real host or inference claim.
+
+- Verify pinned lock and actual Windows Codex initialize/exit CI (both 8/8); implement staged manual-folder install/update/archive-uninstall/rollback with exact ownership and state separation. Synthetic lifecycle tests added; current CI and actual versioned package integration pending.

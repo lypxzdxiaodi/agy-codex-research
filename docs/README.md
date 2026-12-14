@@ -8,3 +8,5 @@
 - [Change history](../CHANGELOG.md), [third-party provenance](../THIRD_PARTY.md), [development instructions](../AGENTS.md).
 
 Use current Git HEAD and CI results rather than a previous conversation summary. This repository's public register records engineering facts only. Do not add personal conversation IDs, raw prompts, credentials, local paths, or unrelated projects.
+
+- [Local preview installation](INSTALL_PREVIEW.md): staged lifecycle contract; not yet release instructions.

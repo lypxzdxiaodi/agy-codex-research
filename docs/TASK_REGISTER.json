@@ -456,13 +456,25 @@
           "run": 49382416590,
           "result": "success",
           "scope": "All eight hosted capture CI jobs passed, including exact Ubuntu lock capture and artifact."
+        },
+        {
+          "commit": "11842a82acb918ce2e0fbb08bff12654931e290f",
+          "run": 49382762681,
+          "result": "success",
+          "scope": "All eight pinned-lock CI jobs passed."
+        },
+        {
+          "commit": "f498f84d576c31f5a6b2c32ac404b70dc7182a7f",
+          "run": 49383182916,
+          "result": "success",
+          "scope": "All eight jobs passed. Windows Node 22 job 151987071489 log explicitly confirms official native Codex 0.177.4 initialize/initialized and child exit; no inference. Windows production audit clean."
         }
       ],
-      "next": "Verify pinned-lock CI 49382762681 and current native executable CI. Inspect actual Windows CLI install/initialize/child-exit logs, repair any failures; no model inference or host claims. Then implement safe install/update/uninstall/rollback and reproducible preview package.",
+      "next": "Review current installer CI (root lifecycle fixtures on all OS/Node versions); then integrate a versioned assembled candidate, real prepared package install/update/rollback and deterministic artifact packaging. Verify host CLI contract and smoke instructions; no release claim until all automatable gates pass.",
       "remaining": [
-        "Pinned lock capture CI 49382416590 fully passed; pinned lock CI 49382762681 was 7/8 completed successfully, Windows Node 20 still running.",
-        "Windows native executable resolver, exact staged App Server transform and isolated official CLI 0.177.4 handshake smoke added; hosted CI pending.",
-        "Safe cross-platform install/update/uninstall/rollback, versioned reproducible package and host smoke instructions remain open."
+        "Native Windows executable smoke and pinned-lock CI passed, including actual handshake/exit.",
+        "Manual local-directory lifecycle implementation and synthetic fixtures added; hosted CI pending. Real prepared package integration and versioned reproducible package pending.",
+        "Actual host discovery, GUI, model inference and explicit operator quiescence remain manual smoke limitations."
       ]
     },
     {
