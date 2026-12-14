@@ -21,10 +21,22 @@ select{width:100%;padding:8px}button{padding:8px 12px;margin:6px 6px 6px 0;curso
 <select id="sessions" disabled><option value="">Choose a conversation</option></select>
 <p id="details">No conversation selected.</p>
 <button id="native" disabled>Use native Gemini</button><button id="hybrid" disabled>Enable hybrid</button>
-<p>Optional task governance is independent of collaboration mode. Changing it does not approve, start or stop work. Task summaries and plan registration are available; association and approval controls are still under development.</p>
+<p>Optional task governance is independent of collaboration mode. Changing it does not approve, start or stop work. Task summaries, plan registration, association and scope approval are available. Scope approval does not start a task.</p>
 <button id="governance-on" disabled>Enable task governance</button><button id="governance-off" disabled>Disable task governance</button>
 <button id="list-tasks" disabled>Show project task summaries</button>
 <pre id="task-list" style="white-space:pre-wrap;overflow-wrap:anywhere" aria-live="polite"></pre>
+<label for="task-choice">Choose exact task</label><select id="task-choice" disabled><option value="">Choose a task</option></select>
+<button id="task-detail" disabled>Show current task detail</button>
+<pre id="task-brief" style="white-space:pre-wrap;overflow-wrap:anywhere" aria-live="polite"></pre>
+<details><summary>Associate or hand off selected task</summary>
+<p>Load task detail first. A new association supersedes prior approval. Choose a fresh thread or an exact owned thread. Notes are declarations, not verified execution evidence.</p>
+<label for="link-thread">Thread choice</label><select id="link-thread" disabled><option value="">Choose explicitly</option></select>
+<label for="link-checkpoint">Resume checkpoint</label><textarea id="link-checkpoint" maxlength="4000" disabled></textarea>
+<label for="link-evidence">Actual checks and evidence (including unrun checks)</label><textarea id="link-evidence" maxlength="4000" disabled></textarea>
+<label for="link-remaining">Remaining work and approvals</label><textarea id="link-remaining" maxlength="4000" disabled></textarea>
+<button id="link-task" disabled>Associate with local confirmation</button>
+</details>
+<button id="approve-task" disabled>Approve exact task scope with local confirmation</button>
 <details><summary>Register a new task (planning only)</summary>
 <p>First load task summaries. Complete every scope field. This does not approve or start work.</p>
 <label for="task-lane">Lane label</label><input id="task-lane" maxlength="64" disabled>

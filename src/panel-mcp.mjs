@@ -59,5 +59,13 @@ export function createPanelServer({ policy, reservations, presenter, html, catal
     lane:z.string(),mode:z.enum(['write','review']),dependsOn:z.array(z.number().int().positive()).max(200),
     goal:z.string(),scope:z.string(),checks:z.string(),outOfScope:z.string(),allowedOperations:z.string(),stopConditions:z.string()
   }), (a,s) => governance.planTask(a,s));
+  const selection={conversationId:z.string(),policyRevision:z.number().int().nonnegative(),taskId:z.number().int().positive(),
+    taskRevision:z.number().int().positive(),linkCount:z.number().int().nonnegative()};
+  helper('panel_task_detail','Request local confirmation to read one current task brief and selected conversation checkpoint. No raw history or execution authority.',
+    z.strictObject(selection),(a,s)=>governance.taskDetail(a,s));
+  helper('panel_link_task','Request local confirmation to associate this exact task with the selected conversation and optional owned thread. Supersedes prior approval; does not dispatch.',
+    z.strictObject({...selection,threadId:z.string().nullable(),checkpoint:z.string(),evidence:z.string(),remaining:z.string()}),(a,s)=>governance.link(a,s));
+  helper('panel_approve_task','Request distinct local approval of the exact task scope and association. Does not start work or approve individual commands.',
+    z.strictObject(selection),(a,s)=>governance.approve(a,s));
   return server;
 }

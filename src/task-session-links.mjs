@@ -63,6 +63,42 @@ export class TaskSessionLinks {
       return result;
     }));
   }
+  // Read one exact current brief, never raw history. Other conversations'
+  // identity, thread, notes and runtime evidence are not returned.
+  async taskDetail(args,signal) {
+    if(!exact(args,['conversationId','policyRevision','taskId','taskRevision','linkCount'])||
+      typeof args.conversationId!=='string'||!uuid.test(args.conversationId)||
+      !revision(args.policyRevision)||!revision(args.taskId)||args.taskId===0||
+      !revision(args.taskRevision)||args.taskRevision===0||!revision(args.linkCount))fail();
+    const {conversationId,policyRevision,taskId,taskRevision,linkCount}=args;
+    const p=this.policy.read(conversationId),w=this.#observedWorkspace(p,policyRevision);
+    const read=()=>{
+      const state=this.store.status(w.root),t=this.store.task(state,taskId),g=t.governance;
+      if(state.root!==w.root||(g.sessionLinks?.length??0)!==linkCount)fail();
+      requireRevision(t,taskRevision);
+      return t;
+    };
+    const before=read();
+    return this.#confirm({kind:'governance-detail',conversationId,policyRevision,workspace:w.root,taskId,taskRevision,linkCount,
+      scope:'Disclose the current task brief and selected-conversation checkpoint, if any. The host or model may see it. No approval or execution.'},
+      'view-task-detail',signal,()=>this.policy.withReadLock(conversationId,current=>{
+        if(!isDeepStrictEqual(w,this.#observedWorkspace(current,policyRevision)))fail();
+        const t=read(),g=t.governance,link=g.sessionLinks?.at(-1),r=g.runtime;
+        if(!isDeepStrictEqual(t,before))fail();
+        const own=link?.conversationId===conversationId;
+        const ownRuntime=r?.conversationId===conversationId;
+        const result={conversationId,policyRevision,taskId,taskRevision,linkCount,status:t.status,lane:t.lane,mode:t.mode,
+          goal:t.goal,scope:t.scope,checks:t.checks,intake:g.intake??null,dependsOn:[...g.dependsOn],
+          association:link?(own?'selected':'other'):'none',
+          link:own?{taskRevision:link.taskRevision,threadId:link.threadId,checkpoint:link.checkpoint,evidence:link.evidence,remaining:link.remaining}:null,
+          approvedForSelected:own&&g.approval?.source==='local-confirmed-governance'&&g.approval.revision===taskRevision&&g.approval.linkCount===linkCount,
+          runtime:ownRuntime?{reservationId:r.reservationId,checkpoint:r.checkpoint??null,
+            terminal:r.terminal?{threadId:r.terminal.threadId,turnId:r.terminal.turnId,status:r.terminal.status}:null,
+            orphanCancelled:!!r.orphanCancellation}:null};
+        if(Buffer.byteLength(JSON.stringify(result))>131072)fail();
+        return result;
+      }));
+  }
   async planTask(args,signal) {
     const fields=['goal','scope','checks','outOfScope','allowedOperations','stopConditions'];
     if(!exact(args,['conversationId','policyRevision','sequence','lane','mode','dependsOn',...fields])||

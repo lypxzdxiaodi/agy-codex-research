@@ -7,6 +7,10 @@ const governanceOn = el('governance-on'), governanceOff = el('governance-off');
 const model = el('model'), effort = el('effort'), save = el('save-model');
 const thread = el('owned-thread'), readStatus = el('read-status'), threadStatus = el('thread-status');
 const listTasks = el('list-tasks'), taskList = el('task-list'), planTask = el('plan-task');
+const taskChoice=el('task-choice'), detailButton=el('task-detail'), taskBrief=el('task-brief'), linkThread=el('link-thread'), linkButton=el('link-task'), approveButton=el('approve-task');
+const linkFields=['checkpoint','evidence','remaining'];
+let taskDetail=null;
+const selectedTask=()=>taskSnapshot?.tasks.find(t=>String(t.taskId)===taskChoice.value);
 const taskFields = ['goal','scope','checks','outOfScope','allowedOperations','stopConditions'];
 const planInputs = ['lane','mode','deps',...taskFields].map(k=>el('task-'+k));
 let connected = false, busy = false, sessions = [], options = [], taskSnapshot = null;
@@ -31,6 +35,16 @@ function render() {
   const canPlan = connected && !busy && s?.governanceEnabled === true && taskSnapshot?.conversationId === s.conversationId && taskSnapshot?.policyRevision === s.revision;
   for(const input of planInputs) input.disabled = !canPlan;
   planTask.disabled = !canPlan;
+  const selected=selectedTask();
+  const canRead=connected&&!busy&&s&&selected&&taskSnapshot?.conversationId===s.conversationId&&taskSnapshot?.policyRevision===s.revision;
+  taskChoice.disabled=!(connected&&!busy&&s&&taskSnapshot?.tasks.length);
+  detailButton.disabled=!canRead;
+  const current=canRead&&taskDetail&&taskDetail.taskId===selected.taskId&&taskDetail.taskRevision===selected.taskRevision&&taskDetail.linkCount===selected.linkCount;
+  const canLink=current&&s.governanceEnabled===true&&['planned','approved'].includes(taskDetail.status);
+  linkThread.disabled=!canLink;
+  for(const k of linkFields)el('link-'+k).disabled=!canLink;
+  linkButton.disabled=!canLink;
+  approveButton.disabled=!(canLink&&taskDetail.status==='planned'&&taskDetail.association==='selected'&&taskDetail.link?.taskRevision===taskDetail.taskRevision&&taskDetail.intake);
   details.textContent = s ? [
     'Conversation: ' + s.conversationId, 'Workspace: ' + (s.cwd ?? '(none)'),
     'Mode: ' + s.mode, 'Revision: ' + s.revision,
@@ -60,7 +74,13 @@ function fillModels() {
   for (const m of options) if (m.efforts.length) model.append(new Option(m.name + ' (' + m.model + ')', m.model));
   model.value = ''; fillEfforts();
 }
+function clearTaskDetail(){
+  taskDetail=null;taskBrief.textContent='';
+  linkThread.replaceChildren(new Option('Choose explicitly',''));
+  for(const k of linkFields)el('link-'+k).value='';
+}
 function clearTasks() {
+  clearTaskDetail();taskChoice.replaceChildren(new Option('Choose a task',''));
   taskSnapshot = null; taskList.textContent = '';
   for(const input of planInputs) input.value = '';
 }
@@ -102,8 +122,51 @@ listTasks.addEventListener('click', () => {
     const data=await request('panel_tasks',{conversationId:s.conversationId,policyRevision:s.revision});
     if(data.conversationId!==s.conversationId||data.policyRevision!==s.revision||!Number.isSafeInteger(data.sequence)||!Array.isArray(data.tasks))throw Error('Unexpected task snapshot');
     taskSnapshot=data;
+    for(const t of data.tasks)taskChoice.append(new Option('#'+t.taskId+' r'+t.taskRevision+' | '+t.status+' | '+t.goal,String(t.taskId)));
     taskList.textContent=data.tasks.map(t=>'#'+t.taskId+' r'+t.taskRevision+' | '+t.status+' | '+t.mode+' | '+t.lane+' | deps: '+(t.dependsOn.join(', ')||'none')+' | link '+t.linkCount+' ('+t.association+') | '+t.goal).join('\n')||'No registered tasks.';
     notice.textContent='Task summaries loaded. Registration is planning only.';
+  });
+});
+taskChoice.addEventListener('change',()=>{clearTaskDetail();render();});
+function taskSelection(){
+  const s=chosen(),t=selectedTask();
+  if(!s||!t||taskSnapshot?.conversationId!==s.conversationId||taskSnapshot?.policyRevision!==s.revision)return null;
+  return {conversationId:s.conversationId,policyRevision:s.revision,taskId:t.taskId,taskRevision:t.taskRevision,linkCount:t.linkCount};
+}
+detailButton.addEventListener('click',()=>{
+  const args=taskSelection();if(!args)return;
+  return act(async()=>{
+    clearTaskDetail();
+    const d=await request('panel_task_detail',args);
+    if(Object.keys(args).some(k=>d[k]!==args[k]))throw Error('Unexpected detail');
+    taskDetail=d;
+    taskBrief.textContent=JSON.stringify(d,null,2);
+    linkThread.append(new Option('Fresh thread (no existing binding)','fresh'));
+    if(d.mode==='write')for(const id of chosen()?.ownedThreadIds??[])linkThread.append(new Option(id,'owned:'+id));
+    notice.textContent='Current task detail loaded. No task has been approved or started.';
+  });
+});
+linkButton.addEventListener('click',()=>{
+  const args=taskSelection(),s=chosen(),d=taskDetail;
+  if(!args||!s?.governanceEnabled||!d||Object.keys(args).some(k=>d[k]!==args[k]))return;
+  const value=linkThread.value,threadId=value==='fresh'?null:value.startsWith('owned:')?value.slice(6):undefined;
+  const notes=Object.fromEntries(linkFields.map(k=>[k,el('link-'+k).value.trim()]));
+  if(threadId===undefined||(threadId!==null&&(!s.ownedThreadIds.includes(threadId)||d.mode!=='write'))||linkFields.some(k=>!notes[k])){
+    notice.textContent='Choose a thread explicitly and complete all handoff notes.';return;
+  }
+  return act(async()=>{
+    const result=await request('panel_link_task',{...args,threadId,...notes});
+    if(result.taskId!==args.taskId||result.linkCount!==args.linkCount+1||result.link?.conversationId!==args.conversationId||result.link?.taskRevision!==args.taskRevision)throw Error('Unexpected association');
+    clearTasks();notice.textContent='Association saved. Fresh approval required. Reload task summaries.';
+  });
+});
+approveButton.addEventListener('click',()=>{
+  const args=taskSelection(),d=taskDetail;
+  if(!args||!d||Object.keys(args).some(k=>d[k]!==args[k])||d.association!=='selected'||d.link?.taskRevision!==args.taskRevision)return;
+  return act(async()=>{
+    const result=await request('panel_approve_task',args);
+    if(result.taskId!==args.taskId||result.approval?.source!=='local-confirmed-governance'||result.approval.conversationId!==args.conversationId||result.approval.revision!==args.taskRevision||result.approval.linkCount!==args.linkCount)throw Error('Unexpected approval');
+    clearTasks();notice.textContent='Exact task scope approved. No task was started. Reload task summaries.';
   });
 });
 planTask.addEventListener('click',()=>{

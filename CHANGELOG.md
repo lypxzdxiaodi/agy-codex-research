@@ -85,3 +85,7 @@
 - Retire legacy production governance MCP/CLI and routing skill; add locally confirmed independent governance toggle to actual MCP Apps panel. Trusted acceptance CI 49306735042 passed 8/8; new assembly and SDK checks pending CI. Task management UI remains incomplete.
 
 - Add locally confirmed bounded task summaries and revision/sequence-bound plan registration to the official panel, with native-mode and duplicate/stale regression tests. No task authorization or desktop acceptance; hosted CI pending.
+
+## Current task detail, association and scope approval
+
+Legacy surface/toggle CI 49319198510 and bounded task intake CI 49319733715 passed all eight jobs each. The panel now requests a separately confirmed exact current task brief with revision/link CAS and a bounded projection; other conversations' identity, thread and notes are not returned. Association and exact scope approval use existing trusted local-confirmed services through strict app-only schemas; explicit fresh/owned thread selection, declared checkpoint/evidence/remaining work, stale and forged input rejection. A handoff invalidates prior approval; neither action starts work. Actual SDK fixture and local presenter regression added. New hosted CI pending; revision, acceptance and orphan recovery UI remain open. No desktop or paid model test.

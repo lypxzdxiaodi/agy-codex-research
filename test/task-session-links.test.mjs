@@ -478,3 +478,25 @@ test('bounded task summaries and local plan intake are independent of collaborat
  await assert.rejects(changed.listTasks({...scope,policyRevision:1}));
  assert.equal(reservations.read().active.length,0);
 });
+
+test('exact task detail is locally confirmed, revision-bound and excludes other conversation identities and notes',async t=>{
+ const {policy,reservations,store,links,root}=fixture(t);
+ await links.setEnabled({conversationId:a,policyRevision:0,enabled:true});
+ await links.link(request(a,1,{checkpoint:'private checkpoint'}));
+ const detail=new TaskSessionLinks(policy,reservations,store,async()=>({decision:'view-task-detail'}));
+ const args={conversationId:b,policyRevision:0,taskId:1,taskRevision:1,linkCount:1};
+ const other=await detail.taskDetail(args);
+ assert.equal(other.association,'other');assert.equal(other.link,null);
+ assert.ok(!JSON.stringify(other).includes(a));assert.ok(!JSON.stringify(other).includes('private checkpoint'));
+ const own=await detail.taskDetail({...args,conversationId:a,policyRevision:1});
+ assert.equal(own.link.checkpoint,'private checkpoint');assert.equal(own.intake.stopConditions,'failed tests');
+ await assert.rejects(detail.taskDetail({...args,linkCount:0}));
+ await assert.rejects(detail.taskDetail({...args,decision:'view-task-detail'}));
+ const denied=new TaskSessionLinks(policy,reservations,store,async()=>({decision:'cancel'}));
+ await assert.rejects(denied.taskDetail(args));
+ const race=new TaskSessionLinks(policy,reservations,store,async()=>{
+   store.revise(root,1,1,{goal:'changed',scope:'model',checks:'unit',outOfScope:'other',allowedOperations:'edit',stopConditions:'fail',reason:'change'});
+   return {decision:'view-task-detail'};
+ });
+ await assert.rejects(race.taskDetail(args));
+});
