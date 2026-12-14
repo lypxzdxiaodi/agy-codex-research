@@ -326,12 +326,18 @@
           "run": 49263802608,
           "result": "success",
           "scope": "All eight hosted jobs passed for association-bound local scope approval and handoff invalidation. No production governance UI or execution."
+        },
+        {
+          "commit": "61624f755dd0d8b4313f80b48b1d167d4c0f2560",
+          "run": 49273731395,
+          "result": "failure",
+          "scope": "2/8 jobs passed (both bridge integration jobs); six root matrix jobs failed. Linux Node 22 root 97/98: exact ungoverned lifecycle fixture rejected newly added undefined optional reserve fields. New governed lifecycle fixture passed; not accepted."
         }
       ],
-      "next": "Verify CI for the governed reservation admission and terminal correlation commit. Check assembled actual SDK guard tests (including explicit task selector and scope prompt, blocked steer, dependencies, recovered settlement and partial-write recovery). Add authoritative runtime checkpoint/acceptance and remove legacy untrusted MCP surfaces before enabling governance UI; retain native-mode task management.",
+      "next": "Verify CI of ungoverned reserve call-shape correction and failure-injection tests. Then extend assembled actual SDK guarded dispatch tests, verify authoritative scope propagation and RPC sandbox, governed steer and witnessed recovery. Add runtime checkpoints and trusted acceptance; remove legacy untrusted MCP paths before governance UI exposure.",
       "remaining": [
         "Initial migration, revisions, opt-in, association and trusted scope approval CI passed (49252862020, 49262872925, 49263263122, 49263461976, 49263802608).",
-        "Actual reservation gate and terminal correlation implemented, hosted CI pending. Explicit task selector required when governance enabled; no task selector when disabled. No production governance UI exposure yet.",
+        "Actual governed reservation admission and terminal correlation wired. CI 49273731395 failed root matrix on ungoverned call shape; correction and partial-write/dependency regression tests pending CI.",
         "Need verify actual assembled SDK integration and approved-scope prompt propagation, intermediate running/uncertain checkpoint and partial-write recovery, trusted acceptance, optional UI and removal of legacy untrusted MCP surfaces. No real desktop/model tests."
       ]
     },

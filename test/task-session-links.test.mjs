@@ -181,3 +181,59 @@ test('governed lifecycle requires exact approved association and binds trusted t
  const normal=restarted.reserve({conversationId:a,revision:5,cwd:root});
  assert.equal(normal.task,undefined);
 });
+
+test('partial cross-store admission cannot be retried and never yields an admitted reservation',async t=>{
+ const {policy,reservations,store,links,root}=fixture(t);
+ await links.setEnabled({conversationId:a,policyRevision:0,enabled:true});
+ await links.link(request(a,1));policy.setMode(a,'hybrid',1);
+ const task={taskId:1,taskRevision:1,linkCount:1};
+ await links.approve({conversationId:a,policyRevision:2,...task});
+ const args={conversationId:a,revision:2,cwd:root,taskSelection:task,sandbox:'workspace-write'};
+ const original=reservations.transaction.bind(reservations);
+ // Inject a failure after the callback has committed the task Store,
+ // before the global reservation is persisted.
+ reservations.transaction=fn=>{fn(reservations.read());throw Error('fixture reservation persistence failure');};
+ assert.throws(()=>reservations.reserve(args),/fixture reservation/);
+ reservations.transaction=original;
+ assert.equal(reservations.read().active.length,0);
+ const stranded=store.status(root).tasks[0];
+ assert.equal(stranded.status,'dispatching');
+ assert.ok(stranded.governance.runtime.reservationId);
+ assert.equal(stranded.governance.runtime.terminal,undefined);
+ assert.throws(()=>reservations.reserve(args));
+ assert.throws(()=>store.cancel(root,1,'unverified'));
+});
+test('terminal evidence is exact and idempotent after a partial reservation release',async t=>{
+ const {policy,reservations,store,links,root}=fixture(t);
+ await links.setEnabled({conversationId:a,policyRevision:0,enabled:true});
+ await links.link(request(a,1));policy.setMode(a,'hybrid',1);
+ const task={taskId:1,taskRevision:1,linkCount:1};
+ await links.approve({conversationId:a,policyRevision:2,...task});
+ const r=reservations.reserve({conversationId:a,revision:2,cwd:root,taskSelection:task,sandbox:'workspace-write'});
+ reservations.bindThread(r.id,'thread-a');reservations.bindTurn(r.id,'thread-a','turn-a');
+ const original=reservations.transaction.bind(reservations);
+ reservations.transaction=fn=>{fn(reservations.read());throw Error('fixture release persistence failure');};
+ assert.throws(()=>reservations.settle(r.id,'thread-a','turn-a','completed'),/fixture release/);
+ reservations.transaction=original;
+ const finished=store.status(root).tasks[0];
+ assert.equal(finished.status,'completed');
+ assert.equal(reservations.read().active[0].id,r.id);
+ assert.throws(()=>reservations.settle(r.id,'thread-a','turn-a','failed'));
+ assert.throws(()=>reservations.settle(r.id,'thread-a','other','completed'));
+ assert.equal(reservations.read().active.length,1);
+ reservations.settle(r.id,'thread-a','turn-a','completed');
+ assert.equal(reservations.read().active.length,0);
+ assert.deepEqual(store.status(root).tasks[0],finished);
+});
+test('governed dispatch rejects an approved task with unaccepted dependencies',async t=>{
+ const {policy,reservations,store,links,root}=fixture(t);
+ store.plan(root,'main',{goal:'Follow-up',scope:'model only',checks:'unit tests',outOfScope:'other files',
+  allowedOperations:'edit model',stopConditions:'failed tests',dependsOn:[1]});
+ await links.setEnabled({conversationId:a,policyRevision:0,enabled:true});
+ await links.link(request(a,1,{taskId:2}));policy.setMode(a,'hybrid',1);
+ const task={taskId:2,taskRevision:1,linkCount:1};
+ await links.approve({conversationId:a,policyRevision:2,...task});
+ assert.throws(()=>reservations.reserve({conversationId:a,revision:2,cwd:root,taskSelection:task,sandbox:'workspace-write'}),/dependencies/);
+ assert.equal(reservations.read().active.length,0);
+ assert.equal(store.status(root).tasks[1].status,'approved');
+});

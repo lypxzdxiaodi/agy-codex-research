@@ -149,3 +149,5 @@ P3 offline CI 49252395776 passed 8/8; real Windows/POSIX GUI and Antigravity smo
 - AGY-004 association CI 49263263122 passed 8/8. Added exact local scope and link-bound approval with handoff invalidation, stale-policy/task rejection and legacy prepare/accept denial; distinct Windows/Tk presenter choice. Hosted CI pending; no actual desktop or dispatch integration.
 
 - P4 association-bound approval CI 49263802608 and policy/presenter CI 49263461976 passed 8/8 each. Governed reservation admission and exact terminal correlation now wired into the actual reservation boundary; root lifecycle fixture added, hosted CI pending. No P4 acceptance, GUI, paid inference or actual host evidence. See TASK_GOVERNANCE.md for remaining crash/SDK/UI gates.
+
+- Governed admission CI 49273731395: 2/8 successful, six root matrix failures. Linux Node 22 root 97/98, ungoverned fixture call shape regression. Both assembled bridge jobs passed (not governed SDK coverage). Call-shape correction and cross-store failure injection/dependency tests pending CI.

@@ -26,7 +26,7 @@ export class DispatchLifecycle {
     if (args.cwd !== undefined && (typeof args.cwd !== 'string' || !args.cwd)) fail();
     const { agy_task: taskSelection, ...upstreamArgs } = args;
     const reservation = this.reservations.reserve({ conversationId, revision, cwd: args.cwd, threadId,
-      taskSelection, sandbox: args.sandbox });
+      ...(taskSelection === undefined ? {} : { taskSelection, sandbox: args.sandbox }) });
     this.pending.set(reservation.id, { reservation, phase: threadId === null ? 'thread' : 'ready', early: new Map() });
     return { reservationId: reservation.id, message: { ...message, params: { ...message.params,
       arguments: { ...upstreamArgs, cwd: reservation.workspace.cwd } } } };

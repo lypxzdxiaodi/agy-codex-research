@@ -67,3 +67,5 @@
 - AGY-004: bind trusted local task approval to current scope and association; preserve superseded approval on handoff and refuse legacy prepare/accept for trusted tasks. Hosted CI pending.
 
 - Bind optional governed dispatch to explicit locally approved task/revision/association, exact reservation and trusted terminal evidence; prevent legacy record/cancel or governed steering from bypassing the lifecycle. No UI activation yet; CI pending.
+
+- Preserve the previous ungoverned reserve call shape and add cross-store admission/release failure injection and unaccepted dependency tests after CI 49273731395.
