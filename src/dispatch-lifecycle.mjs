@@ -24,10 +24,12 @@ export class DispatchLifecycle {
     const threadId = args.thread_id ?? null;
     if (threadId === null && (typeof args.cwd !== 'string' || !args.cwd)) fail();
     if (args.cwd !== undefined && (typeof args.cwd !== 'string' || !args.cwd)) fail();
-    const reservation = this.reservations.reserve({ conversationId, revision, cwd: args.cwd, threadId });
+    const { agy_task: taskSelection, ...upstreamArgs } = args;
+    const reservation = this.reservations.reserve({ conversationId, revision, cwd: args.cwd, threadId,
+      taskSelection, sandbox: args.sandbox });
     this.pending.set(reservation.id, { reservation, phase: threadId === null ? 'thread' : 'ready', early: new Map() });
     return { reservationId: reservation.id, message: { ...message, params: { ...message.params,
-      arguments: { ...args, cwd: reservation.workspace.cwd } } } };
+      arguments: { ...upstreamArgs, cwd: reservation.workspace.cwd } } } };
   }
   get(reservationId, phase) {
     const p = this.pending.get(reservationId);

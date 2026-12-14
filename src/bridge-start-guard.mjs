@@ -185,6 +185,9 @@ export class BridgeStartGuard {
       const a = ctx.authorized;
       const p = this.policy.read(a.conversationId);
       if (!p.observed || p.revision !== a.revision) fail();
+      // A stripped or injected selection must not silently become ungoverned work.
+      const rawSelection = a.message.params.arguments.agy_task;
+      if ((rawSelection === undefined) !== (args.agy_task === undefined)) fail();
       if (this.requireExplicitProfile) {
         const raw = a.message.params.arguments;
         // Inspect pre-SDK arguments: unknown keys may have been stripped by Zod.
@@ -253,7 +256,7 @@ export class BridgeStartGuard {
     // Admission linearizes against mode changes under the existing policy lock.
     // The exact active reservation/turn is checked again at control RPC time.
     this.policy.mutate(conversationId, p => {
-      if (!p.observed || p.revision !== revision || (name === 'codex_steer' && p.mode !== 'hybrid')) fail();
+      if (!p.observed || p.revision !== revision || (name === 'codex_steer' && (p.mode !== 'hybrid' || p.governanceEnabled === true))) fail();
       owned = ids.map(id => store.owned(conversationId, id));
       // Cross-bridge settlement may occur after pruneDetached's disk read
       // but before this ownership lookup. An uncertain local lifecycle still
@@ -275,7 +278,7 @@ export class BridgeStartGuard {
       } catch { return fail(); }
     }
     const active = control.has(name) ? owned[0].active : null;
-    if (control.has(name) && (!active?.turnId || active.uncertain)) fail();
+    if (control.has(name) && (!active?.turnId || active.uncertain || (name === 'codex_steer' && active.task))) fail();
     const scope = { name, conversationId, ids, active, sent: false };
     const result = await this.context.run({ ...ctx, reconcile: scope }, () => handler(args, ...extra));
     if (control.has(name) && !scope.sent) fail();

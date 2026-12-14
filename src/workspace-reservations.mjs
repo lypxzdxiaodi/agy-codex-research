@@ -5,6 +5,8 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { workspaceFor, workspacesConflict } from './canonical-workspace.mjs';
+import { Store } from './store.mjs';
+import { admitTask, settleTask } from './task-runtime.mjs';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const identifier = v => typeof v === 'string' && v.length > 0 && v.length <= 512 && !/[\s\0]/.test(v);
@@ -33,6 +35,8 @@ function validate(s) {
       if (!w || r.threadId === null || !uuid.test(w.generation ?? '') ||
           typeof w.exited !== 'boolean' || (w.exited && !r.uncertain)) fail();
     }
+    if (Object.hasOwn(r, 'task') && (!r.task || Object.keys(r.task).length !== 3 ||
+        !['taskId','taskRevision','linkCount'].every(k => Object.hasOwn(r.task,k) && Number.isSafeInteger(r.task[k]) && r.task[k] > 0))) fail();
     ids.add(r.id); sessions.add(r.conversationId);
   }
   for (let i = 0; i < s.active.length; i++) for (let j = i + 1; j < s.active.length; j++) {
@@ -42,8 +46,9 @@ function validate(s) {
 }
 
 export class WorkspaceReservations {
-  constructor(policy) {
+  constructor(policy, taskStore = new Store()) {
     this.policy = policy;
+    this.taskStore = taskStore;
     this.file = path.join(policy.base, 'workspace-reservations-v1.json');
     this.lock = this.file + '.lock';
   }
@@ -85,9 +90,9 @@ export class WorkspaceReservations {
   }
   // revision must be the revision captured by receipt consumption, not a fresh
   // policy read. Lock order is session policy -> global reservations, never reversed.
-  reserve({ conversationId, revision, cwd, threadId = null }) {
+  reserve({ conversationId, revision, cwd, threadId = null, taskSelection, sandbox }) {
     let reservation;
-    this.policy.mutate(conversationId, p => {
+    this.policy.withReadLock(conversationId, p => {
       if (!p.observed || p.mode !== 'hybrid' || p.revision !== revision) fail();
       reservation = this.transaction(s => {
         const owner = threadId === null ? null : s.owners.find(o => o.threadId === threadId);
@@ -96,10 +101,11 @@ export class WorkspaceReservations {
         if (owner && !sameWorkspace(owner.workspace, workspace)) fail();
         if (s.active.some(r => r.conversationId === p.id || workspacesConflict(r.workspace, workspace))) fail();
         const r = { id: randomUUID(), conversationId: p.id, revision, workspace, threadId, turnId: null, uncertain: false };
+        if (p.governanceEnabled === true) r.task = admitTask(this.taskStore,r,taskSelection,sandbox);
+        else if (taskSelection !== undefined) fail();
         s.active.push(r);
         return r;
       });
-      return p;
     });
     // This reservation is the linearization point for a new dispatch. A disable
     // after it must preserve this admitted operation. Any ambiguous failure after
@@ -156,6 +162,7 @@ export class WorkspaceReservations {
     return this.transaction(s => {
       const r = this.active(s, id);
       if (r.turnId === null || r.threadId !== threadId || r.turnId !== turnId || !terminal.has(status)) fail();
+      if (r.task) settleTask(this.taskStore,r,status);
       s.active = s.active.filter(x => x !== r);
       return r;
     });
@@ -174,6 +181,7 @@ export class WorkspaceReservations {
         if (!owner || !active || !active.uncertain || !active.turnId ||
             active.processWitness?.exited !== true ||
             !isDeepStrictEqual({ ...owner, active }, snapshot)) fail();
+        if (active.task) settleTask(this.taskStore,active,status);
         s.active = s.active.filter(r => r !== active);
         return active;
       });

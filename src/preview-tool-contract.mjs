@@ -20,6 +20,7 @@ export function previewToolConfig(name, config, z) {
     // The raw guard rejects these fields even if SDK parsing strips them.
     delete inputSchema.model;
     delete inputSchema.effort;
+    inputSchema.agy_task = z.object({taskId:z.number().int().positive(),taskRevision:z.number().int().positive(),linkCount:z.number().int().positive()}).strict().optional().describe('When optional task governance is enabled, select the exact locally approved task revision and association. Omit otherwise.');
     inputSchema.thread_id = z.string().optional().describe('Only an explicitly owned thread in this conversation.');
     inputSchema.sandbox = z.enum(['read-only', 'workspace-write']).optional().describe('Sandbox for the scoped task; default from Codex configuration.');
     inputSchema.approval = z.enum(['untrusted', 'on-request']).optional().describe('Approval policy; automatic approval is unavailable.');

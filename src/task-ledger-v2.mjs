@@ -67,6 +67,20 @@ export function validateTaskLedger(s, root) {
       if(!link||g.sessionLinks.length!==g.approval.linkCount||link.conversationId!==g.approval.conversationId||
         link.taskRevision!==g.approval.revision||g.approval.revision!==g.revision) fail();
     }
+    if (g.runtime!==undefined) {
+      const r=g.runtime,a=g.approval;
+      const wireId=v=>typeof v==='string'&&v.length>0&&v.length<=512&&!/[\s\0]/.test(v);
+      if(!object(r)||r.taskId!==t.id||r.taskRevision!==g.revision||!positive(r.linkCount)||
+        a?.source!=='local-confirmed-governance'||a.linkCount!==r.linkCount||a.conversationId!==r.conversationId||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(r.reservationId??'')||
+        !(r.requestedThreadId===null||wireId(r.requestedThreadId))||
+        r.sandbox!==(t.mode==='review'?'read-only':'workspace-write')||typeof r.at!=='string')fail();
+      if(r.terminal===undefined){if(t.status!=='dispatching'||t.thread_id!==undefined)fail();}
+      else if(!object(r.terminal)||!wireId(r.terminal.threadId)||!wireId(r.terminal.turnId)||
+        !['completed','failed','interrupted'].includes(r.terminal.status)||t.thread_id!==r.terminal.threadId||
+        (r.requestedThreadId!==null&&r.requestedThreadId!==r.terminal.threadId)||
+        !['completed','failed','accepted','archived'].includes(t.status))fail();
+    }
     ids.set(t.id,t);
   }
   // Existing tasks can be referenced, not fabricated. Iterative graph walk

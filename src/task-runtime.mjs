@@ -1,0 +1,58 @@
+// Internal lifecycle only. No model-reported execution evidence.
+// Lock order: policy -> reservations -> task Store. Record admission before
+// reservation persistence; a partial write denies retry, never authorizes RPC.
+import {isDeepStrictEqual} from 'node:util';
+import {requireDependencies} from './task-ledger-v2.mjs';
+
+const fail=()=>{throw Error('Governed task admission or settlement unavailable');};
+const positive=n=>Number.isSafeInteger(n)&&n>0;
+const stamp=()=>new Date().toISOString();
+const exactSelection=s=>s&&typeof s==='object'&&!Array.isArray(s)&&
+  Object.keys(s).length===3&&['taskId','taskRevision','linkCount'].every(k=>Object.hasOwn(s,k)&&positive(s[k]));
+
+export function admitTask(store,reservation,selection,sandbox) {
+  if(!exactSelection(selection))fail();
+  const {taskId,taskRevision,linkCount}=selection;
+  const {id:reservationId,conversationId,threadId,workspace}=reservation;
+  return store.transaction(workspace.root,state=>{
+    if(state.root!==workspace.root)fail();
+    const t=store.task(state,taskId),g=t.governance,a=g.approval,link=g.sessionLinks?.at(-1);
+    if(t.status!=='approved'||t.dispatch||t.thread_id||g.runtime||!g.intake||
+       g.revision!==taskRevision||a?.source!=='local-confirmed-governance'||
+       a.revision!==taskRevision||a.conversationId!==conversationId||a.linkCount!==linkCount||
+       !link||g.sessionLinks.length!==linkCount||link.conversationId!==conversationId||
+       link.taskRevision!==taskRevision||link.threadId!==threadId||
+       sandbox!==(t.mode==='review'?'read-only':'workspace-write')||
+       (t.mode==='review'&&threadId!==null))fail();
+    requireDependencies(state,t);
+    if(state.tasks.some(x=>x.id!==taskId&&['dispatching','running','uncertain'].includes(x.status)))fail();
+    const binding={taskId,taskRevision,linkCount};
+    g.runtime={...binding,reservationId,conversationId,requestedThreadId:threadId,sandbox,at:stamp()};
+    store.event(t,'dispatching','Trusted admission intent; does not establish a running or completed turn');
+    return binding;
+  });
+}
+
+// Called only after exact reservation/thread/turn validation, including the
+// independent witnessed recovery path. Store before release; if release fails
+// the same terminal evidence is idempotent, contradictory evidence is denied.
+export function settleTask(store,reservation,status) {
+  const {task,workspace,id:reservationId,conversationId,threadId,turnId}=reservation;
+  if(!task||!threadId||!turnId||!['completed','failed','interrupted'].includes(status))fail();
+  return store.transaction(workspace.root,state=>{
+    if(state.root!==workspace.root)fail();
+    const t=store.task(state,task.taskId),g=t.governance,r=g.runtime;
+    if(!r||r.reservationId!==reservationId||r.conversationId!==conversationId||
+       r.taskId!==task.taskId||r.taskRevision!==task.taskRevision||r.linkCount!==task.linkCount||
+       g.revision!==task.taskRevision||(r.requestedThreadId!==null&&r.requestedThreadId!==threadId))fail();
+    const terminal={threadId,turnId,status};
+    if(r.terminal){
+      if(!isDeepStrictEqual(r.terminal,terminal))fail();
+      return;
+    }
+    if(t.status!=='dispatching')fail();
+    r.terminal=terminal;
+    t.thread_id=threadId;
+    store.event(t,status==='completed'?'completed':'failed','Exact App Server terminal evidence; acceptance remains separate');
+  });
+}

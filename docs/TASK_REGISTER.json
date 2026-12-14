@@ -314,13 +314,25 @@
           "run": 49263263122,
           "result": "success",
           "scope": "All 8 hosted jobs passed for staged independent governance opt-in and observed session/owned-thread association. No real GUI or runtime gate."
+        },
+        {
+          "commit": "ff2e5f481f94b97992e87e8c5eb4d906dda1c724",
+          "run": 49263461976,
+          "result": "success",
+          "scope": "All eight hosted jobs passed for shared policy read lock and local presenter kinds; no real GUI."
+        },
+        {
+          "commit": "a163eed0cb76985f2b155302c5eab26ee1af3718",
+          "run": 49263802608,
+          "result": "success",
+          "scope": "All eight hosted jobs passed for association-bound local scope approval and handoff invalidation. No production governance UI or execution."
         }
       ],
-      "next": "Verify CI 49263461976 (read lock and local presenter kinds) and latest CI (association-bound local scope approval). Then integrate trusted governance admission into actual guarded dispatch with durable reservation correlation and terminal evidence; remove legacy untrusted MCP paths before exposure, add task UI/acceptance and native-mode management.",
+      "next": "Verify CI for the governed reservation admission and terminal correlation commit. Check assembled actual SDK guard tests (including explicit task selector and scope prompt, blocked steer, dependencies, recovered settlement and partial-write recovery). Add authoritative runtime checkpoint/acceptance and remove legacy untrusted MCP surfaces before enabling governance UI; retain native-mode task management.",
       "remaining": [
-        "Initial v2 migration, scope revision and staged session association CI passed (49252862020, 49262872925, 49263263122).",
-        "Read-only shared policy lock/presenter kinds and association-bound local task scope approval with handoff invalidation implemented, latest hosted CI pending. Trusted approval cannot use legacy prepare/accept. No production UI exposure or execution.",
-        "Need actual guarded dispatch, reservation/turn-bound lifecycle and trusted acceptance/checkpoints, native/hybrid-independent task management UI and remove legacy untrusted MCP surfaces."
+        "Initial migration, revisions, opt-in, association and trusted scope approval CI passed (49252862020, 49262872925, 49263263122, 49263461976, 49263802608).",
+        "Actual reservation gate and terminal correlation implemented, hosted CI pending. Explicit task selector required when governance enabled; no task selector when disabled. No production governance UI exposure yet.",
+        "Need verify actual assembled SDK integration and approved-scope prompt propagation, intermediate running/uncertain checkpoint and partial-write recovery, trusted acceptance, optional UI and removal of legacy untrusted MCP surfaces. No real desktop/model tests."
       ]
     },
     {
