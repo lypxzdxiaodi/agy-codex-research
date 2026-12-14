@@ -7,12 +7,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline';
+import { setTimeout as delay } from 'node:timers/promises';
 import { SessionPolicy } from './session-policy.mjs';
 import { WorkspaceReservations } from './workspace-reservations.mjs';
 import { Store } from './store.mjs';
 import { TaskSessionLinks } from './task-session-links.mjs';
 
-test('configured bridge and hook subprocess enforce native/hybrid and owned dispatch', {timeout: 30000}, async t => {
+test('configured bridge and hook subprocess enforce native/hybrid and owned dispatch', {timeout: 45000}, async t => {
   const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'agy-configured-')));
   const cwd = path.join(base, 'work'); fs.mkdirSync(cwd);
   const state = path.join(base, 'state'), root = process.cwd();
@@ -31,7 +32,7 @@ test('configured bridge and hook subprocess enforce native/hybrid and owned disp
   const echoAnchor = "if (text.startsWith('echo ')) {";
   assert.equal(fakeSource.split(echoAnchor).length, 2);
   fs.writeFileSync(fake, fakeSource.replace(anchor, "data: [{ id: 'fake-model', model: 'fake-model', displayName: 'Fake'")
-    .replace(echoAnchor, "if (text.startsWith('AGY governed task:')) { message(threadId, turnId, JSON.stringify({text, sandbox: sandboxes.get(threadId)})); complete(threadId, turnId); } else " + echoAnchor), { mode: 0o755 });
+    .replace(echoAnchor, "if (text.startsWith('AGY governed task:')) { const envelope = JSON.parse(text.slice(text.indexOf('\\n')+1)); message(threadId, turnId, JSON.stringify({text, sandbox: sandboxes.get(threadId)})); if (envelope.requestedWork === 'hold governed fixture') { turns.get(threadId).onSteer = () => complete(threadId, turnId); } else complete(threadId, turnId); } else " + echoAnchor), { mode: 0o755 });
   const env = {...process.env, ...cfg.env, AGY_RESEARCH_SESSION_HOME: state, AGY_RESEARCH_HOME: taskHome,
     CODEX_BIN: fake, CODEX_SANDBOX: 'workspace-write', CODEX_APPROVAL: 'on-request', CODEX_WAIT_SECONDS: '2', CODEX_RPC_TIMEOUT_MS: '5000'};
   const child = spawn(process.execPath, cfg.args.map(x=>x.replace('${PLUGIN_ROOT}',root)), {cwd:root,env});
@@ -159,4 +160,61 @@ test('configured bridge and hook subprocess enforce native/hybrid and owned disp
   assert.equal(finished.governance.acceptance,null);
   denied(await dispatch(governed));
   assert.equal(reservations.read().active.length,0);
+
+  // Review tasks use a fresh thread with an explicit read-only sandbox.
+  const review = {taskId:2,taskRevision:1,linkCount:1};
+  store.plan(cwd,'review',{...taskScope,mode:'review',allowedOperations:'inspect model and report'});
+  await links.link({conversationId:A,policyRevision:rev(),...review,linkCount:0,
+    threadId:null,checkpoint:'review plan',evidence:'none',remaining:'inspect'});
+  await links.approve({conversationId:A,policyRevision:rev(),...review});
+  const inspect={cwd,prompt:'inspect fixture',sandbox:'read-only',wait_seconds:2,agy_task:review};
+  denied(await dispatch({...inspect,thread_id:tid}));
+  denied(await dispatch({...inspect,sandbox:'workspace-write'}));
+  assert.equal(store.status(cwd).tasks[1].status,'approved');
+  assert.equal(reservations.read().active.length,0);
+  const readOnly=ok(await dispatch(inspect,true));
+  assert.equal(readOnly.status,'completed');
+  assert.notEqual(readOnly.thread_id,tid);
+  const readWire=JSON.parse(readOnly.latest_message);
+  const readEnvelope=JSON.parse(readWire.text.slice(readWire.text.indexOf('\n')+1));
+  assert.equal(readWire.sandbox,'read-only');
+  assert.equal(readEnvelope.approvedScope.mode,'review');
+  assert.deepEqual(store.status(cwd).tasks[1].governance.runtime.terminal,
+    {threadId:readOnly.thread_id,turnId:readOnly.turn_id,status:'completed'});
+  assert.equal(store.status(cwd).tasks[1].governance.acceptance,null);
+
+  // A live governed turn cannot receive new instructions even after the
+  // governance preference changes. Explicit owned interruption remains legal.
+  const held={taskId:3,taskRevision:1,linkCount:1};
+  store.plan(cwd,'main',{...taskScope,goal:'Hold fixture'});
+  await links.link({conversationId:A,policyRevision:rev(),...held,linkCount:0,
+    threadId:tid,checkpoint:'hold plan',evidence:'none',remaining:'interrupt'});
+  await links.approve({conversationId:A,policyRevision:rev(),...held});
+  const started=ok(await dispatch({...governed,prompt:'hold governed fixture',wait_seconds:0,agy_task:held}));
+  assert.equal(started.status,'inProgress');
+  const [live]=reservations.read().active;
+  assert.deepEqual(live.task,held);
+  assert.equal(live.turnId,started.turn_id);
+  const steer={thread_id:tid,prompt:'out of approved scope',wait_seconds:0};
+  const control=async(name,input)=>{
+    const receipt=issue(A,name,input);
+    assert.equal(receipt.decision,'allow');
+    return call(name,{...input,...receipt.overwrite});
+  };
+  denied(await control('codex_steer',steer));
+  await links.setEnabled({conversationId:A,policyRevision:rev(),enabled:false});
+  denied(await control('codex_steer',steer));
+  assert.deepEqual(reservations.read().active,[live]);
+  const ordinary={...args,prompt:'echo cannot run concurrently'};
+  denied(await dispatch(ordinary));
+  ok(await control('codex_interrupt',{thread_id:tid}));
+  for(let i=0;i<40&&reservations.read().active.length;i++)await delay(50);
+  assert.equal(reservations.read().active.length,0);
+  const interrupted=store.status(cwd).tasks[2];
+  assert.equal(interrupted.status,'failed');
+  assert.deepEqual(interrupted.governance.runtime.terminal,
+    {threadId:tid,turnId:live.turnId,status:'interrupted'});
+  assert.equal(interrupted.governance.acceptance,null);
+  const resumedOrdinary=ok(await dispatch({...args,prompt:'echo ordinary after interruption'}));
+  assert.equal(resumedOrdinary.status,'completed');
 });

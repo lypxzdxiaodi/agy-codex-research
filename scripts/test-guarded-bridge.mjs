@@ -9,6 +9,8 @@ import { spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 import { SessionPolicy } from './session-policy.mjs';
 import { WorkspaceReservations } from './workspace-reservations.mjs';
+import { Store } from './store.mjs';
+import { TaskSessionLinks } from './task-session-links.mjs';
 import { authorizeHook, RECEIPT_KEY } from './dispatch-boundary.mjs';
 
 const A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -39,6 +41,8 @@ function makeGuardedFixture(fixture) {
     'const registerGuardedTool = (name, config, handler) => server.registerTool(name, config, guard.wrap(name, handler));',
     'const json = '
   ].join('\n'));
+  // Match the production selector's strict shape for governed recovery fixtures.
+  once("      prompt: z.string().min(1).describe('Instructions for Codex.", "      agy_task: z.object({taskId:z.number().int().positive(),taskRevision:z.number().int().positive(),linkCount:z.number().int().positive()}).strict().optional(),\n      prompt: z.string().min(1).describe('Instructions for Codex.");
   once('await server.connect(new StdioServerTransport());', [
     "registerGuardedTool('codex_recover', { description: 'Request explicit local confirmation to release an uncertain owned reservation; does not stop writers.', inputSchema: { thread_id: z.string() } }, () => { throw Error('Guard required'); });",
     'await server.connect(guard.transport(new StdioServerTransport()));'
@@ -251,15 +255,17 @@ test('assembled guarded server executes original run/review callbacks with real 
 
 // Separate actual MCP/SDK bridge processes and separate fake AppServer
 // processes. The fake history file is independent of the durable guard state.
-for (const scenario of ['bridge shutdown', 'observed child exit', 'same bridge recovery', 'cross bridge confirmation race']) {
+for (const scenario of ['bridge shutdown', 'observed child exit', 'same bridge recovery', 'cross bridge confirmation race', 'governed witnessed recovery']) {
 const exitChildFirst = scenario !== 'bridge shutdown';
 const keepFirst = scenario === 'same bridge recovery' || scenario === 'cross bridge confirmation race';
 const race = scenario === 'cross bridge confirmation race';
+const governed = scenario === 'governed witnessed recovery';
 test('assembled owned restart and recovery (' + scenario + ')', { timeout: 25000 }, async t => {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-restart-'));
   const cwd = fs.realpathSync.native(base), state = path.join(cwd, 'state');
   const history = path.join(cwd, 'fake-history.json'), trace = path.join(cwd, 'fake-rpc.log');
-  const policy = new SessionPolicy(state), reservations = new WorkspaceReservations(policy);
+  const taskHome=path.join(cwd,'tasks'), store=new Store(taskHome);
+  const policy = new SessionPolicy(state), reservations = new WorkspaceReservations(policy,store);
   for (const id of [A, B]) { policy.observe(id, cwd); policy.setMode(id, 'hybrid', 0); }
   const fixture = path.resolve('guarded-restart-test-server-' + scenario.replaceAll(' ', '-') + '.mjs');
   const gate = path.join(cwd, 'fixture-confirmation');
@@ -291,7 +297,7 @@ test('assembled owned restart and recovery (' + scenario + ')', { timeout: 25000
   };
   async function launch(recoveryGate = '') {
     const child = spawn(process.execPath, [fixture], { env: { ...process.env,
-      AGY_FIXTURE_RECOVERY_GATE: recoveryGate,
+      AGY_FIXTURE_RECOVERY_GATE: recoveryGate, AGY_RESEARCH_HOME: taskHome,
       AGY_RESEARCH_SESSION_HOME: state, CODEX_BIN: fake, CODEX_SANDBOX: 'workspace-write',
       CODEX_APPROVAL: 'on-request', CODEX_WAIT_SECONDS: '2', CODEX_RPC_TIMEOUT_MS: '5000',
       AGY_FIXTURE_HISTORY: history, AGY_FIXTURE_TRACE: trace, AGY_FIXTURE_EXIT_MARKER: exitMarker } });
@@ -328,7 +334,19 @@ test('assembled owned restart and recovery (' + scenario + ')', { timeout: 25000
     return client;
   }
   const first = await launch(race ? gate : '');
-  const run = { cwd, prompt: 'offline restart fixture', wait_seconds: 0 };
+  const selector={taskId:1,taskRevision:1,linkCount:1};
+  if(governed){
+    store.plan(cwd,'main',{goal:'Recover fixture',scope:'test only',checks:'offline checks',
+      outOfScope:'other files',allowedOperations:'inspect',stopConditions:'uncertainty'});
+    const links=new TaskSessionLinks(policy,reservations,store,async p=>({decision:
+      p.kind==='governance-opt-in'?'change-governance':p.kind==='governance-link'?'link-task':'approve-task-scope'}));
+    await links.setEnabled({conversationId:A,policyRevision:1,enabled:true});
+    await links.link({conversationId:A,policyRevision:2,...selector,linkCount:0,threadId:null,
+      checkpoint:'plan',evidence:'none',remaining:'recover'});
+    await links.approve({conversationId:A,policyRevision:2,...selector});
+  }
+  const run = { cwd, prompt: 'offline restart fixture', wait_seconds: 0,
+    ...(governed?{sandbox:'workspace-write',agy_task:selector}:{}) };
   const started = success(await first.call('codex_run', issue('codex_run', run)));
   assert.equal(started.status, 'inProgress');
   const [active] = reservations.read().active;
@@ -338,7 +356,11 @@ test('assembled owned restart and recovery (' + scenario + ')', { timeout: 25000
   assert.match(active.processWitness.generation, /^[0-9a-f-]{36}$/);
   assert.equal(active.processWitness.exited, false);
   assert.deepEqual(methods(), ['initialize', 'thread/start', 'turn/start']);
-  policy.setMode(A, 'native', 1);
+  if(governed){
+    assert.deepEqual(active.task,selector);
+    assert.equal(store.status(cwd).tasks[0].governance.runtime.reservationId,active.id);
+  }
+  policy.setMode(A, 'native', policy.read(A).revision);
   const args = { thread_ids: [active.threadId] };
   const prefix = ['initialize', 'thread/start', 'turn/start'];
   if (exitChildFirst) {
@@ -411,6 +433,12 @@ test('assembled owned restart and recovery (' + scenario + ')', { timeout: 25000
   denied(await second.call('codex_recover', issue('codex_recover', recover))); // non-idle
   assert.deepEqual(reservations.read().active, [afterExit]);
   fs.writeFileSync(history, JSON.stringify(persisted));
+  if(governed){
+    const pendingTask=store.status(cwd).tasks[0];
+    assert.equal(pendingTask.status,'dispatching');
+    assert.equal(pendingTask.governance.runtime.terminal,undefined);
+    assert.equal(pendingTask.governance.acceptance,null);
+  }
   if (exitChildFirst) {
     const winner = scenario === 'same bridge recovery' ? first : second;
     // In the race case, keep the original bridge's local confirmation pending
@@ -432,6 +460,13 @@ test('assembled owned restart and recovery (' + scenario + ')', { timeout: 25000
     assert.equal(recovered.turn_id, active.turnId);
     assert.equal(reservations.read().active.length, 0);
     assert.equal(reservations.owned(A, active.threadId).active, null);
+    if(governed){
+      const finished=new Store(taskHome).status(cwd).tasks[0];
+      assert.equal(finished.status,'completed');
+      assert.deepEqual(finished.governance.runtime.terminal,{threadId:active.threadId,turnId:active.turnId,status:'completed'});
+      assert.equal(finished.governance.acceptance,null);
+      assert.throws(()=>store.accept(cwd,1,1));
+    }
     if (race) {
       fs.writeFileSync(gate + '.release', '', { flag: 'wx' });
       denied(await pending);

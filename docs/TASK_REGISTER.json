@@ -338,13 +338,19 @@
           "run": 49274013497,
           "result": "success",
           "scope": "All eight hosted CI jobs passed; Linux Node 22 root 101/101. Ungoverned call shape and cross-store failure injection/dependency regression. No governed actual SDK test in this revision."
+        },
+        {
+          "commit": "cd35935a1be110abdf357d50c025c48de9fdd0ce",
+          "run": 49283970053,
+          "result": "success",
+          "scope": "All eight hosted CI jobs passed, including configured actual SDK governed reuse, selector rejection and exact scope envelope/thread sandbox guard. No real desktop or inference."
         }
       ],
-      "next": "Verify hosted CI of the configured actual SDK governed selector, exact scope envelope, and thread sandbox guard. Fix failures before extending to fresh read-only, governed steer and witnessed recovery; add runtime checkpoints and trusted acceptance; remove legacy untrusted MCP paths before governance UI exposure.",
+      "next": "Verify CI for the fresh read-only lane and governed live steer rejection across governance opt-out, and assembled governed witnessed recovery. Fix failures, then add intermediate running/uncertain runtime checkpoints and safe partial-write recovery; trusted acceptance; remove legacy untrusted MCP paths before governance UI exposure.",
       "remaining": [
         "Initial migration, revisions, opt-in, association and trusted scope approval CI passed (49252862020, 49262872925, 49263263122, 49263461976, 49263802608).",
-        "Governed reservation admission, terminal correlation, ungoverned call shape and partial-write/dependency tests passed CI 49274013497 (8/8). Configured actual SDK governed reuse fixture and exact scope envelope/sandbox guard pending hosted CI.",
-        "Need fresh read-only and governed steer/recovery actual SDK coverage, intermediate running/uncertain checkpoint and partial-write recovery, trusted acceptance, optional UI and removal of legacy untrusted MCP surfaces. No real desktop/model tests."
+        "Governed reservation admission, terminal correlation, partial-write/dependency tests and configured SDK governed reuse/scope envelope passed CI 49274013497 and 49283970053 (8/8 each).",
+        "Fresh read-only and live governed steer/opt-out/interruption configured SDK fixtures and witnessed governed recovery assembled SDK scenario pending CI. Need intermediate running/uncertain checkpoints, partial-write recovery, trusted acceptance, optional UI and removal of legacy untrusted MCP surfaces. No real desktop/model tests."
       ]
     },
     {
