@@ -6,6 +6,7 @@ import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {Store,rootFor} from '../src/store.mjs';
+import {guardedEntry} from '../scripts/guarded-entry.mjs';
 const repo=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 function fixture(t){const base=fs.mkdtempSync(path.join(os.tmpdir(),'research-test-'));t.after(()=>fs.rmSync(base,{recursive:true,force:true}));const cwd=path.join(base,'project');fs.mkdirSync(cwd);const home=path.join(base,'ledger');return {base,cwd,home,s:new Store(home)};}
 const brief={goal:'Implement neuron',scope:'src/model.py only',checks:'unit tests'};
@@ -43,4 +44,14 @@ test('assembly guards the pinned entry, registers hooks, and rejects overwrite',
  assert.equal(hook(call).decision,'deny');
  assert.deepEqual(hook({...call,toolCall:{name:'read_file'}}),{decision:'allow'});
  assert.notEqual(run().status,0);
+});
+
+test('guarded entry accepts LF and CRLF without weakening reviewed source anchors',()=>{
+ const source=fs.readFileSync(path.join(repo,'vendor/codex/server.mjs'),'utf8').replaceAll('\r\n','\n');
+ const lf=guardedEntry(source),crlf=guardedEntry(source.replaceAll('\n','\r\n'));
+ assert.equal(crlf,lf);
+ assert.match(lf,/Optional conversation-scoped Codex execution/);
+ assert.doesNotMatch(lf,/Bridge to OpenAI Codex via codex app-server\./);
+ assert.throws(()=>guardedEntry(source.replace('Bridge to OpenAI Codex via codex app-server.','Changed instructions.')),/Pinned server instructions changed/);
+ assert.throws(()=>guardedEntry(source.replace('server.registerTool(','server.registerOther(')),/Pinned tool inventory changed/);
 });

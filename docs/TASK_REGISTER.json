@@ -160,14 +160,27 @@
           "run": 49183890269,
           "result": "success",
           "scope": "All 8 jobs passed; Linux assembled guarded fixture 5/5 including overlapping wire ID/cancellation scenario, upstream 24/24, audit clean."
+        },
+        {
+          "commit": "d884e64a8efda7d585e8992233b4cbc19590c4a4",
+          "run": 49190456909,
+          "result": "success",
+          "scope": "8/8 hosted CI jobs; guarded assembly and hook registration, no actual desktop."
+        },
+        {
+          "commit": "5b96e520261304a189a0878cbaac4f596b3a2059",
+          "run": 49190566513,
+          "result": "failure",
+          "scope": "6/8 jobs passed; both Windows root jobs failed assembly: Pinned server instructions changed. Linux configured-entry/registered hook subprocess fixture 1/1, guarded 5/5, upstream 24/24 passed. CRLF-sensitive source anchor; not accepted."
         }
       ],
-      "next": "Verify CI for guarded assembly (49190456909) and configured-entry/real hook-subprocess fixture at latest HEAD. Inspect actual launch paths, all tool schemas/descriptions, native guidance and host receipt visibility/propagation limitations; fix any failures before accepting P2.",
+      "next": "Verify new CI for CRLF-normalized guarded entry and explicit LF/CRLF/changed-anchor regression. Then resolve conflicting upstream tool descriptions, bundled agent/routing/skills and suggested prompts in assembled output (keep vendor untouched); verify actual tool inventory and native behavior. Host receipt overwrite/visibility remains real desktop smoke requirement; do not accept P2 until automatable gate passes.",
       "remaining": [
-        "Guarded configured entry and registered hook now have an actual package process fixture for native denial, eager/lazy dispatch, cross-session rejection and same-thread reuse. Hosted CI pending; Windows GUI/real desktop unverified.",
+        "Configured entry and registered hook subprocess fixture passed on Linux/macOS bridge jobs. Windows root assembly failed at CRLF-sensitive instruction anchor; normalize only CRLF in transformation and test LF/CRLF equality plus rejected changed anchors. New CI pending. Windows GUI/actual desktop unverified.",
         "Verify actual eager/lazy payload and overwrite behavior, including whether the host preserves the reserved field and whether it can be kept out of model-visible output; current fixture only models object-valued Arguments. Fail closed for unsupported forms.",
         "Guarded fixture permits explicit owned status/wait, negative and trusted local approval/question replies, explicit local-confirmed witnessed recovery, exact live interrupt in either mode, steer only in hybrid. Generic MCP cancellation is intentionally ignored (no conversation identity); overlapping typed IDs dropped before receipt consumption. Legacy requests, unwitnessed restart settlement, thread listing, worktree and compact remain blocked. Configured assembled launcher and hook now wired; runtime integration verification pending.",
-        "Exact correlated starts and terminal events retain exclusion on uncertainty. Detached single-thread status is read-only; explicit witnessed local-confirmed recovery releases only after fresh evidence and exact CAS. Cleanup must not return cached uncertain reports after cross-bridge settlement. No detached wait/control or automatic settlement. Cannot constrain native Gemini or external/descendant writers."
+        "Exact correlated starts and terminal events retain exclusion on uncertainty. Detached single-thread status is read-only; explicit witnessed local-confirmed recovery releases only after fresh evidence and exact CAS. Cleanup must not return cached uncertain reports after cross-bridge settlement. No detached wait/control or automatic settlement. Cannot constrain native Gemini or external/descendant writers.",
+        "Assembly audit found upstream codex_run/respond/status descriptions, worktree/compact/thread tools, bundled codex agent, routing/skills and suggested prompts still advertise operations incompatible with the scoped preview. Update assembled guidance and inventory without altering vendor; legacy governance skill also advertises unowned thread enumeration. Do not claim UI or governance gate accepted."
       ]
     },
     {

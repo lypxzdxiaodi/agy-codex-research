@@ -1,5 +1,8 @@
 // Build-time transformation of the reviewed upstream server, not a runtime fallback.
 export function guardedEntry(source) {
+  // Git checkout may use CRLF (Windows); normalize only line endings.
+  // All structural anchors and the pinned inventory must still match.
+  source = source.replaceAll('\r\n', '\n');
   const once = (a, b) => {
     if (source.split(a).length !== 2) throw Error('Pinned server anchor changed');
     source = source.replace(a, b);

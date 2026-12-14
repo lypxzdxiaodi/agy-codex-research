@@ -76,3 +76,8 @@ Recovery cleanup and two-bridge race CI 49183729537 passed 8/8. MCP cancellation
 - Cancellation/typed-ID regression CI 49183890269 passed 8/8, Linux guarded 5/5 and upstream 24/24, clean audit. Guarded assembly and hook registration added; hosted CI and configured-entry runtime checks pending. This does not establish real host overwrite behavior or Windows confirmation.
 
 - Added configured-entry subprocess test against actual assembled SDK and offline fake Codex, using registered hook commands; pending hosted CI. No mock presenter in this test, and no real Antigravity host.
+
+
+## Configured-entry Windows regression
+
+Guarded assembly CI 49190456909 passed all eight jobs. Configured-entry CI 49190566513 passed six of eight jobs: both Windows Node 20/22 root jobs failed with `Pinned server instructions changed`, while Linux configured-entry fixture 1/1, guarded 5/5 and upstream 24/24 passed. The multi-line instruction anchor uses LF while Windows checkout can contain CRLF. Normalize CRLF only at transformation input (vendor untouched), retain anchor and inventory checks, and test LF/CRLF output equality plus rejection of changed anchors. New CI pending. Actual host overwrite/receipt visibility and Windows GUI are not verified. Audit also found upstream bundled agent, routing, skills and model-facing descriptions still recommending disabled operations; align assembled guidance before P2 acceptance.
