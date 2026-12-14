@@ -34,7 +34,10 @@ test('mode messages only on revision transition and explicitly supersede previou
  const p=setup(t);
  assert.deepEqual(p.invocation(a,process.cwd()),{});
  p.setMode(a,'hybrid',0);
- assert.match(p.invocation(a,process.cwd()).injectSteps[0].systemMessage.systemMessage,/ENABLED/);
+ const enabled=p.invocation(a,process.cwd()).injectSteps[0].systemMessage.systemMessage;
+ assert.match(enabled,/ENABLED/);
+ assert.match(enabled,/Task governance is independent and optional/);
+ assert.doesNotMatch(enabled,/via research-delegate/);
  assert.deepEqual(p.invocation(a,process.cwd()),{});
  p.setMode(a,'native',1);
  assert.match(p.invocation(a,process.cwd()).injectSteps[0].systemMessage.systemMessage,/Supersede/);

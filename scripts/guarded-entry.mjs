@@ -14,9 +14,10 @@ export function guardedEntry(source) {
     "import { SessionPolicy } from './research-governance/session-policy.mjs';",
     "import { WorkspaceReservations } from './research-governance/workspace-reservations.mjs';",
     "import { windowsUserPresenter } from './research-governance/local-user-prompt.mjs';",
+    "import { previewToolConfig } from './research-governance/preview-tool-contract.mjs';",
     'const policy = new SessionPolicy();',
     'const guard = new BridgeStartGuard(bridge, policy, new WorkspaceReservations(policy), { userPresenter: windowsUserPresenter });',
-    'const registerGuardedTool = (name, config, handler) => server.registerTool(name, config, guard.wrap(name, handler));',
+    'const registerGuardedTool = (name, config, handler) => { const safe = previewToolConfig(name, config, z); if (safe) return server.registerTool(name, safe, guard.wrap(name, handler)); };',
     'const json = '
   ].join('\n'));
   once('await server.connect(new StdioServerTransport());', [

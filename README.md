@@ -2,6 +2,8 @@
 
 Antigravity/Gemini 主控 + Codex 工程执行 + 持久化任务治理。此仓库是对 liizhuoo/codex-antigravity-plugin 0.2.1 的扩展源码，不是完整上游 fork；不需要 Gemini CLI，不使用新的 API key，不复制朋友仓库正文。
 
+**开发状态提醒：** 以下早期 v0.1.0 说明仅用于遗留治理流程参考，不是当前组装版本的安装或使用指导。当前 AGY-002 已接入 guarded bridge 和 Hook；禁止任意历史线程导入、自动审批、worktree 和额外 Codex 子代理。请以 docs/TASK_REGISTER.json、docs/SESSION_MODE.md、docs/ACCEPTANCE.md 和组装后的 README 为准，尚未发布可安装预览。
+
 ## 当前可用与边界
 
 - 保留原插件 App Server、线程恢复、审批、调度、worktree、review 等功能（由上游提供，当前未做真实集成验证）。

@@ -59,7 +59,7 @@ export class SessionPolicy {
     this.mutate(id, s => {
       if (s.appliedRevision !== s.revision && (s.mode === 'hybrid' || s.revision > 0)) {
         message = s.mode === 'hybrid'
-          ? 'AGY Codex Research: collaboration ENABLED for this conversation. Gemini plans and analyzes; delegate code inspection, edits, execution and engineering review via research-delegate and Codex. Do not silently fall back to Gemini execution. Follow user authorization and preserve experiment data.'
+          ? 'AGY Codex Research: collaboration ENABLED for this conversation. Gemini plans and analyzes; delegate code inspection, edits, execution and engineering review through guarded Codex MCP tools directly in this conversation. Task governance is independent and optional; do not activate it implicitly. Do not silently fall back to Gemini execution. Follow user authorization and preserve experiment data.'
           : 'AGY Codex Research: collaboration DISABLED for this conversation. Supersede earlier collaboration instructions; use normal native Gemini behavior. Do not launch new Codex tasks. Existing Codex work is not automatically stopped; avoid concurrent writes until it is reconciled.';
       }
       return { ...s, observed: true, cwd: typeof cwd === 'string' && path.isAbsolute(cwd) ? cwd : s.cwd ?? null, lastSeen: new Date().toISOString(), appliedRevision: s.revision };

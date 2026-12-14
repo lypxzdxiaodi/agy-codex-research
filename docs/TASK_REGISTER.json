@@ -172,15 +172,21 @@
           "run": 49190566513,
           "result": "failure",
           "scope": "6/8 jobs passed; both Windows root jobs failed assembly: Pinned server instructions changed. Linux configured-entry/registered hook subprocess fixture 1/1, guarded 5/5, upstream 24/24 passed. CRLF-sensitive source anchor; not accepted."
+        },
+        {
+          "commit": "47b504f1aa0306db6f7a79d6cdab0c1f0e7c9f0d",
+          "run": 49197140300,
+          "result": "success",
+          "scope": "8/8 jobs passed, including both Windows root assembly jobs and LF/CRLF/changed-anchor regression."
         }
       ],
-      "next": "Verify new CI for CRLF-normalized guarded entry and explicit LF/CRLF/changed-anchor regression. Then resolve conflicting upstream tool descriptions, bundled agent/routing/skills and suggested prompts in assembled output (keep vendor untouched); verify actual tool inventory and native behavior. Host receipt overwrite/visibility remains real desktop smoke requirement; do not accept P2 until automatable gate passes.",
+      "next": "Verify latest hosted CI for scoped tool inventory/schema, assembled routing and disabled upstream agent/skills. Re-audit any remaining P2 automated gate gaps, including exact receipt fail-closed behavior and native unaffected. If all P2 automatable criteria pass, accept P2 with explicit desktop-only smoke limits and activate AGY-003 in same register update; actual desktop receipt propagation/visibility must be verified for preview delivery.",
       "remaining": [
-        "Configured entry and registered hook subprocess fixture passed on Linux/macOS bridge jobs. Windows root assembly failed at CRLF-sensitive instruction anchor; normalize only CRLF in transformation and test LF/CRLF equality plus rejected changed anchors. New CI pending. Windows GUI/actual desktop unverified.",
+        "Configured entry and hook subprocess fixture passed; Windows CRLF regression repaired and CI 49197140300 passed 8/8. New scoped inventory/routing fixture pending hosted CI. Actual Windows GUI and desktop unverified.",
         "Verify actual eager/lazy payload and overwrite behavior, including whether the host preserves the reserved field and whether it can be kept out of model-visible output; current fixture only models object-valued Arguments. Fail closed for unsupported forms.",
         "Guarded fixture permits explicit owned status/wait, negative and trusted local approval/question replies, explicit local-confirmed witnessed recovery, exact live interrupt in either mode, steer only in hybrid. Generic MCP cancellation is intentionally ignored (no conversation identity); overlapping typed IDs dropped before receipt consumption. Legacy requests, unwitnessed restart settlement, thread listing, worktree and compact remain blocked. Configured assembled launcher and hook now wired; runtime integration verification pending.",
         "Exact correlated starts and terminal events retain exclusion on uncertainty. Detached single-thread status is read-only; explicit witnessed local-confirmed recovery releases only after fresh evidence and exact CAS. Cleanup must not return cached uncertain reports after cross-bridge settlement. No detached wait/control or automatic settlement. Cannot constrain native Gemini or external/descendant writers.",
-        "Assembly audit found upstream codex_run/respond/status descriptions, worktree/compact/thread tools, bundled codex agent, routing/skills and suggested prompts still advertise operations incompatible with the scoped preview. Update assembled guidance and inventory without altering vendor; legacy governance skill also advertises unowned thread enumeration. Do not claim UI or governance gate accepted."
+        "Assembled scoped tool contract hides worktree/compact/thread enumeration, narrows approval/sandbox/status schemas and corrects descriptions; removes upstream subagent and conflicting skills from staged output only; replaces routing/prompts and marks legacy governance independent and optional. New CI pending; vendor bytes and attribution retained."
       ]
     },
     {

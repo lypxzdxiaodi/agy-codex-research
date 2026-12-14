@@ -54,7 +54,14 @@ test('configured bridge and hook subprocess enforce native/hybrid and owned disp
   const init=await request('initialize',{protocolVersion:'2025-06-18',capabilities:{},clientInfo:{name:'configured-test',version:'1'}});
   assert.ok(init.result);write({method:'notifications/initialized'});
   const listed=await request('tools/list',{});
-  assert.ok(listed.result.tools.some(x=>x.name==='codex_recover'));
+  const tools=Object.fromEntries(listed.result.tools.map(x=>[x.name,x]));
+  assert.deepEqual(Object.keys(tools).sort(),['codex_interrupt','codex_models','codex_recover','codex_respond','codex_review','codex_run','codex_status','codex_steer','codex_wait']);
+  assert.deepEqual(tools.codex_respond.inputSchema.properties.decision.enum,['decline','cancel']);
+  assert.deepEqual(tools.codex_run.inputSchema.properties.sandbox.enum,['read-only','workspace-write']);
+  assert.deepEqual(tools.codex_run.inputSchema.properties.approval.enum,['untrusted','on-request']);
+  assert.ok(tools.codex_status.inputSchema.required.includes('thread_ids'));
+  assert.match(tools.codex_respond.description,/Never approve or answer/);
+  for(const name of ['codex_threads','codex_worktree','codex_compact'])denied(await call(name,{}));
   assert.ok(listed.result.tools.every(x=>!JSON.stringify(x).includes('__agy_dispatch_receipt')));
   invoke(A); invoke(B);
   assert.equal(policy.read(A).mode,'native');

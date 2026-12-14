@@ -13,12 +13,12 @@ try {
  if(positional.length!==2)throw Error('Usage: node scripts/assemble.mjs [UPSTREAM_CHECKOUT] [NEW_OUTPUT_DIRECTORY] [--windows]');
  const source=fs.realpathSync(positional[0]), dest=path.resolve(positional[1]);
  if(fs.existsSync(dest)||path.relative(source,dest)===''||!path.relative(source,dest).startsWith('..'+path.sep)&&path.relative(source,dest)!=='..'&&!path.isAbsolute(path.relative(source,dest)))throw Error('Destination must not exist and must be outside source');
- for(const f of ['LICENSE','NOTICE','plugin.json','mcp_config.json','package.json','server.mjs'])if(!fs.existsSync(path.join(source,f)))throw Error(`Missing upstream ${f}`);
+ for(const f of ['LICENSE','NOTICE','plugin.json','mcp_config.json','package.json','server.mjs','README.md'])if(!fs.existsSync(path.join(source,f)))throw Error(`Missing upstream ${f}`);
  const read=f=>JSON.parse(fs.readFileSync(path.join(source,f),'utf8'));
  const manifest=read('plugin.json'), config=read('mcp_config.json'), pkg=read('package.json');
  if(manifest.name!=='codex'||pkg.name!=='codex-antigravity-plugin'||!config.mcpServers?.bridge)throw Error('Unrecognized upstream layout; review compatibility before assembly');
  if(manifest.version!=='0.2.1'||pkg.version!=='0.2.1')throw Error('Expected upstream 0.2.1; audit new version before changing this gate');
- for(const p of ['research-governance','skills/research-delegate','rules/research-governance.md','RESEARCH-EXTENSION.md','RESEARCH-THIRD-PARTY.md','RESEARCH-LICENSE','RESEARCH-BUILD.json'])if(fs.existsSync(path.join(source,p)))throw Error(`Upstream path collision: ${p}`);
+ for(const p of ['research-governance','skills/research-delegate','rules/research-governance.md','RESEARCH-EXTENSION.md','RESEARCH-THIRD-PARTY.md','RESEARCH-LICENSE','RESEARCH-BUILD.json','UPSTREAM-README.md'])if(fs.existsSync(path.join(source,p)))throw Error(`Upstream path collision: ${p}`);
  if(Object.keys(config.mcpServers).length!==1||config.mcpServers.research)throw Error('Unexpected upstream MCP inventory');
  if(fs.existsSync(path.join(source,'hooks.json')))throw Error('Upstream hook collision');
  const isVendored=fs.existsSync(vendored)&&source===fs.realpathSync(vendored);
@@ -34,6 +34,14 @@ try {
  try {
   fs.cpSync(source,tmp,{recursive:true,filter:p=>!['.git','node_modules'].includes(path.basename(p))&&!/^\.env(?:$|\.)/.test(path.basename(p))});
   fs.cpSync(path.join(here,'src'),path.join(tmp,'research-governance'),{recursive:true});
+  // Remove only incompatible upstream host entrypoints from the staged output.
+  // The reviewed vendor checkout, LICENSE and NOTICE remain untouched.
+  for(const p of ['agents/codex.md','skills/codex-delegate','skills/codex-review'])fs.rmSync(path.join(tmp,p),{recursive:true,force:true});
+  fs.copyFileSync(path.join(here,'overlay','preview-routing.md'),path.join(tmp,'rules','codex-routing.md'));
+  fs.renameSync(path.join(tmp,'README.md'),path.join(tmp,'UPSTREAM-README.md'));
+  fs.copyFileSync(path.join(here,'overlay','preview-readme.md'),path.join(tmp,'README.md'));
+  manifest.description='Opt-in, conversation-scoped Gemini planning and Codex execution; native by default. Development build, not yet an installable preview.';
+  manifest.suggestedPrompts=['Check the collaboration mode for this conversation before delegating.','Review the status of the explicitly owned Codex thread without starting another task.'];
   for(const p of ['skills/research-delegate','rules/research-governance.md'])fs.cpSync(path.join(here,'overlay',p),path.join(tmp,p),{recursive:true});
   fs.copyFileSync(path.join(here,'README.md'),path.join(tmp,'RESEARCH-EXTENSION.md'));
   fs.copyFileSync(path.join(here,'THIRD_PARTY.md'),path.join(tmp,'RESEARCH-THIRD-PARTY.md'));
@@ -47,6 +55,7 @@ try {
   delete config.mcpServers.bridge.tools?.codex_worktree;
   config.mcpServers.research={command:'node',args:['${PLUGIN_ROOT}/research-governance/server.mjs'],timeoutSeconds:60,tools:{research_status:{eager:true},research_plan:{eager:true},research_prepare:{eager:true},research_record:{eager:true}}};
   const write=(p,x)=>fs.writeFileSync(path.join(tmp,p),JSON.stringify(x,null,2)+'\n');
+  write('plugin.json',manifest);
   write('mcp_config.json',config);
   write('hooks.json',hookConfig());
   // Apply security override only to assembled package; regenerate its lock before npm ci.

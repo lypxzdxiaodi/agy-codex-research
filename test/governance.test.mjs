@@ -23,6 +23,13 @@ test('assembly guards the pinned entry, registers hooks, and rejects overwrite',
  const run=()=>spawnSync(process.execPath,[path.join(repo,'scripts/assemble.mjs'),source,dest,'--windows'],{encoding:'utf8'});
  const r=run();assert.equal(r.status,0,r.stderr);
  assert.equal(fs.readFileSync(path.join(dest,'LICENSE'),'utf8'),fs.readFileSync(path.join(source,'LICENSE'),'utf8'));
+ assert.equal(fs.readFileSync(path.join(dest,'NOTICE'),'utf8'),fs.readFileSync(path.join(source,'NOTICE'),'utf8'));
+ assert.equal(fs.readFileSync(path.join(dest,'UPSTREAM-README.md'),'utf8'),fs.readFileSync(path.join(source,'README.md'),'utf8'));
+ for(const p of ['agents/codex.md','skills/codex-delegate','skills/codex-review']){assert.ok(fs.existsSync(path.join(source,p)));assert.ok(!fs.existsSync(path.join(dest,p)));}
+ const routing=fs.readFileSync(path.join(dest,'rules/codex-routing.md'),'utf8');
+ assert.match(routing,/Native Gemini is the default/);
+ assert.match(routing,/Task governance is an independent opt-in feature/);
+ assert.doesNotMatch(JSON.stringify(JSON.parse(fs.readFileSync(path.join(dest,'plugin.json'))).suggestedPrompts),/worktree/i);
  const entry=fs.readFileSync(path.join(dest,'server.mjs'),'utf8');
  assert.match(entry,/server\.connect\(guard\.transport\(/);
  assert.doesNotMatch(entry,/server\.connect\(new StdioServerTransport/);
