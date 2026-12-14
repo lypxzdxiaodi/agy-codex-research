@@ -51,5 +51,13 @@ export function createPanelServer({ policy, reservations, presenter, html, catal
   helper('panel_set_governance', 'Request local confirmation to change optional governance independently of collaboration mode. No task is approved or started.', z.strictObject({
     conversationId: z.string(), policyRevision: z.number().int().nonnegative(), enabled: z.boolean()
   }), (a,s) => governance.setEnabled(a,s));
+  helper('panel_tasks', 'Request local confirmation to read bounded task summaries in the exact observed project. Does not expose raw history or authorize execution.', z.strictObject({
+    conversationId: z.string(), policyRevision: z.number().int().nonnegative()
+  }), (a,s) => governance.listTasks(a,s));
+  helper('panel_plan_task', 'Register a new planned task only after local confirmation of its full scope. Does not approve or start work.', z.strictObject({
+    conversationId:z.string(),policyRevision:z.number().int().nonnegative(),sequence:z.number().int().nonnegative(),
+    lane:z.string(),mode:z.enum(['write','review']),dependsOn:z.array(z.number().int().positive()).max(200),
+    goal:z.string(),scope:z.string(),checks:z.string(),outOfScope:z.string(),allowedOperations:z.string(),stopConditions:z.string()
+  }), (a,s) => governance.planTask(a,s));
   return server;
 }

@@ -126,6 +126,10 @@ if ($p.kind -eq 'question') {
     $label.Text = 'Confirm the exact conversation and requested mode below. Disabling does not stop existing work.'
   } elseif ($p.kind -eq 'governance-opt-in') {
     $label.Text = 'Change optional task governance for this exact conversation only. No execution approval, start or stop.'
+  } elseif ($p.kind -eq 'governance-list') {
+    $label.Text = 'Show bounded summaries of tasks in this exact observed project. Data may be visible to the model or host logs.'
+  } elseif ($p.kind -eq 'governance-plan') {
+    $label.Text = 'Register this exact planned scope only. No task association, approval, execution or acceptance.'
   } elseif ($p.kind -eq 'governance-link') {
     $label.Text = 'Associate this exact task and conversation. Notes are declarations, not verified execution evidence. No thread transfer or execution approval.'
   } elseif ($p.kind -eq 'governance-approve-task') {
@@ -144,7 +148,7 @@ $cancel = New-Object Windows.Forms.Button
 $cancel.Text = 'Cancel'; $cancel.DialogResult = 'Cancel'
 $ok = New-Object Windows.Forms.Button
 $ok.AutoSize = $true
-if ($p.kind -eq 'question') { $ok.Text = 'Submit my answers' } elseif ($p.kind -eq 'recovery') { $ok.Text = 'Writers stopped - release' } elseif ($p.kind -eq 'panel-access') { $ok.Text = 'Show conversations' } elseif ($p.kind -eq 'panel-models') { $ok.Text = 'Show model options' } elseif ($p.kind -eq 'panel-thread-status') { $ok.Text = 'View thread status' } elseif ($p.kind -eq 'panel-model-preference') { $ok.Text = 'Save exact model and effort' } elseif ($p.kind -eq 'panel-mode') { $ok.Text = 'Change this mode' } elseif ($p.kind -eq 'governance-opt-in') { $ok.Text = 'Change governance only' } elseif ($p.kind -eq 'governance-link') { $ok.Text = 'Associate this task' } elseif ($p.kind -eq 'governance-approve-task') { $ok.Text = 'Approve exact task scope' } elseif ($p.kind -eq 'governance-orphan-cancel') { $ok.Text = 'Writers stopped - cancel intent' } elseif ($p.kind -eq 'governance-accept-task') { $ok.Text = 'I verified all checks - accept task' } else { $ok.Text = 'Approve once' }
+if ($p.kind -eq 'question') { $ok.Text = 'Submit my answers' } elseif ($p.kind -eq 'recovery') { $ok.Text = 'Writers stopped - release' } elseif ($p.kind -eq 'panel-access') { $ok.Text = 'Show conversations' } elseif ($p.kind -eq 'panel-models') { $ok.Text = 'Show model options' } elseif ($p.kind -eq 'panel-thread-status') { $ok.Text = 'View thread status' } elseif ($p.kind -eq 'panel-model-preference') { $ok.Text = 'Save exact model and effort' } elseif ($p.kind -eq 'panel-mode') { $ok.Text = 'Change this mode' } elseif ($p.kind -eq 'governance-opt-in') { $ok.Text = 'Change governance only' } elseif ($p.kind -eq 'governance-list') { $ok.Text = 'Show task summaries' } elseif ($p.kind -eq 'governance-plan') { $ok.Text = 'Register plan only' } elseif ($p.kind -eq 'governance-link') { $ok.Text = 'Associate this task' } elseif ($p.kind -eq 'governance-approve-task') { $ok.Text = 'Approve exact task scope' } elseif ($p.kind -eq 'governance-orphan-cancel') { $ok.Text = 'Writers stopped - cancel intent' } elseif ($p.kind -eq 'governance-accept-task') { $ok.Text = 'I verified all checks - accept task' } else { $ok.Text = 'Approve once' }
 $ok.DialogResult = 'OK'
 [void]$buttons.Controls.Add($cancel); [void]$buttons.Controls.Add($ok)
 [void]$bottom.Controls.Add($answer); [void]$bottom.Controls.Add($label); [void]$bottom.Controls.Add($buttons)
@@ -162,6 +166,8 @@ try {
   elseif ($p.kind -eq 'panel-model-preference') { [Console]::WriteLine('{"decision":"change-model-preference"}') }
   elseif ($p.kind -eq 'panel-mode') { [Console]::WriteLine('{"decision":"change-mode"}') }
   elseif ($p.kind -eq 'governance-opt-in') { [Console]::WriteLine('{"decision":"change-governance"}') }
+  elseif ($p.kind -eq 'governance-list') { [Console]::WriteLine('{"decision":"view-tasks"}') }
+  elseif ($p.kind -eq 'governance-plan') { [Console]::WriteLine('{"decision":"register-task"}') }
   elseif ($p.kind -eq 'governance-link') { [Console]::WriteLine('{"decision":"link-task"}') }
   elseif ($p.kind -eq 'governance-approve-task') { [Console]::WriteLine('{"decision":"approve-task-scope"}') }
   elseif ($p.kind -eq 'governance-orphan-cancel') { [Console]::WriteLine('{"decision":"cancel-orphan"}') }
@@ -171,7 +177,7 @@ try {
 `;
 
 export async function windowsUserPresenter(prompt) {
-  if (!['command', 'question', 'recovery', 'panel-access', 'panel-mode', 'panel-models', 'panel-model-preference', 'panel-thread-status', 'governance-opt-in', 'governance-link', 'governance-approve-task', 'governance-orphan-cancel', 'governance-accept-task'].includes(prompt?.kind)) fail();
+  if (!['command', 'question', 'recovery', 'panel-access', 'panel-mode', 'panel-models', 'panel-model-preference', 'panel-thread-status', 'governance-opt-in', 'governance-list', 'governance-plan', 'governance-link', 'governance-approve-task', 'governance-orphan-cancel', 'governance-accept-task'].includes(prompt?.kind)) fail();
   if (process.platform !== 'win32' || !process.env.SystemRoot || !path.win32.isAbsolute(process.env.SystemRoot)) fail();
   const exe = path.win32.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
   // Escape formatting controls in displayed JSON, not in the actual request.
@@ -199,6 +205,7 @@ const posixDecisions = Object.freeze({
   'panel-mode': 'change-mode', 'panel-models': 'view-models',
   'panel-model-preference': 'change-model-preference',
   'panel-thread-status': 'view-thread-status', 'governance-opt-in': 'change-governance',
+  'governance-list': 'view-tasks', 'governance-plan': 'register-task',
   'governance-link': 'link-task', 'governance-approve-task': 'approve-task-scope',
   'governance-orphan-cancel': 'cancel-orphan', 'governance-accept-task': 'accept-task-result', question: null
 });

@@ -83,3 +83,5 @@
 - Correct the acceptance race fixture's missing blocker thread argument after CI 49306484707 (Linux Node 22 106/107); no production changes, new CI pending.
 
 - Retire legacy production governance MCP/CLI and routing skill; add locally confirmed independent governance toggle to actual MCP Apps panel. Trusted acceptance CI 49306735042 passed 8/8; new assembly and SDK checks pending CI. Task management UI remains incomplete.
+
+- Add locally confirmed bounded task summaries and revision/sequence-bound plan registration to the official panel, with native-mode and duplicate/stale regression tests. No task authorization or desktop acceptance; hosted CI pending.

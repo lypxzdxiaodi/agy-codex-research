@@ -443,3 +443,38 @@ test('failed terminal evidence cannot be accepted by local confirmation',async t
   threadId:'thread-a',turnId:'turn-a',evaluation:'claim all checks passed'}));
  assert.equal(shown,0);assert.equal(store.status(root).tasks[0].governance.acceptance,null);
 });
+
+test('bounded task summaries and local plan intake are independent of collaboration, stale or duplicate plans fail closed',async t=>{
+ const {policy,store,reservations,root,other}=fixture(t);
+ const seen=[];
+ const links=new TaskSessionLinks(policy,reservations,store,async p=>{
+  seen.push(p);
+  return {decision:p.kind==='governance-list'?'view-tasks':p.kind==='governance-plan'?'register-task':'change-governance'};
+ });
+ const scope={conversationId:a,policyRevision:0};
+ const first=await links.listTasks(scope);
+ assert.equal(first.sequence,1);assert.equal(first.tasks[0].taskId,1);
+ assert.ok(!Object.hasOwn(first.tasks[0],'events'));assert.ok(!Object.hasOwn(first.tasks[0],'scope'));
+ const brief={lane:'review',mode:'review',goal:'Review',scope:'Read only',checks:'Report',outOfScope:'Writes',allowedOperations:'Inspect',stopConditions:'Missing files',dependsOn:[1]};
+ await assert.rejects(links.planTask({...scope,sequence:1,...brief}));
+ await links.setEnabled({...scope,enabled:true});
+ const plan={conversationId:a,policyRevision:1,sequence:1,...brief};
+ for(const args of [{...plan,approved:true},{...plan,dependsOn:[99]},{...plan,dependsOn:[1,1]},{...plan,scope:''}])await assert.rejects(links.planTask(args));
+ const denied=new TaskSessionLinks(policy,reservations,store,async()=>({decision:'cancel'}));
+ await assert.rejects(denied.listTasks({...scope,policyRevision:1}));
+ await assert.rejects(denied.planTask(plan));
+ const result=await links.planTask(plan);
+ assert.deepEqual(result,{conversationId:a,policyRevision:1,taskId:2,taskRevision:1,linkCount:0,status:'planned'});
+ assert.equal(policy.read(a).mode,'native');assert.equal(store.status(root).tasks[1].governance.approval,null);
+ await assert.rejects(links.planTask(plan));
+ const race=new TaskSessionLinks(policy,reservations,store,async()=>{
+   store.plan(root,'race',brief);return {decision:'register-task'};
+ });
+ await assert.rejects(race.planTask({...plan,sequence:2}));
+ assert.equal(store.status(root).tasks.length,3);
+ const changed=new TaskSessionLinks(policy,reservations,store,async()=>{
+   policy.observe(a,other);return {decision:'view-tasks'};
+ });
+ await assert.rejects(changed.listTasks({...scope,policyRevision:1}));
+ assert.equal(reservations.read().active.length,0);
+});

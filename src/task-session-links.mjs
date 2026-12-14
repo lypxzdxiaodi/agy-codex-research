@@ -1,4 +1,4 @@
-// Staged control-plane association only; not an execution capability.
+// Local-confirmed control-plane task management; not an execution capability.
 // Policy -> Store lock ordering. No ownership transfer or task transition.
 import {isDeepStrictEqual} from 'node:util';
 import {workspaceFor,workspacesConflict} from './canonical-workspace.mjs';
@@ -37,6 +37,55 @@ export class TaskSessionLinks {
         const next=this.policy.setGovernanceEnabled(p.id,enabled,policyRevision);
         return {conversationId:next.id,policyRevision:next.revision,enabled:next.governanceEnabled===true,mode:next.mode};
       });
+  }
+  #observedWorkspace(p,policyRevision) {
+    if(!p.observed||p.revision!==policyRevision||!p.cwd)fail();
+    return workspaceFor(p.cwd,p.cwd);
+  }
+  async listTasks(args,signal) {
+    if(!exact(args,['conversationId','policyRevision'])||typeof args.conversationId!=='string'||!uuid.test(args.conversationId)||!revision(args.policyRevision))fail();
+    const {conversationId,policyRevision}=args;
+    const p=this.policy.read(conversationId),w=this.#observedWorkspace(p,policyRevision);
+    return this.#confirm({kind:'governance-list',conversationId,policyRevision,workspace:w.root,
+      scope:'View bounded task summaries for this exact observed project, including summaries of other tasks in the same project. The client may disclose this information to its model or logs. No raw history or execution authority.'},'view-tasks',signal,()=>this.policy.withReadLock(conversationId,current=>{
+      if(!isDeepStrictEqual(w,this.#observedWorkspace(current,policyRevision)))fail();
+      const s=this.store.status(w.root);
+      if(s.root!==w.root||s.tasks.length>200)fail();
+      const tasks=s.tasks.map(t=>{
+        const g=t.governance,links=g.sessionLinks??[],last=links.at(-1);
+        if(typeof t.goal!=='string'||typeof t.lane!=='string'||!['write','review'].includes(t.mode))fail();
+        return {taskId:t.id,taskRevision:g.revision,linkCount:links.length,lane:t.lane.slice(0,64),goal:t.goal.slice(0,240),
+          status:t.status,mode:t.mode,dependsOn:[...g.dependsOn],association:last?(last.conversationId===conversationId?'selected':'other'):'none',
+          approvedForSelected:g.approval?.source==='local-confirmed-governance'&&g.approval.conversationId===conversationId&&g.approval.revision===g.revision&&g.approval.linkCount===links.length};
+      });
+      const result={conversationId,policyRevision,workspace:w.root,sequence:s.sequence,tasks};
+      if(Buffer.byteLength(JSON.stringify(result))>131072)fail();
+      return result;
+    }));
+  }
+  async planTask(args,signal) {
+    const fields=['goal','scope','checks','outOfScope','allowedOperations','stopConditions'];
+    if(!exact(args,['conversationId','policyRevision','sequence','lane','mode','dependsOn',...fields])||
+      typeof args.conversationId!=='string'||!uuid.test(args.conversationId)||!revision(args.policyRevision)||!revision(args.sequence)||
+      typeof args.lane!=='string'||!/^[a-zA-Z0-9_-]{1,64}$/.test(args.lane)||Object.hasOwn(Object.prototype,args.lane)||args.lane==='prototype'||
+      !['write','review'].includes(args.mode)||!fields.every(k=>text(args[k]))||
+      !Array.isArray(args.dependsOn)||args.dependsOn.length>200||args.dependsOn.some(n=>!Number.isSafeInteger(n)||n<=0)||
+      new Set(args.dependsOn).size!==args.dependsOn.length)fail();
+    const {conversationId,policyRevision,sequence,lane,mode}=args;
+    const brief={mode,dependsOn:[...args.dependsOn],...Object.fromEntries(fields.map(k=>[k,args[k].trim()]))};
+    const p=this.policy.read(conversationId),w=this.#observedWorkspace(p,policyRevision);
+    if(p.governanceEnabled!==true)fail();
+    const snapshot=this.store.status(w.root);
+    if(snapshot.root!==w.root||snapshot.sequence!==sequence||snapshot.tasks.length>=200||
+      brief.dependsOn.some(id=>!snapshot.tasks.some(t=>t.id===id)))fail();
+    const prompt={kind:'governance-plan',conversationId,policyRevision,workspace:w.root,sequence,lane,brief,
+      scope:'Register a new planned task with this exact brief. This does not associate, approve, start, stop or accept any task.'};
+    if(Buffer.byteLength(JSON.stringify(prompt))>32768)fail();
+    return this.#confirm(prompt,'register-task',signal,()=>this.policy.withReadLock(conversationId,current=>{
+      if(current.governanceEnabled!==true||!isDeepStrictEqual(w,this.#observedWorkspace(current,policyRevision)))fail();
+      const t=this.store.plan(w.root,lane,brief,{root:w.root,sequence});
+      return {conversationId,policyRevision,taskId:t.id,taskRevision:t.governance.revision,linkCount:0,status:t.status};
+    }));
   }
   #workspace(p,policyRevision,threadId) {
     if(!p.observed||p.governanceEnabled!==true||p.revision!==policyRevision||!p.cwd)fail();

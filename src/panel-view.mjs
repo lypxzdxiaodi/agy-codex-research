@@ -6,7 +6,10 @@ const models = el('models'), catalog = el('catalog');
 const governanceOn = el('governance-on'), governanceOff = el('governance-off');
 const model = el('model'), effort = el('effort'), save = el('save-model');
 const thread = el('owned-thread'), readStatus = el('read-status'), threadStatus = el('thread-status');
-let connected = false, busy = false, sessions = [], options = [];
+const listTasks = el('list-tasks'), taskList = el('task-list'), planTask = el('plan-task');
+const taskFields = ['goal','scope','checks','outOfScope','allowedOperations','stopConditions'];
+const planInputs = ['lane','mode','deps',...taskFields].map(k=>el('task-'+k));
+let connected = false, busy = false, sessions = [], options = [], taskSnapshot = null;
 const chosenModel = () => options.find(m => m.model === model.value);
 const chosen = () => sessions.find(s => s.conversationId === select.value);
 function render() {
@@ -24,6 +27,10 @@ function render() {
   hybrid.disabled = !connected || busy || !s || s.mode === 'hybrid';
   governanceOn.disabled = !connected || busy || !s || !s.cwd || s.governanceEnabled !== false;
   governanceOff.disabled = !connected || busy || !s || s.governanceEnabled !== true;
+  listTasks.disabled = !connected || busy || !s || !s.cwd;
+  const canPlan = connected && !busy && s?.governanceEnabled === true && taskSnapshot?.conversationId === s.conversationId && taskSnapshot?.policyRevision === s.revision;
+  for(const input of planInputs) input.disabled = !canPlan;
+  planTask.disabled = !canPlan;
   details.textContent = s ? [
     'Conversation: ' + s.conversationId, 'Workspace: ' + (s.cwd ?? '(none)'),
     'Mode: ' + s.mode, 'Revision: ' + s.revision,
@@ -36,7 +43,7 @@ function render() {
 function fill() {
   select.replaceChildren(new Option('Choose a conversation', ''));
   for (const s of sessions) select.append(new Option(s.conversationId + ' | ' + (s.cwd ?? '(no workspace)') + ' | ' + s.mode, s.conversationId));
-  select.value = ''; fillThreads(); fillModels(); render();
+  select.value = ''; clearTasks(); fillThreads(); fillModels(); render();
 }
 function fillThreads() {
   thread.replaceChildren(new Option('Choose a thread', ''));
@@ -52,6 +59,10 @@ function fillModels() {
   model.replaceChildren(new Option('Choose a model', ''));
   for (const m of options) if (m.efforts.length) model.append(new Option(m.name + ' (' + m.model + ')', m.model));
   model.value = ''; fillEfforts();
+}
+function clearTasks() {
+  taskSnapshot = null; taskList.textContent = '';
+  for(const input of planInputs) input.value = '';
 }
 function clearSnapshots() {
   sessions = []; options = []; catalog.textContent = ''; fill();
@@ -83,7 +94,36 @@ models.addEventListener('click', () => act(async () => {
   options = data.models; fillModels();
   notice.textContent = 'Catalog loaded. Explicitly select a model and effort, then save with local confirmation. Nothing has changed.';
 }));
-select.addEventListener('change', () => { fillThreads(); fillModels(); });
+select.addEventListener('change', () => { clearTasks(); fillThreads(); fillModels(); });
+listTasks.addEventListener('click', () => {
+  const s=chosen(); if(!s) return;
+  return act(async()=>{
+    clearTasks();
+    const data=await request('panel_tasks',{conversationId:s.conversationId,policyRevision:s.revision});
+    if(data.conversationId!==s.conversationId||data.policyRevision!==s.revision||!Number.isSafeInteger(data.sequence)||!Array.isArray(data.tasks))throw Error('Unexpected task snapshot');
+    taskSnapshot=data;
+    taskList.textContent=data.tasks.map(t=>'#'+t.taskId+' r'+t.taskRevision+' | '+t.status+' | '+t.mode+' | '+t.lane+' | deps: '+(t.dependsOn.join(', ')||'none')+' | link '+t.linkCount+' ('+t.association+') | '+t.goal).join('\n')||'No registered tasks.';
+    notice.textContent='Task summaries loaded. Registration is planning only.';
+  });
+});
+planTask.addEventListener('click',()=>{
+  const s=chosen(),snapshot=taskSnapshot;
+  if(!s||!snapshot||snapshot.conversationId!==s.conversationId||snapshot.policyRevision!==s.revision||!s.governanceEnabled)return;
+  const lane=el('task-lane').value.trim(),mode=el('task-mode').value,raw=el('task-deps').value.trim();
+  const parts=raw?raw.split(',').map(x=>x.trim()):[];
+  const dependsOn=parts.map(Number);
+  const brief=Object.fromEntries(taskFields.map(k=>[k,el('task-'+k).value.trim()]));
+  if(!/^[a-zA-Z0-9_-]{1,64}$/.test(lane)||!['write','review'].includes(mode)||
+     parts.some((x,i)=>!/^\d+$/.test(x)||!Number.isSafeInteger(dependsOn[i])||dependsOn[i]<=0)||
+     !taskFields.every(k=>brief[k])){
+    notice.textContent='Complete every field and use positive integer prerequisite IDs.';return;
+  }
+  return act(async()=>{
+    const data=await request('panel_plan_task',{conversationId:s.conversationId,policyRevision:s.revision,sequence:snapshot.sequence,lane,mode,dependsOn,...brief});
+    if(data.conversationId!==s.conversationId||data.status!=='planned'||data.linkCount!==0)throw Error('Unexpected plan result');
+    clearTasks();notice.textContent='Registered planned task #'+data.taskId+'. Not approved or started. Reload task summaries.';
+  });
+});
 thread.addEventListener('change', () => { threadStatus.textContent = ''; render(); });
 readStatus.addEventListener('click', () => {
   const s = chosen(), id = thread.value;

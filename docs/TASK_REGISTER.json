@@ -376,14 +376,15 @@
           "scope": "All eight hosted jobs passed for corrected trusted acceptance race fixture and acceptance implementation. No real desktop/model."
         }
       ],
-      "next": "Verify CI for legacy surface removal and independent governance opt-in panel. Then implement bounded locally confirmed task listing/intake and scope revision, association/approval/acceptance/reconciliation panel controls and configured SDK end-to-end management tests; do not accept P4 until all gates pass.",
+      "next": "Verify CI 49319198510 for legacy surface removal and toggle, and current HEAD CI for bounded task summaries/intake. Fix failures before adding locally confirmed full task detail and scope revision, association/approval/acceptance/reconciliation panel controls and configured SDK end-to-end management tests.",
       "remaining": [
         "Initial migration, revisions, opt-in, association and trusted scope approval CI passed (49252862020, 49262872925, 49263263122, 49263461976, 49263802608).",
         "Governed reservation admission, terminal correlation, partial-write/dependency tests and configured SDK governed reuse/scope envelope passed CI 49274013497 and 49283970053 (8/8 each).",
         "Fresh read-only, live steer/opt-out/interruption and governed witnessed recovery passed CI 49295044326; running/uncertain checkpoint, Store failure injection and terminal non-regression passed CI 49295726765 (8/8 each). Exact orphan-intent cancellation and local presenter paths pending CI. Need trusted acceptance, optional UI and removal of legacy untrusted MCP surfaces. No real desktop/model tests.",
         "Orphan intent cancellation passed CI 49296416081 (8/8). Trusted settled task acceptance and local presenters pending CI; human evaluation is attestation, not automated validation. Legacy MCP removal and governance UI remain open.",
         "Acceptance CI 49306484707 failed the fixture's unrelated blocker bindTurn call; corrected exact thread/turn test call, new CI pending.",
-        "Trusted settled task acceptance CI 49306735042 passed 8/8. Legacy production MCP/CLI/skill removal and independent opt-in panel/SDK contract implemented; new CI pending. Task intake/list, association, approval, acceptance and recovery controls remain open."
+        "Trusted settled task acceptance CI 49306735042 passed 8/8. Legacy production MCP/CLI/skill removal and independent opt-in panel/SDK contract implemented; new CI pending. Task intake/list, association, approval, acceptance and recovery controls remain open.",
+        "Legacy surface/toggle CI 49319198510 was running when bounded task summaries and exact locally confirmed plan intake were added. New CI pending. Revision/details, association, approval, acceptance and recovery UI still open."
       ]
     },
     {

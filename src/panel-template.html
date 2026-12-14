@@ -21,8 +21,23 @@ select{width:100%;padding:8px}button{padding:8px 12px;margin:6px 6px 6px 0;curso
 <select id="sessions" disabled><option value="">Choose a conversation</option></select>
 <p id="details">No conversation selected.</p>
 <button id="native" disabled>Use native Gemini</button><button id="hybrid" disabled>Enable hybrid</button>
-<p>Optional task governance is independent of collaboration mode. Changing it does not approve, start or stop work. Task management controls are not yet available in this development build.</p>
+<p>Optional task governance is independent of collaboration mode. Changing it does not approve, start or stop work. Task summaries and plan registration are available; association and approval controls are still under development.</p>
 <button id="governance-on" disabled>Enable task governance</button><button id="governance-off" disabled>Disable task governance</button>
+<button id="list-tasks" disabled>Show project task summaries</button>
+<pre id="task-list" style="white-space:pre-wrap;overflow-wrap:anywhere" aria-live="polite"></pre>
+<details><summary>Register a new task (planning only)</summary>
+<p>First load task summaries. Complete every scope field. This does not approve or start work.</p>
+<label for="task-lane">Lane label</label><input id="task-lane" maxlength="64" disabled>
+<label for="task-mode">Task mode</label><select id="task-mode" disabled><option value="">Choose mode</option><option value="write">Write</option><option value="review">Read-only review</option></select>
+<label for="task-deps">Prerequisite task IDs (comma separated, blank for none)</label><input id="task-deps" disabled>
+<label for="task-goal">Goal</label><textarea id="task-goal" maxlength="4000" disabled></textarea>
+<label for="task-scope">In scope</label><textarea id="task-scope" maxlength="4000" disabled></textarea>
+<label for="task-checks">Acceptance checks</label><textarea id="task-checks" maxlength="4000" disabled></textarea>
+<label for="task-outOfScope">Out of scope</label><textarea id="task-outOfScope" maxlength="4000" disabled></textarea>
+<label for="task-allowedOperations">Allowed operations</label><textarea id="task-allowedOperations" maxlength="4000" disabled></textarea>
+<label for="task-stopConditions">Stop conditions</label><textarea id="task-stopConditions" maxlength="4000" disabled></textarea>
+<button id="plan-task" disabled>Register plan with local confirmation</button>
+</details>
 <label for="owned-thread">Choose an owned thread for read-only status</label>
 <select id="owned-thread" disabled><option value="">Choose a thread</option></select>
 <button id="read-status" disabled>Inspect stored status</button>

@@ -27,15 +27,17 @@ test('assembled offline panel MCP tool/resource contract, local presenter fixtur
     'import {StdioServerTransport} from "@modelcontextprotocol/sdk/server/stdio.js";',
     'import {SessionPolicy} from ' + module('session-policy.mjs') + ';',
     'import {WorkspaceReservations} from ' + module('workspace-reservations.mjs') + ';',
+    'import {Store} from ' + module('store.mjs') + ';',
     'import {createPanelServer} from ' + module('panel-mcp.mjs') + ';',
     'import {StoredThreadRecovery} from ' + module('stored-thread-recovery.mjs') + ';',
     'const policy=new SessionPolicy(' + JSON.stringify(policy.base) + ');',
-    'const presenter=async p=>({decision:p.kind==="panel-access"?"view":p.kind==="panel-models"?"view-models":p.kind==="panel-model-preference"?(p.requestedModel==="denied"?"cancel":"change-model-preference"):p.kind==="panel-thread-status"?"view-thread-status":p.kind==="governance-opt-in"?"change-governance":"change-mode"});',
+    'const presenter=async p=>({decision:p.kind==="panel-access"?"view":p.kind==="panel-models"?"view-models":p.kind==="panel-model-preference"?(p.requestedModel==="denied"?"cancel":"change-model-preference"):p.kind==="panel-thread-status"?"view-thread-status":p.kind==="governance-opt-in"?"change-governance":p.kind==="governance-list"?"view-tasks":p.kind==="governance-plan"?"register-task":"change-mode"});',
     'const catalogReader=async()=>[{model:"fixture-model",name:"Fixture",efforts:["fixture-effort"],defaultEffort:"fixture-effort"}];',
     'const html=readFileSync(new URL(' + module('panel.html') + '),"utf8");',
-    'const reservations=new WorkspaceReservations(policy);',
+    'const store=new Store(' + JSON.stringify(path.join(base,'tasks')) + ');',
+    'const reservations=new WorkspaceReservations(policy,store);',
     'const statusReader=scope=>new StoredThreadRecovery(policy,reservations,async(method,params)=>{if(method==="thread/read")return {thread:{id:params.threadId,cwd:' + JSON.stringify(canonicalCwd) + ',status:{type:"idle"},secret:"not projected"}};if(method==="thread/turns/list")return {data:[{id:"fixture-turn",status:"completed",items:["not projected"]}]};throw Error("unexpected");}).inspect(scope);',
-    'await createPanelServer({policy,reservations,presenter,html,catalogReader,statusReader}).connect(new StdioServerTransport());'
+    'await createPanelServer({policy,reservations,presenter,html,catalogReader,statusReader,store}).connect(new StdioServerTransport());'
   ].join('\n');
   const client = new Client({name:'panel-fixture',version:'1.0.0'});
   const transport = new StdioClientTransport({command:process.execPath,args:['--input-type=module','-e',script],
@@ -43,11 +45,11 @@ test('assembled offline panel MCP tool/resource contract, local presenter fixtur
   t.after(async()=>{ await client.close(); });
   await client.connect(transport);
   const tools = (await client.listTools()).tools;
-  assert.deepEqual(tools.map(x=>x.name).sort(), ['panel_list','panel_models','panel_open','panel_set_governance','panel_set_mode','panel_set_model','panel_thread_status']);
+  assert.deepEqual(tools.map(x=>x.name).sort(), ['panel_list','panel_models','panel_open','panel_plan_task','panel_set_governance','panel_set_mode','panel_set_model','panel_tasks','panel_thread_status']);
   const open=tools.find(x=>x.name==='panel_open');
   assert.equal(open._meta.ui.resourceUri,uri);
   assert.equal(open._meta['com.google.antigravity/ui'].entrypoints[0].type,'aux_pane');
-  for(const name of ['panel_list','panel_models','panel_set_governance','panel_set_mode','panel_set_model','panel_thread_status']) assert.deepEqual(tools.find(x=>x.name===name)._meta.ui.visibility,['app']);
+  for(const name of ['panel_list','panel_models','panel_plan_task','panel_set_governance','panel_set_mode','panel_set_model','panel_tasks','panel_thread_status']) assert.deepEqual(tools.find(x=>x.name===name)._meta.ui.visibility,['app']);
   assert.ok((await client.listResources()).resources.some(x=>x.uri===uri));
   const resource = (await client.readResource({uri})).contents[0];
   assert.equal(resource.mimeType,'text/html;profile=mcp-app');
@@ -123,6 +125,18 @@ test('assembled offline panel MCP tool/resource contract, local presenter fixtur
   const snapshot=await client.callTool({name:'panel_list',arguments:{}});
   assert.equal(snapshot.structuredContent.conversations[0].governanceEnabled,true);
   assert.equal(snapshot.structuredContent.conversations[1].governanceEnabled,false);
+  const listScope={conversationId:a,policyRevision:4};
+  const tasks=await client.callTool({name:'panel_tasks',arguments:listScope});
+  assert.deepEqual(tasks.structuredContent.tasks,[]);
+  const plan={...listScope,sequence:tasks.structuredContent.sequence,lane:'main',mode:'write',dependsOn:[],goal:'Fixture',scope:'One file',checks:'Unit test',outOfScope:'Other files',allowedOperations:'Edit one file',stopConditions:'Failure'};
+  const created=await client.callTool({name:'panel_plan_task',arguments:plan});
+  assert.deepEqual(created.structuredContent,{...listScope,taskId:1,taskRevision:1,linkCount:0,status:'planned'});
+  assert.equal((await client.callTool({name:'panel_plan_task',arguments:plan})).isError,true);
+  assert.equal((await client.callTool({name:'panel_tasks',arguments:{...listScope,approved:true}})).isError,true);
+  const listed=await client.callTool({name:'panel_tasks',arguments:listScope});
+  assert.equal(listed.structuredContent.tasks[0].status,'planned');
+  assert.equal(listed.structuredContent.tasks[0].approvedForSelected,false);
+  assert.equal(reservations.read().active[0].id,r.id);
   const off=await client.callTool({name:'panel_set_governance',arguments:{...toggle,policyRevision:4,enabled:false}});
   assert.deepEqual(off.structuredContent,{conversationId:a,policyRevision:5,enabled:false,mode:'native'});
   assert.equal(reservations.read().active[0].id,r.id);
