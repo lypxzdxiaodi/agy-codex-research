@@ -415,7 +415,7 @@ test('trusted acceptance requires exact settled evidence and explicit human eval
  await assert.rejects(new TaskSessionLinks(policy,reservations,store,async()=>{
   blocker=reservations.reserve({conversationId:b,revision:1,cwd:root});return {decision:'accept-task-result'};
  }).accept({...args,policyRevision:4}));
- reservations.bindThread(blocker.id,'other-thread');reservations.bindTurn(blocker.id,'other-turn');
+ reservations.bindThread(blocker.id,'other-thread');reservations.bindTurn(blocker.id,'other-thread','other-turn');
  reservations.settle(blocker.id,'other-thread','other-turn','completed');
  assert.equal(store.status(root).tasks[0].governance.acceptance,null);
  const result=await accept.accept({...args,policyRevision:4});

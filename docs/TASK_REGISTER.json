@@ -362,14 +362,21 @@
           "run": 49296416081,
           "result": "success",
           "scope": "All eight hosted CI jobs passed for exact local orphan-intent cancellation, conflicting reservation/policy CAS, and local presenter kinds. No real GUI."
+        },
+        {
+          "commit": "7cca574f004b78e4df808b687a4aa2a5d4074696",
+          "run": 49306484707,
+          "result": "failure",
+          "scope": "Linux Node 22 root 106/107: new acceptance race fixture omitted the thread argument when binding the unrelated blocking turn. Four root jobs observed failed, Linux assembled integration succeeded; other jobs were still running. Production acceptance did not fail at the assertion reached."
         }
       ],
-      "next": "Verify CI for exact settled local task acceptance, including partial-release and stale/concurrent denial, failed terminal and archived dependency outcome. Fix failures; remove legacy untrusted production MCP governance paths, then expose optional governance control panel with trusted intake, links, approval, acceptance and reconciliation.",
+      "next": "Verify CI for corrected acceptance-race fixture; fix any remaining failures. Then remove legacy untrusted production MCP governance paths, expose optional governance panel, and test the configured SDK management and dispatch flow.",
       "remaining": [
         "Initial migration, revisions, opt-in, association and trusted scope approval CI passed (49252862020, 49262872925, 49263263122, 49263461976, 49263802608).",
         "Governed reservation admission, terminal correlation, partial-write/dependency tests and configured SDK governed reuse/scope envelope passed CI 49274013497 and 49283970053 (8/8 each).",
         "Fresh read-only, live steer/opt-out/interruption and governed witnessed recovery passed CI 49295044326; running/uncertain checkpoint, Store failure injection and terminal non-regression passed CI 49295726765 (8/8 each). Exact orphan-intent cancellation and local presenter paths pending CI. Need trusted acceptance, optional UI and removal of legacy untrusted MCP surfaces. No real desktop/model tests.",
-        "Orphan intent cancellation passed CI 49296416081 (8/8). Trusted settled task acceptance and local presenters pending CI; human evaluation is attestation, not automated validation. Legacy MCP removal and governance UI remain open."
+        "Orphan intent cancellation passed CI 49296416081 (8/8). Trusted settled task acceptance and local presenters pending CI; human evaluation is attestation, not automated validation. Legacy MCP removal and governance UI remain open.",
+        "Acceptance CI 49306484707 failed the fixture's unrelated blocker bindTurn call; corrected exact thread/turn test call, new CI pending."
       ]
     },
     {

@@ -79,3 +79,5 @@
 - AGY-004: staged exact local cancellation of a stranded admission intent with policy/reservation/Store CAS, distinct presenter decision and no fabricated completion or dependency acceptance. CI pending.
 
 - Verify orphan reconciliation CI 49296416081 (8/8); add exact settled local human task acceptance, dependency snapshot CAS, distinct local presenters and regression tests. Human attestation is not automatic validation; new CI pending.
+
+- Correct the acceptance race fixture's missing blocker thread argument after CI 49306484707 (Linux Node 22 106/107); no production changes, new CI pending.
