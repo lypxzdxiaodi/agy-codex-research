@@ -107,3 +107,5 @@ CI 49332283852 and 49333322853 passed all eight jobs each. The configured integr
 Joint CI 49345145419 Ubuntu assembled integration reached successful handoff execution but failed on the test's foreign-owner lookup: the authoritative owned() deliberately throws on foreign ownership. Assert that rejection rather than expecting a false return. No production change; successor CI pending.
 
 - Joint workflow CI 49345374485 passed 8/8. Freeze governed task selected profile and record exact thread configuration response provenance, separate from unknown actual inference; local Store and joint SDK tests pending CI. No P4 acceptance.
+
+- Governed task provenance retains bounded exact turn-correlated service reroute evidence without changing selected profile or claiming actual inference; tests for early, foreign, stale and persisted observations. Prior configuration provenance CI 49357884528 passed 8/8; new CI pending.

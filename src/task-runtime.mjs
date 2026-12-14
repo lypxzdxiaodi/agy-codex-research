@@ -2,7 +2,7 @@
 // Lock order: policy -> reservations -> task Store. Record admission before
 // reservation persistence; a partial write denies retry, never authorizes RPC.
 import {isDeepStrictEqual} from 'node:util';
-import {requireDependencies} from './task-ledger-v2.mjs';
+import {requireDependencies, modelRerouteObservation, MAX_MODEL_REROUTES} from './task-ledger-v2.mjs';
 import {exactModelPreference} from './model-catalog.mjs';
 
 const fail=()=>{throw Error('Governed task admission or settlement unavailable');};
@@ -56,6 +56,31 @@ export function recordTaskModelResponse(store,reservation,method,response) {
     const observation={source:method,threadId,model:response.model??null,effort:response.reasoningEffort??null};
     if(e.threadConfiguration!==null&&!isDeepStrictEqual(e.threadConfiguration,observation))fail();
     e.threadConfiguration=observation;
+  });
+}
+
+// Record an exact, service-reported routing change, not proof of inference.
+// Called under the reservation lock only after the trusted turn acknowledgement.
+export function recordTaskReroute(store,reservation,params) {
+  const {task,workspace,id:reservationId,conversationId,threadId,turnId,uncertain}=reservation;
+  const observation=modelRerouteObservation(params);
+  if(!task||uncertain||!observation||observation.threadId!==threadId||observation.turnId!==turnId)fail();
+  return store.transaction(workspace.root,state=>{
+    if(state.root!==workspace.root)fail();
+    const t=store.task(state,task.taskId),g=t.governance,r=g.runtime;
+    if(t.status!=='running'||!r||r.terminal||r.reservationId!==reservationId||
+       r.conversationId!==conversationId||r.taskId!==task.taskId||r.taskRevision!==task.taskRevision||
+       r.linkCount!==task.linkCount||g.revision!==task.taskRevision||
+       r.checkpoint?.threadId!==threadId||r.checkpoint?.turnId!==turnId)fail();
+    // Do not synthesize provenance for historical ledgers. Preserve unique
+    // observed route pairs, bounded; not an exhaustive inference timeline.
+    const e=r.modelEvidence;
+    if(!e)return false;
+    const prior=e.reroutes??[];
+    if(prior.some(x=>isDeepStrictEqual(x,observation)))return false;
+    if(prior.length>=MAX_MODEL_REROUTES)fail();
+    e.reroutes=[...prior,observation];
+    return true;
   });
 }
 

@@ -153,7 +153,7 @@ detailButton.addEventListener('click',()=>{
     if(Object.keys(args).some(k=>d[k]!==args[k]))throw Error('Unexpected detail');
     taskDetail=d;
     taskBrief.textContent=JSON.stringify(d,null,2);
-    if(d.runtime)taskBrief.textContent+='\n\nModel evidence: selected profile and thread configuration are not proof of actual inference. Unknown is not a fallback model.';
+    if(d.runtime)taskBrief.textContent+='\n\nModel evidence: selected profile and thread configuration are not proof of actual inference. Service-reported reroutes (if observed) are routing evidence, not proof of inference. Unknown is not a fallback model.';
     if(d.approvedForSelected&&d.status==='approved'&&d.link?.taskRevision===d.taskRevision){
       taskBrief.textContent+='\n\nFor a future explicitly requested Codex run in this same conversation, supply agy_task: '+JSON.stringify({taskId:d.taskId,taskRevision:d.taskRevision,linkCount:d.linkCount})+' with sandbox '+(d.mode==='review'?'read-only':'workspace-write')+(d.link.threadId===null?' and a fresh thread.':' and exact owned thread '+d.link.threadId+'.')+' This is not a dispatch; the bridge still checks current mode, dependencies and approval.';
     }

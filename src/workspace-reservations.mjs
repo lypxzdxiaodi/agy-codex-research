@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { workspaceFor, workspacesConflict } from './canonical-workspace.mjs';
 import { Store } from './store.mjs';
-import { admitTask, checkpointTask, settleTask, recordTaskModelResponse } from './task-runtime.mjs';
+import { admitTask, checkpointTask, settleTask, recordTaskModelResponse, recordTaskReroute } from './task-runtime.mjs';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const identifier = v => typeof v === 'string' && v.length > 0 && v.length <= 512 && !/[\s\0]/.test(v);
@@ -138,6 +138,9 @@ export class WorkspaceReservations {
   // The exact owned reservation must still exist when recording the reply.
   recordTaskModelResponse(id,method,response) {
     return this.withReadLock(s=>recordTaskModelResponse(this.taskStore,this.active(s,id),method,response));
+  }
+  recordTaskReroute(id,params) {
+    return this.withReadLock(s=>recordTaskReroute(this.taskStore,this.active(s,id),params));
   }
   bindTurn(id, threadId, turnId) {
     return this.transaction(s => {

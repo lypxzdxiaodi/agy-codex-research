@@ -1,5 +1,6 @@
 // Internal staged lifecycle coordinator. Only trusted transport and app-server
 // callbacks may call it; never expose reservation IDs or methods as MCP tools.
+import {modelRerouteObservation, MAX_MODEL_REROUTES} from './task-ledger-v2.mjs';
 const fail = () => { throw Error('Dispatch lifecycle unavailable'); };
 const id = v => typeof v === 'string' && v.length > 0 && v.length <= 512 && !/[\s\0]/.test(v);
 const terminal = new Set(['completed', 'failed', 'interrupted']);
@@ -27,7 +28,7 @@ export class DispatchLifecycle {
     const { agy_task: taskSelection, ...upstreamArgs } = args;
     const reservation = this.reservations.reserve({ conversationId, revision, cwd: args.cwd, threadId,
       ...(taskSelection === undefined ? {} : { taskSelection, sandbox: args.sandbox }) });
-    this.pending.set(reservation.id, { reservation, phase: threadId === null ? 'thread' : 'ready', early: new Map() });
+    this.pending.set(reservation.id, { reservation, phase: threadId === null ? 'thread' : 'ready', early: new Map(), earlyReroutes: [] });
     return { reservationId: reservation.id, message: { ...message, params: { ...message.params,
       arguments: { ...upstreamArgs, cwd: reservation.workspace.cwd } } } };
   }
@@ -58,6 +59,9 @@ export class DispatchLifecycle {
     p.phase = 'running';
     const status = p.early.get(turnId);
     p.early.clear();
+    const reroutes=p.earlyReroutes.filter(x=>x.turnId===turnId);
+    p.earlyReroutes=[];
+    for(const x of reroutes)this.reservations.recordTaskReroute(reservationId,x);
     if (status) this.finish(p, status);
   }
   finish(p, status) {
@@ -68,6 +72,23 @@ export class DispatchLifecycle {
   // Only trusted app-server notifications enter here. Unknown/mismatched events
   // do not bind ownership or settle anything. A bounded early cache fails closed.
   notification(method, params) {
+    if(method==='model/rerouted'){
+      const x=modelRerouteObservation(params);
+      if(!x)return false;
+      const p=[...this.pending.values()].find(v=>v.reservation.threadId===x.threadId);
+      if(!p?.reservation.task)return false;
+      if(p.phase==='starting'){
+        // A notification is only a candidate before the matching RPC response.
+        if(p.early.has(x.turnId))return false;
+        if(p.earlyReroutes.some(v=>v.turnId===x.turnId&&v.fromModel===x.fromModel&&v.toModel===x.toModel))return false;
+        if(p.earlyReroutes.length>=MAX_MODEL_REROUTES){this.uncertain(p.reservation.id);return false;}
+        p.earlyReroutes.push(x);
+        return false;
+      }
+      if(p.phase!=='running'||p.reservation.turnId!==x.turnId)return false;
+      this.reservations.recordTaskReroute(p.reservation.id,x);
+      return true;
+    }
     if (method !== 'turn/completed' || !id(params?.threadId) || !id(params?.turn?.id) ||
         !terminal.has(params.turn.status)) return false;
     const { threadId, turn: { id: turnId, status } } = params;
@@ -91,7 +112,7 @@ export class DispatchLifecycle {
   uncertain(reservationId) {
     const p = this.pending.get(reservationId);
     if (!p) fail();
-    p.phase = 'uncertain'; p.early.clear();
+    p.phase = 'uncertain'; p.early.clear(); p.earlyReroutes=[];
     this.reservations.markUncertain(reservationId);
   }
 }

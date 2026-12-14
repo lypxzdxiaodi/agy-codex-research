@@ -11,11 +11,12 @@ function setup() {
       calls.push(['reserve', input]);
       if (input.revision !== 7) throw Error('stale revision');
       const r = { id: 'reservation-' + (calls.length), threadId: input.threadId,
-        turnId: null, workspace: { cwd: '/canonical' } };
+        turnId: null, workspace: { cwd: '/canonical' }, ...(input.taskSelection?{task:input.taskSelection}:{}) };
       active.set(r.id, r); return { ...r };
     },
     bindThread(id, threadId) { calls.push(['thread', id, threadId]); const r = active.get(id); r.threadId = threadId; return { ...r }; },
     bindTurn(id, threadId, turnId) { calls.push(['turn', id, threadId, turnId]); const r = active.get(id); r.turnId = turnId; return { ...r }; },
+    recordTaskReroute(id, observation) { calls.push(['reroute', id, observation]); },
     settle(id, threadId, turnId, status) { calls.push(['settle', id, threadId, turnId, status]); active.delete(id); },
     markUncertain(id) { calls.push(['uncertain', id]); active.get(id).uncertain = true; }
   };
@@ -74,4 +75,38 @@ test('normal terminal settlement and bounded/conflicting early notifications', (
   assert.equal(active.get(flood).uncertain, true); assert.throws(() => c.turnResponse(flood, { turn: { id: 'turn-0' } }));
   const conflict = start('conflict'); completed(c, 'conflict', 'turn'); completed(c, 'conflict', 'turn', 'failed');
   assert.equal(active.get(conflict).uncertain, true); assert.equal(active.size, 2);
+});
+
+test('governed reroutes require exact trusted turn binding, preserve early evidence before terminal and ignore foreign events',()=>{
+  const {coordinator:c,calls}=setup();
+  const {reservationId:r}=c.admitStart(auth({thread_id:'owned',prompt:'fixture',sandbox:'workspace-write',
+    agy_task:{taskId:1,taskRevision:1,linkCount:1}}));
+  const route={threadId:'owned',turnId:'new',fromModel:'selected',toModel:'routed',reason:'private reason'};
+  const send=x=>c.notification('model/rerouted',x);
+  send(route);c.beforeTurn(r);
+  send({...route,threadId:'foreign'});send({...route,turnId:'old'});send(route);send(route);
+  assert.equal(calls.length,1);
+  c.turnResponse(r,{turn:{id:'new'}});
+  assert.deepEqual(calls.slice(-2),[['turn',r,'owned','new'],['reroute',r,{source:'model/rerouted',threadId:'owned',turnId:'new',fromModel:'selected',toModel:'routed'}]]);
+  send({...route,turnId:'old'});send({...route,toModel:'other'});
+  assert.equal(calls.at(-1)[2].toModel,'other');
+  completed(c,'owned','new'); const n=calls.length;send(route);assert.equal(calls.length,n);
+  const second=c.admitStart(auth({thread_id:'second',prompt:'fixture',sandbox:'workspace-write',agy_task:{taskId:2,taskRevision:1,linkCount:1}})).reservationId;
+  c.beforeTurn(second);
+  for(let i=0;i<33;i++)send({...route,threadId:'second',toModel:'m'+i});
+  assert.equal(calls.at(-1)[0],'uncertain');
+  assert.throws(()=>c.turnResponse(second,{turn:{id:'new'}}));
+});
+test('early reroute is flushed before matching early completion; no routing write for ordinary task',()=>{
+  const {coordinator:c,calls}=setup();
+  const {reservationId:r}=c.admitStart(auth({thread_id:'owned',prompt:'fixture',agy_task:{taskId:1,taskRevision:1,linkCount:1},sandbox:'workspace-write'}));
+  c.beforeTurn(r);
+  const p={threadId:'owned',turnId:'turn',fromModel:'a',toModel:'b'};
+  c.notification('model/rerouted',p);
+  completed(c,'owned','turn');
+  c.turnResponse(r,{turn:{id:'turn'}});
+  assert.deepEqual(calls.slice(-3).map(x=>x[0]),['turn','reroute','settle']);
+  const ordinary=c.admitStart(auth({thread_id:'ordinary',prompt:'fixture'})).reservationId;
+  c.beforeTurn(ordinary);c.turnResponse(ordinary,{turn:{id:'turn'}});
+  const n=calls.length;c.notification('model/rerouted',{...p,threadId:'ordinary'});assert.equal(calls.length,n);
 });

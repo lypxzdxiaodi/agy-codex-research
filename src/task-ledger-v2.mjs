@@ -4,6 +4,14 @@ import {exactModelPreference} from './model-catalog.mjs';
 const fail = () => { throw Error('Invalid task ledger schema or dependencies'); };
 const positive = n => Number.isSafeInteger(n) && n > 0;
 const object = x => x !== null && typeof x === 'object' && !Array.isArray(x);
+// Keep only bounded wire identifiers, never free-form service diagnostics.
+export const MAX_MODEL_REROUTES=32;
+const routeId=v=>typeof v==='string'&&v.length>0&&v.length<=512&&!/[\s\p{C}]/u.test(v);
+const routeModel=v=>routeId(v)&&v.length<=256;
+export function modelRerouteObservation(p) {
+  if(!routeId(p?.threadId)||!routeId(p?.turnId)||!routeModel(p?.fromModel)||!routeModel(p?.toModel))return null;
+  return {source:'model/rerouted',threadId:p.threadId,turnId:p.turnId,fromModel:p.fromModel,toModel:p.toModel};
+}
 const statuses = new Set(['planned','approved','dispatching','running','uncertain','completed','failed','accepted','cancelled','archived']);
 const revisionRecord = x => x === null || (object(x) && positive(x.revision) && typeof x.at === 'string');
 const validApproval = x => revisionRecord(x) && (x===null || !Object.hasOwn(x,'source') ||
@@ -90,7 +98,7 @@ export function validateTaskLedger(s, root) {
       // Older v2 records keep absent provenance; never backfill from today's policy.
       const e=r.modelEvidence;
       if(e!==undefined){
-        if(!object(e)||Object.keys(e).length!==5||e.actualModel!==null||e.actualSource!=='unknown'||
+        if(!object(e)||Object.keys(e).length!==(Object.hasOwn(e,'reroutes')?6:5)||e.actualModel!==null||e.actualSource!=='unknown'||
            (e.selectedProfile===null?e.selectedSource!=='unset':e.selectedSource!=='session-policy-at-admission'))fail();
         if(e.selectedProfile!==null)exactModelPreference(e.selectedProfile);
         const o=e.threadConfiguration;
@@ -101,6 +109,14 @@ export function validateTaskLedger(s, root) {
            (o.effort!==null&&o.effort!==e.selectedProfile.effort)||
            (r.checkpoint?.threadId!=null&&o.threadId!==r.checkpoint.threadId)||
            (r.terminal&&o.threadId!==r.terminal.threadId)))fail();
+        if(Object.hasOwn(e,'reroutes')){
+          const binding=r.terminal??r.checkpoint;
+          if(!binding?.threadId||!binding?.turnId||!Array.isArray(e.reroutes)||
+             e.reroutes.length===0||e.reroutes.length>MAX_MODEL_REROUTES||
+             e.reroutes.some(x=>!object(x)||Object.keys(x).length!==5||x.source!=='model/rerouted'||
+               !modelRerouteObservation(x)||x.threadId!==binding.threadId||x.turnId!==binding.turnId)||
+             new Set(e.reroutes.map(x=>JSON.stringify([x.fromModel,x.toModel]))).size!==e.reroutes.length)fail();
+        }
       }
       const c=r.checkpoint;
       if(c!==undefined&&(!object(c)||Object.keys(c).length!==4||

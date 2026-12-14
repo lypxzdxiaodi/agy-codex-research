@@ -34,7 +34,7 @@ test('configured bridge and hook subprocess enforce native/hybrid and owned disp
   const echoAnchor = "if (text.startsWith('echo ')) {";
   assert.equal(fakeSource.split(echoAnchor).length, 2);
   fs.writeFileSync(fake, fakeSource.replace(anchor, "data: [{ id: 'fake-model', model: 'fake-model', displayName: 'Fake'")
-    .replace(echoAnchor, "if (text.startsWith('AGY governed task:')) { const envelope = JSON.parse(text.slice(text.indexOf('\\n')+1)); message(threadId, turnId, JSON.stringify({text, sandbox: sandboxes.get(threadId)})); if (envelope.requestedWork === 'hold governed fixture') { turns.get(threadId).onSteer = () => complete(threadId, turnId); } else complete(threadId, turnId); } else " + echoAnchor), { mode: 0o755 });
+    .replace(echoAnchor, "if (text.startsWith('AGY governed task:')) { const envelope = JSON.parse(text.slice(text.indexOf('\\n')+1)); message(threadId, turnId, JSON.stringify({text, sandbox: sandboxes.get(threadId)})); if (envelope.requestedWork === 'joint handoff execution') { notify('model/rerouted', {threadId, turnId: 'stale-turn', fromModel: 'fake-model', toModel: 'stale-model'}); notify('model/rerouted', {threadId, turnId, fromModel: 'fake-model', toModel: 'fixture-routed', reason: 'PRIVATE_ROUTE_REASON'}); } if (envelope.requestedWork === 'hold governed fixture') { turns.get(threadId).onSteer = () => complete(threadId, turnId); } else complete(threadId, turnId); } else " + echoAnchor), { mode: 0o755 });
   const env = {...process.env, ...cfg.env, AGY_RESEARCH_SESSION_HOME: state, AGY_RESEARCH_HOME: taskHome,
     CODEX_BIN: fake, CODEX_SANDBOX: 'workspace-write', CODEX_APPROVAL: 'on-request', CODEX_WAIT_SECONDS: '2', CODEX_RPC_TIMEOUT_MS: '5000'};
   const child = spawn(process.execPath, cfg.args.map(x=>x.replace('${PLUGIN_ROOT}',root)), {cwd:root,env});
@@ -300,6 +300,7 @@ test('configured bridge and hook subprocess enforce native/hybrid and owned disp
     assert.equal(provenance.threadConfiguration.threadId,joint.thread_id);
     assert.equal(provenance.actualModel,null);
     assert.equal(provenance.actualSource,'unknown');
+    assert.deepEqual(provenance.reroutes,[{source:'model/rerouted',threadId:joint.thread_id,turnId:joint.turn_id,fromModel:'fake-model',toModel:'fixture-routed'}]);
     const otherAfter=await pOk('panel_task_detail',{...pScope(A),...handed});
     assert.equal(otherAfter.runtime,null);
     assert.deepEqual(settled.runtime.terminal,{threadId:joint.thread_id,turnId:joint.turn_id,status:'completed'});
