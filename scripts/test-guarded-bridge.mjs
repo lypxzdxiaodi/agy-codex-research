@@ -79,7 +79,7 @@ test('assembled guarded server executes original run/review callbacks with real 
   });
   const call = (name, args) => request('tools/call', { name, arguments: args });
   const issue = (name, args, session = A, lazy = false) => {
-    const hook = authorizeHook(policy, { hookEventName: 'PreToolUse', conversationId: session, toolCall: {
+    const hook = authorizeHook(policy, { hookEventName: 'PreToolUse', conversationId: session, cwd, toolCall: {
       id: 'fixture-' + (++seq), name: lazy ? 'call_mcp_tool' : 'mcp_codex_bridge_' + name,
       args: lazy ? { ServerName: 'codex_bridge', ToolName: name, Arguments: args } : args
     } });
@@ -162,7 +162,7 @@ test('assembled guarded server executes original run/review callbacks with real 
   assert.equal(waited.status, 'inProgress');
   assert.equal(waited.agy_reservation_state, 'active');
   assert.equal(reservations.read().active[0].id, pendingStart.id);
-  assert.equal(authorizeHook(policy, { hookEventName: 'PreToolUse', conversationId: A, toolCall: {
+  assert.equal(authorizeHook(policy, { hookEventName: 'PreToolUse', conversationId: A, cwd, toolCall: {
     id: 'native-steer', name: 'mcp_codex_bridge_codex_steer', args: { thread_id: tid, prompt: 'deny' }
   } }).decision, 'deny');
   denied(await call('codex_interrupt', issue('codex_interrupt', { thread_id: tid }, B)));
@@ -248,7 +248,7 @@ test('assembled owned restart and recovery (' + scenario + ')', { timeout: 25000
   fs.chmodSync(fake, 0o755);
   let hookSeq = 0;
   const issue = (name, args, session = A, lazy = false) => {
-    const hook = authorizeHook(policy, { hookEventName: 'PreToolUse', conversationId: session, toolCall: {
+    const hook = authorizeHook(policy, { hookEventName: 'PreToolUse', conversationId: session, cwd, toolCall: {
       id: 'restart-fixture-' + (++hookSeq), name: lazy ? 'call_mcp_tool' : 'mcp_codex_bridge_' + name,
       args: lazy ? { ServerName: 'codex_bridge', ToolName: name, Arguments: args } : args
     } });

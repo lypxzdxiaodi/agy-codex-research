@@ -9,7 +9,7 @@ import { authorizeHook, authorizeBridgeRequest, RECEIPT_KEY } from '../src/dispa
 const a = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', b = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const args = { prompt: 'fixture', cwd: '/fixture', options: { a: [1, 2] } };
 const request = (name, input) => ({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: input } });
-const event = (id, name, input, callId = 'call-1') => ({ hookEventName: 'PreToolUse', conversationId: id, toolCall: { id: callId, name, args: input } });
+const event = (id, name, input, callId = 'call-1') => ({ hookEventName: 'PreToolUse', conversationId: id, cwd: process.cwd(), toolCall: { id: callId, name, args: input } });
 function setup(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-boundary-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -114,4 +114,13 @@ test('recovery receipts bind exact thread in either mode and are not user consen
       { conversationId: session, revision: session === a ? 1 : 0, message: request(name, input) });
     assert.throws(() => authorizeBridgeRequest(p, request(name, raw), 1002));
   }
+});
+
+test('trusted hook cwd missing or mismatched denies new starts, native tools unaffected',t=>{
+ const p=setup(t), e=event(a,'mcp_codex_bridge_codex_run',args);
+ for(const cwd of [undefined,'',path.join(process.cwd(),'different')])
+   assert.equal(authorizeHook(p,{...e,cwd},1000).decision,'deny');
+ assert.equal(authorizeHook(p,e,1000).decision,'allow');
+ p.invocation(a,'');assert.equal(authorizeHook(p,e,1001).decision,'deny');
+ assert.equal(authorizeHook(p,{...event(a,'run_command',{}),cwd:''},1001).decision,'allow');
 });

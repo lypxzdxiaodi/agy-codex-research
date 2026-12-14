@@ -33,7 +33,7 @@ export function authorizeHook(policy, event, now = Date.now()) {
     if (kind === 'public') return { decision: 'allow' };
     if (kind !== 'dispatch') return deny();
     const receipt = issueDispatch(policy, { conversationId: event.conversationId,
-      callId: event.toolCall.id, tool: call.tool, args: call.args }, now);
+      callId: event.toolCall.id, tool: call.tool, args: call.args, hostCwd: event.cwd }, now);
     return { decision: 'allow', overwrite: call.lazy
       ? { Arguments: { ...call.args, [RECEIPT_KEY]: receipt } }
       : { [RECEIPT_KEY]: receipt } };

@@ -1,5 +1,6 @@
 // Internal primitive: only a trusted host hook may issue. Never expose issue as an MCP tool.
 import { createHash, randomBytes } from 'node:crypto';
+import { observedDirectory } from './session-policy.mjs';
 
 const TTL_MS = 30_000;
 const MAX_RECEIPTS = 64;
@@ -34,13 +35,17 @@ function receipts(s, now) {
 }
 function checkTime(now) { if (!Number.isSafeInteger(now) || now < 0 || now > Number.MAX_SAFE_INTEGER - TTL_MS) fail(); }
 
-export function issueDispatch(policy, { conversationId, callId, tool, args }, now = Date.now()) {
+export function issueDispatch(policy, { conversationId, callId, tool, args, hostCwd }, now = Date.now()) {
   checkTime(now);
   const op = operationHash(tool, args), call = callHash(callId);
   const nonce = randomBytes(32).toString('hex');
   let authorization;
   policy.mutate(conversationId, s => {
     if (!modeAllows(s, tool)) fail();
+    // The current trusted PreToolUse cwd must agree with the observed policy
+    // for new work. Check under the same lock as receipt issuance.
+    if (['codex_run', 'codex_review'].includes(tool) &&
+        (!s.cwd || observedDirectory(hostCwd) !== s.cwd)) fail();
     const list = receipts(s, now);
     if (list.length >= MAX_RECEIPTS || list.some(r => r.call === call)) fail();
     authorization = { conversationId: s.id, callId, nonce };

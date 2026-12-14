@@ -54,7 +54,7 @@ test('assembled SDK stdio consumes exact receipts before tool schema and require
   const args = { prompt: 'fixture only' };
   const issue = (id, lazy = false) => {
     const raw = lazy ? { ServerName: 'codex_bridge', ToolName: 'codex_run', Arguments: args } : args;
-    const hook = authorizeHook(policy, { hookEventName: 'PreToolUse', conversationId: session,
+    const hook = authorizeHook(policy, { hookEventName: 'PreToolUse', conversationId: session, cwd: dir,
       toolCall: { id, name: lazy ? 'call_mcp_tool' : 'mcp_codex_bridge_codex_run', args: raw } });
     assert.equal(hook.decision, 'allow');
     return lazy ? hook.overwrite.Arguments : { ...raw, ...hook.overwrite };

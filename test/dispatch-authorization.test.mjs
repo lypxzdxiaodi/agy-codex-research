@@ -8,7 +8,7 @@ import { issueDispatch, consumeDispatch } from '../src/dispatch-authorization.mj
 
 const a = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', b = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const args = { prompt: 'private prompt', options: { z: [1, false], a: null } };
-const event = { conversationId: a, callId: 'host-call-1', tool: 'codex_run', args };
+const event = { conversationId: a, callId: 'host-call-1', tool: 'codex_run', args, hostCwd: process.cwd() };
 function setup(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-receipts-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -85,4 +85,17 @@ test('native reconciliation receipts bind revision, tool and arguments without p
   const stop = issueDispatch(p, { ...event, tool: 'codex_interrupt', args: { thread_id: 'owned' }, callId: 'stop' }, 1002);
   p.setMode(a, 'hybrid', 2);
   assert.throws(() => consumeDispatch(p, stop, 'codex_interrupt', { thread_id: 'owned' }, 1003));
+});
+
+test('new work requires current host cwd; workspace changes invalidate outstanding receipts',t=>{
+ const p=enabled(t);
+ for(const hostCwd of [undefined,'',path.dirname(process.cwd())+path.sep+'other-workspace'])
+   assert.throws(()=>issueDispatch(p,{...event,hostCwd},1000));
+ const auth=issueDispatch(p,event,1000);
+ p.invocation(a,'');assert.throws(()=>consumeDispatch(p,auth,event.tool,args,1001));
+ assert.throws(()=>issueDispatch(p,{...event,callId:'empty'},1002));
+ // Existing owned work may still reconcile without a workspace; ownership is separate.
+ const stop=issueDispatch(p,{...event,tool:'codex_interrupt',args:{thread_id:'owned'},callId:'stop',hostCwd:''},1003);
+ assert.deepEqual(consumeDispatch(p,stop,'codex_interrupt',{thread_id:'owned'},1004),{conversationId:a,revision:2});
+ p.invocation(a,process.cwd());assert.throws(()=>consumeDispatch(p,auth,event.tool,args,1005));
 });

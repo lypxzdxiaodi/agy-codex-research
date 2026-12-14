@@ -11,6 +11,16 @@ function idOf(id) {
   if (typeof id !== 'string' || !uuid.test(id)) throw Error('A host conversation UUID is required');
   return id.toLowerCase();
 }
+// An empty host cwd explicitly means no workspace; never reuse a stale one.
+export function observedDirectory(cwd) {
+  return typeof cwd === 'string' && path.isAbsolute(cwd) && !/[\r\n\0]/.test(cwd) ? path.normalize(cwd) : null;
+}
+function observedState(s, cwd) {
+  const next = observedDirectory(cwd);
+  const revision = s.observed && (s.cwd ?? null) !== next ? s.revision + 1 : s.revision;
+  if (!Number.isSafeInteger(revision)) throw Error('Invalid conversation policy revision');
+  return { ...s, observed: true, cwd: next, revision, lastSeen: new Date().toISOString() };
+}
 export class SessionPolicy {
   constructor(base = sessionHome()) { this.base = path.resolve(base); }
   file(id) { return path.join(this.base, idOf(id) + '.json'); }
@@ -39,7 +49,7 @@ export class SessionPolicy {
     } finally { fs.closeSync(fd); fs.unlinkSync(lock); }
   }
   observe(id, cwd) {
-    return this.mutate(id, s => ({ ...s, observed: true, cwd: typeof cwd === 'string' && path.isAbsolute(cwd) ? cwd : s.cwd ?? null, lastSeen: new Date().toISOString() }));
+    return this.mutate(id, s => observedState(s, cwd));
   }
   setMode(id, mode, expectedRevision) {
     if (!modes.has(mode)) throw Error('Invalid collaboration mode');
@@ -57,12 +67,13 @@ export class SessionPolicy {
   invocation(id, cwd) {
     let message = null;
     this.mutate(id, s => {
+      s = observedState(s, cwd);
       if (s.appliedRevision !== s.revision && (s.mode === 'hybrid' || s.revision > 0)) {
         message = s.mode === 'hybrid'
           ? 'AGY Codex Research: collaboration ENABLED for this conversation. Gemini plans and analyzes; delegate code inspection, edits, execution and engineering review through guarded Codex MCP tools directly in this conversation. Task governance is independent and optional; do not activate it implicitly. Do not silently fall back to Gemini execution. Follow user authorization and preserve experiment data.'
           : 'AGY Codex Research: collaboration DISABLED for this conversation. Supersede earlier collaboration instructions; use normal native Gemini behavior. Do not launch new Codex tasks. Existing Codex work is not automatically stopped; avoid concurrent writes until it is reconciled.';
       }
-      return { ...s, observed: true, cwd: typeof cwd === 'string' && path.isAbsolute(cwd) ? cwd : s.cwd ?? null, lastSeen: new Date().toISOString(), appliedRevision: s.revision };
+      return { ...s, appliedRevision: s.revision };
     });
     return message ? { injectSteps: [{ systemMessage: { systemMessage: message } }] } : {};
   }

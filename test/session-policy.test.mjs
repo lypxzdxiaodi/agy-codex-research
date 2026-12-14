@@ -44,3 +44,11 @@ test('mode messages only on revision transition and explicitly supersede previou
  assert.deepEqual(p.invocation(a,process.cwd()),{});
  assert.equal(p.list().length,1);
 });
+
+test('host workspace removal or change invalidates prior revision without changing mode',t=>{
+ const p=setup(t);p.observe(a,process.cwd());p.setMode(a,'hybrid',0);
+ p.invocation(a,'');assert.equal(p.read(a).cwd,null);assert.equal(p.read(a).mode,'hybrid');assert.equal(p.read(a).revision,2);
+ p.invocation(a,'');assert.equal(p.read(a).revision,2);
+ p.invocation(a,process.cwd());assert.equal(p.read(a).cwd,path.normalize(process.cwd()));assert.equal(p.read(a).revision,3);
+ assert.throws(()=>p.setMode(a,'native',1),/Stale/);
+});
