@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.2.0-dev
+- Expose locally confirmed exact model/effort setter and explicit picker with stale snapshot clearing, persisted profile projection and actual panel MCP contract tests. Strict dispatch CI 49242369516 pending; no real desktop or P3 acceptance.
 - Verify configured restart/race CI 49233674042 (8/8); enforce explicit profile at production dispatch, raw override denial, remove native review inventory, test actual configured entry. No picker save or desktop verification yet; new CI pending.
 - Verify official panel CI 49211316738 (8/8); add explicit local-consent read-only Codex model catalog with bounded pagination and offline tests. No model setting or dispatch override yet; CI pending.
 - Add separate official ext-apps 1.7.5 side panel, offline HTML build, explicit observed-session selection and local confirmation, configured entry and actual SDK contract fixtures. Backend CI 49211020358 passed 8/8; new CI pending. No real desktop or model settings yet.

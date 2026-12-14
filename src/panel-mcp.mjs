@@ -36,5 +36,8 @@ export function createPanelServer({ policy, reservations, presenter, html, catal
   helper('panel_set_mode', 'Request local user confirmation to change the exact selected conversation mode.', z.strictObject({
     conversationId: z.string(), revision: z.number().int().nonnegative(), mode: z.enum(['native','hybrid'])
   }), (a,s) => panel.setMode(a,s));
+  helper('panel_set_model', 'Request explicit local user confirmation to save an exact model and effort for future work in the selected conversation. Does not start or change existing work.', z.strictObject({
+    conversationId: z.string(), revision: z.number().int().nonnegative(), model: z.string(), effort: z.string()
+  }), (a,s) => panel.setModelPreference(a,s));
   return server;
 }

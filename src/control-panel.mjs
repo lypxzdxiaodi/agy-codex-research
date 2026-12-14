@@ -16,7 +16,8 @@ function project(s) {
       !(s.cwd === null || typeof s.cwd === 'string') ||
       typeof s.lastSeen !== 'string') fail();
   return { conversationId: s.id, mode: s.mode, revision: s.revision,
-    cwd: s.cwd, lastSeen: s.lastSeen };
+    cwd: s.cwd, lastSeen: s.lastSeen,
+    modelPreference: Object.hasOwn(s, 'modelPreference') ? exactModelPreference(s.modelPreference) : null };
 }
 
 export class ControlPanel {
@@ -71,8 +72,8 @@ export class ControlPanel {
       return { models };
     });
   }
-  // Staged only: do not register a model-callable tool or picker mutation
-  // until guarded dispatch enforces the same exact revision and profile.
+  // The production bridge requires the exact persisted pair. App visibility
+  // is not authorization: the exact local confirmation and CAS are mandatory.
   async setModelPreference(args, signal) {
     exactKeys(args, ['conversationId', 'revision', 'model', 'effort']);
     const { conversationId, revision } = args;
@@ -91,7 +92,7 @@ export class ControlPanel {
       checkAbort(signal);
       const verified = requireModelPreference(preference, catalog);
       const state = this.policy.setModelPreference(before.conversationId, verified, revision);
-      return { ...project(state), modelPreference: exactModelPreference(state.modelPreference) };
+      return project(state);
     });
   }
   async setMode(args, signal) {

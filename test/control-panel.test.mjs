@@ -37,6 +37,8 @@ test('explicit local consent for bounded observation; never select by recency or
   assert.deepEqual(out.conversations[0].ownedThreadIds, ['thread-a']);
   assert.deepEqual(out.conversations[0].reservation, { state: 'reserved', threadId: 'thread-a' });
   assert.deepEqual(out.conversations[1].ownedThreadIds, []);
+  assert.equal(out.conversations[0].modelPreference,null);
+  assert.equal(out.conversations[1].modelPreference,null);
   assert.equal(out.conversations[1].reservation, null);
   assert.ok(!JSON.stringify(out).includes(r.id));
   assert.ok(!JSON.stringify(out).includes('appliedRevision'));

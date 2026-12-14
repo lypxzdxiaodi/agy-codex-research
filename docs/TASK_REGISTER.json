@@ -251,9 +251,9 @@
           "scope": "All eight hosted jobs passed, including fresh bridge configured restart/resume and deterministic process replacement regressions; no actual inference or GUI."
         }
       ],
-      "next": "Verify hosted CI for strict production profile admission, raw override rejection, native review inventory removal and configured-entry fixture. Then expose the existing exact profile CAS through the local-consent MCP setter and picker save, including stale/cancel/error behavior; complete owned status and supported local presenter tests.",
+      "next": "Verify hosted CI for strict production profile admission ff178f336c06f4eafde6f4c30f1633e535c6188f (run 49242369516) and the panel setter/picker commit. Fix regressions before P3 acceptance. Complete owned status and supported local presenter tests, then assess remaining P3 gates.",
       "remaining": [
-        "Configured restart/resume and process generation race CI 49233674042 passed 8/8. Strict production explicit profile and native review removal awaiting CI; legacy regression fixtures explicitly opt out, never the assembled production entry. Setter/picker still not exposed, so new tasks are deliberately unavailable through UI until next increment.",
+        "Strict production profile admission ff178f336c06f4eafde6f4c30f1633e535c6188f CI 49242369516 pending; legacy regression fixtures explicitly opt out, never assembled production entry. Exact profile setter and explicit picker now exposed with offline MCP tests pending CI. No real desktop or inference evidence.",
         "Panel local Windows GUI remains untested; POSIX/headless operations fail closed. Need supported POSIX presenter or explicit supported-client decision. Thread display only; no live status claim.",
         "Final reproducible dependency lock, build packaging, install/update/rollback remain later gates."
       ]

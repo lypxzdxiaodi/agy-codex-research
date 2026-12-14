@@ -25,7 +25,7 @@ test('assembled offline panel MCP tool/resource contract, local presenter fixtur
     'import {WorkspaceReservations} from ' + module('workspace-reservations.mjs') + ';',
     'import {createPanelServer} from ' + module('panel-mcp.mjs') + ';',
     'const policy=new SessionPolicy(' + JSON.stringify(policy.base) + ');',
-    'const presenter=async p=>({decision:p.kind==="panel-access"?"view":p.kind==="panel-models"?"view-models":"change-mode"});',
+    'const presenter=async p=>({decision:p.kind==="panel-access"?"view":p.kind==="panel-models"?"view-models":p.kind==="panel-model-preference"?(p.requestedModel==="denied"?"cancel":"change-model-preference"):"change-mode"});',
     'const catalogReader=async()=>[{model:"fixture-model",name:"Fixture",efforts:["fixture-effort"],defaultEffort:"fixture-effort"}];',
     'const html=readFileSync(new URL(' + module('panel.html') + '),"utf8");',
     'await createPanelServer({policy,reservations:new WorkspaceReservations(policy),presenter,html,catalogReader}).connect(new StdioServerTransport());'
@@ -36,11 +36,11 @@ test('assembled offline panel MCP tool/resource contract, local presenter fixtur
   t.after(async()=>{ await client.close(); });
   await client.connect(transport);
   const tools = (await client.listTools()).tools;
-  assert.deepEqual(tools.map(x=>x.name).sort(), ['panel_list','panel_models','panel_open','panel_set_mode']);
+  assert.deepEqual(tools.map(x=>x.name).sort(), ['panel_list','panel_models','panel_open','panel_set_mode','panel_set_model']);
   const open=tools.find(x=>x.name==='panel_open');
   assert.equal(open._meta.ui.resourceUri,uri);
   assert.equal(open._meta['com.google.antigravity/ui'].entrypoints[0].type,'aux_pane');
-  for(const name of ['panel_list','panel_models','panel_set_mode']) assert.deepEqual(tools.find(x=>x.name===name)._meta.ui.visibility,['app']);
+  for(const name of ['panel_list','panel_models','panel_set_mode','panel_set_model']) assert.deepEqual(tools.find(x=>x.name===name)._meta.ui.visibility,['app']);
   assert.ok((await client.listResources()).resources.some(x=>x.uri===uri));
   const resource = (await client.readResource({uri})).contents[0];
   assert.equal(resource.mimeType,'text/html;profile=mcp-app');
@@ -48,6 +48,8 @@ test('assembled offline panel MCP tool/resource contract, local presenter fixtur
   assert.match(resource.text,/<script>/);
   assert.ok(!resource.text.includes('<!--PANEL_SCRIPT-->'));
   assert.ok(!/<script[^>]+src=/i.test(resource.text));
+  assert.match(resource.text,/id="save-model" disabled/);
+  assert.match(resource.text,/id="effort" disabled/);
   const opening=await client.callTool({name:'panel_open',arguments:{}});
   assert.ok(!opening.structuredContent);
   assert.ok(!JSON.stringify(opening).includes(a));
@@ -65,6 +67,23 @@ test('assembled offline panel MCP tool/resource contract, local presenter fixtur
   assert.equal(policy.read(a).mode,'hybrid'); assert.equal(policy.read(b).mode,'native');
   const stale=await client.callTool({name:'panel_set_mode',arguments:{conversationId:a,mode:'native',revision:0}});
   assert.equal(stale.isError,true); assert.equal(policy.read(a).mode,'hybrid');
+  assert.equal(list.structuredContent.conversations[0].modelPreference,null);
+  const pair={conversationId:a,revision:1,model:'fixture-model',effort:'fixture-effort'};
+  for(const args of [{...pair,approved:true},{...pair,revision:0},{...pair,model:'denied'},{...pair,effort:'unavailable'}]) {
+    const denied=await client.callTool({name:'panel_set_model',arguments:args});
+    assert.equal(denied.isError,true); assert.equal(policy.read(a).modelPreference,undefined);
+  }
+  const saved=await client.callTool({name:'panel_set_model',arguments:pair});
+  assert.equal(saved.isError,undefined);
+  assert.equal(saved.structuredContent.revision,2);
+  assert.deepEqual(saved.structuredContent.modelPreference,{model:pair.model,effort:pair.effort});
+  assert.deepEqual(new SessionPolicy(policy.base).read(a).modelPreference,saved.structuredContent.modelPreference);
+  assert.equal(policy.read(b).modelPreference,undefined);
+  const refreshed=await client.callTool({name:'panel_list',arguments:{}});
+  assert.equal(refreshed.structuredContent.selection,null);
+  assert.deepEqual(refreshed.structuredContent.conversations[0].modelPreference,saved.structuredContent.modelPreference);
+  assert.equal(refreshed.structuredContent.conversations[1].modelPreference,null);
+  assert.equal((await client.callTool({name:'panel_set_model',arguments:pair})).isError,true);
 });
 test('configured production panel entry opens without disclosing sessions; headless POSIX refuses listing', {skip:process.platform==='win32'},async t=>{
   const config=JSON.parse(fs.readFileSync(new URL('../mcp_config.json',import.meta.url),'utf8')).mcpServers.panel;

@@ -3,18 +3,25 @@ const app = new App({ name: 'AGY Research Control', version: '0.2.0' });
 const el = id => document.getElementById(id);
 const refresh = el('refresh'), select = el('sessions'), native = el('native'), hybrid = el('hybrid'), notice = el('notice'), details = el('details');
 const models = el('models'), catalog = el('catalog');
-let connected = false, busy = false, sessions = [];
+const model = el('model'), effort = el('effort'), save = el('save-model');
+let connected = false, busy = false, sessions = [], options = [];
+const chosenModel = () => options.find(m => m.model === model.value);
 const chosen = () => sessions.find(s => s.conversationId === select.value);
 function render() {
   const s = chosen();
   refresh.disabled = !connected || busy;
   models.disabled = !connected || busy;
   select.disabled = !connected || busy || !sessions.length;
+  const m = chosenModel();
+  model.disabled = !connected || busy || !s || !options.length;
+  effort.disabled = !connected || busy || !s || !m || !m.efforts.length;
+  save.disabled = !connected || busy || !s || !m || !m.efforts.includes(effort.value);
   native.disabled = !connected || busy || !s || s.mode === 'native';
   hybrid.disabled = !connected || busy || !s || s.mode === 'hybrid';
   details.textContent = s ? [
     'Conversation: ' + s.conversationId, 'Workspace: ' + (s.cwd ?? '(none)'),
     'Mode: ' + s.mode, 'Revision: ' + s.revision,
+    'Codex profile: ' + (s.modelPreference ? s.modelPreference.model + ' / ' + s.modelPreference.effort : '(unset — new Codex work is blocked)'),
     'Owned threads: ' + (s.ownedThreadIds.join(', ') || '(none)'),
     'Reservation: ' + (s.reservation?.state ?? 'none')
   ].join('\n') : 'No conversation selected.';
@@ -22,7 +29,20 @@ function render() {
 function fill() {
   select.replaceChildren(new Option('Choose a conversation', ''));
   for (const s of sessions) select.append(new Option(s.conversationId + ' | ' + (s.cwd ?? '(no workspace)') + ' | ' + s.mode, s.conversationId));
-  select.value = ''; render();
+  select.value = ''; fillModels(); render();
+}
+function fillEfforts() {
+  effort.replaceChildren(new Option('Choose an effort', ''));
+  for (const e of chosenModel()?.efforts ?? []) effort.append(new Option(e, e));
+  effort.value = ''; render();
+}
+function fillModels() {
+  model.replaceChildren(new Option('Choose a model', ''));
+  for (const m of options) if (m.efforts.length) model.append(new Option(m.name + ' (' + m.model + ')', m.model));
+  model.value = ''; fillEfforts();
+}
+function clearSnapshots() {
+  sessions = []; options = []; catalog.textContent = ''; fill();
 }
 async function request(name, args) {
   const result = await app.callServerTool({ name, arguments: args });
@@ -33,24 +53,39 @@ async function act(fn) {
   if (!connected || busy) return;
   busy = true; notice.textContent = 'Waiting for local user confirmation…'; render();
   try { await fn(); }
-  catch { sessions = []; fill(); notice.textContent = 'Request denied, stale or unavailable. Show conversations again before retrying.'; }
+  catch { clearSnapshots(); notice.textContent = 'Request denied, stale or unavailable. Show conversations again before retrying.'; }
   finally { busy = false; render(); }
 }
 refresh.addEventListener('click', () => act(async () => {
   const data = await request('panel_list', {});
   if (!Array.isArray(data.conversations) || data.selection !== null) throw Error('Unexpected response');
-  sessions = data.conversations; fill();
+  sessions = data.conversations; options = []; catalog.textContent = ''; fill();
   notice.textContent = sessions.length ? 'Choose the exact conversation. Nothing has been changed.' : 'No observed conversations. Use the conversation once so the host hook can observe it.';
 }));
 models.addEventListener('click', () => act(async () => {
-  catalog.textContent = '';
+  options = []; catalog.textContent = ''; fillModels();
   const data = await request('panel_models', {});
   if (!Array.isArray(data.models)) throw Error('Unexpected catalog');
   catalog.textContent = data.models.map(m => m.name + ' (' + m.model + ') | efforts: ' +
     (m.efforts.join(', ') || '(none listed)') + ' | suggested: ' + (m.defaultEffort ?? '(none)')).join('\n') || 'No visible models returned.';
-  notice.textContent = 'Catalog read only. No model setting has been changed.';
+  options = data.models; fillModels();
+  notice.textContent = 'Catalog loaded. Explicitly select a model and effort, then save with local confirmation. Nothing has changed.';
 }));
-select.addEventListener('change', render);
+select.addEventListener('change', fillModels);
+model.addEventListener('change', fillEfforts);
+effort.addEventListener('change', render);
+save.addEventListener('click', () => {
+  const s = chosen(), m = chosenModel(), e = effort.value;
+  if (!s || !m || !m.efforts.includes(e)) return;
+  const args = { conversationId: s.conversationId, revision: s.revision, model: m.model, effort: e };
+  return act(async () => {
+    const changed = await request('panel_set_model', args);
+    if (changed.conversationId !== args.conversationId || changed.modelPreference?.model !== args.model ||
+        changed.modelPreference?.effort !== args.effort) throw Error('Unexpected response');
+    clearSnapshots();
+    notice.textContent = 'Exact model and effort saved for ' + changed.conversationId + '. Show conversations again before further changes.';
+  });
+});
 function change(mode) {
   const s = chosen();
   if (!s) return;
@@ -59,7 +94,7 @@ function change(mode) {
     if (changed.conversationId !== s.conversationId || changed.mode !== mode) throw Error('Unexpected response');
     Object.assign(s, changed);
     // The reservation label is only an earlier snapshot. Require another read.
-    sessions = []; fill();
+    clearSnapshots();
     notice.textContent = 'Mode saved for ' + changed.conversationId + '. Show conversations again to inspect current state.';
   });
 }
