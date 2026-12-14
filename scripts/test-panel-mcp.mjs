@@ -168,7 +168,8 @@ test('assembled offline panel MCP tool/resource contract, local presenter fixtur
   const {Store}=await import('./store.mjs');
   const taskStore=new Store(path.join(base,'tasks')),governed=new WorkspaceReservations(policy,taskStore);
   const run=governed.reserve({conversationId:a,revision:5,cwd,threadId:'fixture-thread',taskSelection:selected,sandbox:'workspace-write'});
-  governed.bindThread(run.id,'fixture-thread');governed.bindTurn(run.id,'fixture-thread','governed-turn');
+  // Reused thread is already bound at admission; bindThread is for a fresh thread only.
+  assert.equal(run.threadId,'fixture-thread');governed.bindTurn(run.id,'fixture-thread','governed-turn');
   const runtimeScope={conversationId:a,policyRevision:5,...selected,reservationId:run.id};
   const acceptance={...runtimeScope,threadId:'fixture-thread',turnId:'governed-turn',evaluation:'Personally verified fixture checks'};
   assert.equal((await client.callTool({name:'panel_accept_task',arguments:acceptance})).isError,true);
@@ -181,6 +182,39 @@ test('assembled offline panel MCP tool/resource contract, local presenter fixtur
   assert.equal(done.structuredContent.status,'accepted');
   assert.equal(taskStore.status(cwd).tasks[0].governance.acceptance.source,'local-confirmed-runtime-acceptance');
   assert.equal((await client.callTool({name:'panel_accept_task',arguments:{...acceptance,policyRevision:7}})).isError,true);
+  assert.equal(reservations.read().active.length,0);
+  // Exercise an orphan cancellation through the actual SDK after an injected
+  // reservation persistence failure. No actual process or model is launched.
+  const enabled=await client.callTool({name:'panel_set_governance',arguments:{...toggle,policyRevision:7}});
+  assert.equal(enabled.structuredContent.policyRevision,8);
+  const orphanScope={conversationId:a,policyRevision:8};
+  const after=await client.callTool({name:'panel_tasks',arguments:orphanScope});
+  const next=await client.callTool({name:'panel_plan_task',arguments:{...plan,...orphanScope,sequence:after.structuredContent.sequence,dependsOn:[1],goal:'Dependent'}});
+  assert.equal(next.structuredContent.taskId,2);
+  const orphanSelection={taskId:2,taskRevision:1,linkCount:0};
+  const associated=await client.callTool({name:'panel_link_task',arguments:{...orphanScope,...orphanSelection,threadId:null,checkpoint:'planned',evidence:'no checks',remaining:'execution'}});
+  assert.equal(associated.structuredContent.linkCount,1);
+  const linkedOrphan={...orphanSelection,linkCount:1};
+  assert.ok(!(await client.callTool({name:'panel_approve_task',arguments:{...orphanScope,...linkedOrphan}})).isError);
+  policy.setMode(a,'hybrid',8);
+  const original=governed.transaction.bind(governed);
+  governed.transaction=fn=>{fn(governed.read());throw Error('fixture reservation persistence failure');};
+  try {assert.throws(()=>governed.reserve({conversationId:a,revision:9,cwd,taskSelection:linkedOrphan,sandbox:'workspace-write'}),/fixture reservation persistence/);}
+  finally {governed.transaction=original;}
+  policy.setMode(a,'native',9);
+  const disabled=await client.callTool({name:'panel_set_governance',arguments:{...toggle,policyRevision:10,enabled:false}});
+  assert.equal(disabled.structuredContent.policyRevision,11);
+  const currentOrphan={conversationId:a,policyRevision:11,...linkedOrphan};
+  const detail=await client.callTool({name:'panel_task_detail',arguments:currentOrphan});
+  assert.equal(detail.structuredContent.status,'dispatching');
+  const orphanId=detail.structuredContent.runtime.reservationId;
+  assert.equal((await client.callTool({name:'panel_cancel_orphan',arguments:{...currentOrphan,reservationId:orphanId,approved:true}})).isError,true);
+  const cancellation=await client.callTool({name:'panel_cancel_orphan',arguments:{...currentOrphan,reservationId:orphanId}});
+  assert.equal(cancellation.structuredContent.status,'cancelled');
+  const cancelled=taskStore.status(cwd).tasks[1];
+  assert.equal(cancelled.governance.runtime.terminal,undefined);
+  assert.equal(cancelled.governance.acceptance,null);
+  assert.equal((await client.callTool({name:'panel_cancel_orphan',arguments:{...currentOrphan,reservationId:orphanId}})).isError,true);
   assert.equal(reservations.read().active.length,0);
 });
 test('configured production panel entry opens without disclosing sessions; headless POSIX refuses listing', {skip:process.platform==='win32'},async t=>{
