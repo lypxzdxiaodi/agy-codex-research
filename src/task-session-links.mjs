@@ -88,7 +88,7 @@ export class TaskSessionLinks {
         const own=link?.conversationId===conversationId;
         const ownRuntime=r?.conversationId===conversationId;
         const result={conversationId,policyRevision,taskId,taskRevision,linkCount,status:t.status,lane:t.lane,mode:t.mode,
-          goal:t.goal,scope:t.scope,checks:t.checks,intake:g.intake??null,dependsOn:[...g.dependsOn],
+          goal:t.goal,scope:t.scope,checks:t.checks,intake:g.intake??null,dependsOn:[...g.dependsOn],archivedFrom:g.archivedFrom,
           association:link?(own?'selected':'other'):'none',
           link:own?{taskRevision:link.taskRevision,threadId:link.threadId,checkpoint:link.checkpoint,evidence:link.evidence,remaining:link.remaining}:null,
           approvedForSelected:own&&g.approval?.source==='local-confirmed-governance'&&g.approval.revision===taskRevision&&g.approval.linkCount===linkCount,
@@ -292,6 +292,44 @@ export class TaskSessionLinks {
       t.governance.runtime.orphanCancellation=orphanCancellation;
       this.store.event(t,'cancelled','Local orphan-intent reconciliation; no terminal or acceptance evidence');
       return {taskId,reservationId,status:t.status,orphanCancellation};
+    }));
+  }
+
+  // Archive a settled task as its existing outcome, never as acceptance.
+  // Require the current observed project and exact selected association.
+  async archiveTask(args,signal) {
+    if(!exact(args,['conversationId','policyRevision','taskId','taskRevision','linkCount','summary'])||
+      typeof args.conversationId!=='string'||!uuid.test(args.conversationId)||
+      !revision(args.policyRevision)||!revision(args.taskId)||args.taskId===0||
+      !revision(args.taskRevision)||args.taskRevision===0||!revision(args.linkCount)||args.linkCount===0||
+      !text(args.summary))fail();
+    const {conversationId,policyRevision,taskId,taskRevision,linkCount}=args;
+    const summary=args.summary.trim();
+    const locked=(write,action)=>this.policy.withReadLock(conversationId,p=>{
+      const w=this.#observedWorkspace(p,policyRevision);
+      return this.reservations.withReadLock(rs=>{
+        if(rs.active.some(r=>r.conversationId===p.id||workspacesConflict(r.workspace,w)))fail();
+        return this.store.transaction(w.root,s=>{
+          const t=this.store.task(s,taskId),g=t.governance,link=g.sessionLinks?.at(-1);
+          if(s.root!==w.root||!['accepted','failed','cancelled'].includes(t.status)||
+            g.archivedFrom!==null||g.sessionLinks?.length!==linkCount||link?.conversationId!==p.id||
+            link.taskRevision!==taskRevision||(g.runtime&&g.runtime.conversationId!==p.id))fail();
+          requireRevision(t,taskRevision);
+          return action(w,t);
+        },write);
+      });
+    });
+    const before=locked(false,(workspace,task)=>({workspace,task}));
+    const prompt={kind:'governance-archive',conversationId,policyRevision,taskId,taskRevision,linkCount,
+      workspace:before.workspace,goal:before.task.goal,scope:before.task.scope,
+      outcome:before.task.status,summary,
+      notice:'Archive this exact settled task with its existing outcome. Does not accept a failed or cancelled task, change evidence, archive any host conversation, start or stop work, or release a reservation.'};
+    if(Buffer.byteLength(JSON.stringify(prompt))>32768)fail();
+    return this.#confirm(prompt,'archive-task',signal,()=>locked(true,(workspace,t)=>{
+      if(!isDeepStrictEqual(workspace,before.workspace)||!isDeepStrictEqual(t,before.task))fail();
+      t.governance.archivedFrom=t.status;
+      this.store.event(t,'archived',summary);
+      return {taskId,taskRevision,linkCount,status:t.status,archivedFrom:t.governance.archivedFrom};
     }));
   }
 

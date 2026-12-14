@@ -14,6 +14,7 @@ const selectedTask=()=>taskSnapshot?.tasks.find(t=>String(t.taskId)===taskChoice
 const taskFields = ['goal','scope','checks','outOfScope','allowedOperations','stopConditions'];
 const reviseFields=['deps',...taskFields,'reason'];
 const reviseInputs=reviseFields.map(k=>el('revise-'+k)),reviseButton=el('revise-task'),evaluation=el('accept-evaluation'),acceptButton=el('accept-task'),orphanButton=el('cancel-orphan');
+const archiveSummary=el('archive-summary'),archiveButton=el('archive-task');
 const planInputs = ['lane','mode','deps',...taskFields].map(k=>el('task-'+k));
 let connected = false, busy = false, sessions = [], options = [], taskSnapshot = null;
 const chosenModel = () => options.find(m => m.model === model.value);
@@ -52,6 +53,8 @@ function render() {
   const canAccept=current&&taskDetail.status==='completed'&&taskDetail.runtime?.terminal?.status==='completed';
   evaluation.disabled=!canAccept;acceptButton.disabled=!canAccept;
   orphanButton.disabled=!(current&&taskDetail.status==='dispatching'&&taskDetail.runtime&&!taskDetail.runtime.checkpoint&&!taskDetail.runtime.terminal&&!taskDetail.runtime.orphanCancelled);
+  const canArchive=current&&['accepted','failed','cancelled'].includes(taskDetail.status)&&taskDetail.association==='selected'&&taskDetail.link?.taskRevision===taskDetail.taskRevision;
+  archiveSummary.disabled=!canArchive;archiveButton.disabled=!canArchive;
   details.textContent = s ? [
     'Conversation: ' + s.conversationId, 'Workspace: ' + (s.cwd ?? '(none)'),
     'Mode: ' + s.mode, 'Revision: ' + s.revision,
@@ -86,7 +89,7 @@ function clearTaskDetail(){
   linkThread.replaceChildren(new Option('Choose explicitly',''));
   for(const k of linkFields)el('link-'+k).value='';
   for(const input of reviseInputs)input.value='';
-  evaluation.value='';
+  evaluation.value='';archiveSummary.value='';
 }
 function clearTasks() {
   clearTaskDetail();taskChoice.replaceChildren(new Option('Choose a task',''));
@@ -150,6 +153,9 @@ detailButton.addEventListener('click',()=>{
     if(Object.keys(args).some(k=>d[k]!==args[k]))throw Error('Unexpected detail');
     taskDetail=d;
     taskBrief.textContent=JSON.stringify(d,null,2);
+    if(d.approvedForSelected&&d.status==='approved'&&d.link?.taskRevision===d.taskRevision){
+      taskBrief.textContent+='\n\nFor a future explicitly requested Codex run in this same conversation, supply agy_task: '+JSON.stringify({taskId:d.taskId,taskRevision:d.taskRevision,linkCount:d.linkCount})+' with sandbox '+(d.mode==='review'?'read-only':'workspace-write')+(d.link.threadId===null?' and a fresh thread.':' and exact owned thread '+d.link.threadId+'.')+' This is not a dispatch; the bridge still checks current mode, dependencies and approval.';
+    }
     el('revise-deps').value=d.dependsOn.join(', ');
     for(const k of taskFields)el('revise-'+k).value=d[k]??d.intake?.[k]??'';
     linkThread.append(new Option('Fresh thread (no existing binding)','fresh'));
@@ -212,6 +218,17 @@ orphanButton.addEventListener('click',()=>{
     const result=await request('panel_cancel_orphan',{...args,reservationId:r.reservationId});
     if(result.taskId!==args.taskId||result.reservationId!==r.reservationId||result.status!=='cancelled')throw Error('Unexpected reconciliation');
     clearTasks();notice.textContent='Orphan intent cancelled. No terminal result or acceptance inferred. Reload summaries.';
+  });
+});
+archiveButton.addEventListener('click',()=>{
+  const args=taskSelection(),d=taskDetail;
+  if(!args||!d||Object.keys(args).some(k=>d[k]!==args[k])||d.association!=='selected'||!['accepted','failed','cancelled'].includes(d.status))return;
+  const summary=archiveSummary.value.trim();
+  if(!summary){notice.textContent='Enter an archive summary.';return;}
+  return act(async()=>{
+    const result=await request('panel_archive_task',{...args,summary});
+    if(result.taskId!==args.taskId||result.taskRevision!==args.taskRevision||result.linkCount!==args.linkCount||result.archivedFrom!==d.status||result.status!=='archived')throw Error('Unexpected archive result');
+    clearTasks();notice.textContent='Existing outcome archived. No host conversation was changed. Reload summaries.';
   });
 });
 planTask.addEventListener('click',()=>{

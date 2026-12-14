@@ -80,5 +80,7 @@ export function createPanelServer({ policy, reservations, presenter, html, catal
     });
   helper('panel_cancel_orphan','Request local confirmation to cancel an exact orphan intent only after checking all external writers have stopped. Does not release a real reservation or stop a process.',
     z.strictObject({...selection,reservationId:z.string()}),(a,s)=>governance.reconcileOrphan(a,s));
+  helper('panel_archive_task','Request local confirmation to archive the exact settled task with its existing outcome. Does not accept work or archive a host conversation.',
+    z.strictObject({...selection,summary:z.string()}),(a,s)=>governance.archiveTask(a,s));
   return server;
 }

@@ -140,6 +140,8 @@ if ($p.kind -eq 'question') {
     $label.Text = 'Approve this exact task scope and association only. No task is started, no command is approved, and no results are accepted.'
   } elseif ($p.kind -eq 'governance-orphan-cancel') {
     $label.Text = 'Cancel this orphan intent only after personally verifying all descendant and external writers stopped. No process is stopped, no terminal result is inferred.'
+  } elseif ($p.kind -eq 'governance-archive') {
+    $label.Text = 'Archive this exact settled task with its existing outcome. No acceptance or change to host conversations.'
   } elseif ($p.kind -eq 'governance-accept-task') {
     $label.Text = 'Personally verify all required checks and the displayed evaluation. Terminal completion alone is not acceptance.'
   } else {
@@ -152,7 +154,7 @@ $cancel = New-Object Windows.Forms.Button
 $cancel.Text = 'Cancel'; $cancel.DialogResult = 'Cancel'
 $ok = New-Object Windows.Forms.Button
 $ok.AutoSize = $true
-if ($p.kind -eq 'question') { $ok.Text = 'Submit my answers' } elseif ($p.kind -eq 'recovery') { $ok.Text = 'Writers stopped - release' } elseif ($p.kind -eq 'panel-access') { $ok.Text = 'Show conversations' } elseif ($p.kind -eq 'panel-models') { $ok.Text = 'Show model options' } elseif ($p.kind -eq 'panel-thread-status') { $ok.Text = 'View thread status' } elseif ($p.kind -eq 'panel-model-preference') { $ok.Text = 'Save exact model and effort' } elseif ($p.kind -eq 'panel-mode') { $ok.Text = 'Change this mode' } elseif ($p.kind -eq 'governance-opt-in') { $ok.Text = 'Change governance only' } elseif ($p.kind -eq 'governance-list') { $ok.Text = 'Show task summaries' } elseif ($p.kind -eq 'governance-detail') { $ok.Text = 'Show current task detail' } elseif ($p.kind -eq 'governance-plan') { $ok.Text = 'Register plan only' } elseif ($p.kind -eq 'governance-revise') { $ok.Text = 'Revise scope only' } elseif ($p.kind -eq 'governance-link') { $ok.Text = 'Associate this task' } elseif ($p.kind -eq 'governance-approve-task') { $ok.Text = 'Approve exact task scope' } elseif ($p.kind -eq 'governance-orphan-cancel') { $ok.Text = 'Writers stopped - cancel intent' } elseif ($p.kind -eq 'governance-accept-task') { $ok.Text = 'I verified all checks - accept task' } else { $ok.Text = 'Approve once' }
+if ($p.kind -eq 'question') { $ok.Text = 'Submit my answers' } elseif ($p.kind -eq 'recovery') { $ok.Text = 'Writers stopped - release' } elseif ($p.kind -eq 'panel-access') { $ok.Text = 'Show conversations' } elseif ($p.kind -eq 'panel-models') { $ok.Text = 'Show model options' } elseif ($p.kind -eq 'panel-thread-status') { $ok.Text = 'View thread status' } elseif ($p.kind -eq 'panel-model-preference') { $ok.Text = 'Save exact model and effort' } elseif ($p.kind -eq 'panel-mode') { $ok.Text = 'Change this mode' } elseif ($p.kind -eq 'governance-opt-in') { $ok.Text = 'Change governance only' } elseif ($p.kind -eq 'governance-list') { $ok.Text = 'Show task summaries' } elseif ($p.kind -eq 'governance-detail') { $ok.Text = 'Show current task detail' } elseif ($p.kind -eq 'governance-plan') { $ok.Text = 'Register plan only' } elseif ($p.kind -eq 'governance-revise') { $ok.Text = 'Revise scope only' } elseif ($p.kind -eq 'governance-link') { $ok.Text = 'Associate this task' } elseif ($p.kind -eq 'governance-approve-task') { $ok.Text = 'Approve exact task scope' } elseif ($p.kind -eq 'governance-orphan-cancel') { $ok.Text = 'Writers stopped - cancel intent' } elseif ($p.kind -eq 'governance-archive') { $ok.Text = 'Archive existing outcome' } elseif ($p.kind -eq 'governance-accept-task') { $ok.Text = 'I verified all checks - accept task' } else { $ok.Text = 'Approve once' }
 $ok.DialogResult = 'OK'
 [void]$buttons.Controls.Add($cancel); [void]$buttons.Controls.Add($ok)
 [void]$bottom.Controls.Add($answer); [void]$bottom.Controls.Add($label); [void]$bottom.Controls.Add($buttons)
@@ -177,13 +179,14 @@ try {
   elseif ($p.kind -eq 'governance-link') { [Console]::WriteLine('{"decision":"link-task"}') }
   elseif ($p.kind -eq 'governance-approve-task') { [Console]::WriteLine('{"decision":"approve-task-scope"}') }
   elseif ($p.kind -eq 'governance-orphan-cancel') { [Console]::WriteLine('{"decision":"cancel-orphan"}') }
+  elseif ($p.kind -eq 'governance-archive') { [Console]::WriteLine('{"decision":"archive-task"}') }
   elseif ($p.kind -eq 'governance-accept-task') { [Console]::WriteLine('{"decision":"accept-task-result"}') }
   else { [Console]::WriteLine('{"decision":"accept"}') }
 } finally { $f.Dispose() }
 `;
 
 export async function windowsUserPresenter(prompt) {
-  if (!['command', 'question', 'recovery', 'panel-access', 'panel-mode', 'panel-models', 'panel-model-preference', 'panel-thread-status', 'governance-opt-in', 'governance-list', 'governance-detail', 'governance-plan', 'governance-revise', 'governance-link', 'governance-approve-task', 'governance-orphan-cancel', 'governance-accept-task'].includes(prompt?.kind)) fail();
+  if (!['command', 'question', 'recovery', 'panel-access', 'panel-mode', 'panel-models', 'panel-model-preference', 'panel-thread-status', 'governance-opt-in', 'governance-list', 'governance-detail', 'governance-plan', 'governance-revise', 'governance-link', 'governance-approve-task', 'governance-orphan-cancel', 'governance-archive', 'governance-accept-task'].includes(prompt?.kind)) fail();
   if (process.platform !== 'win32' || !process.env.SystemRoot || !path.win32.isAbsolute(process.env.SystemRoot)) fail();
   const exe = path.win32.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
   // Escape formatting controls in displayed JSON, not in the actual request.
@@ -213,7 +216,7 @@ const posixDecisions = Object.freeze({
   'panel-thread-status': 'view-thread-status', 'governance-opt-in': 'change-governance',
   'governance-list': 'view-tasks', 'governance-detail': 'view-task-detail', 'governance-plan': 'register-task',
   'governance-revise': 'revise-task-scope', 'governance-link': 'link-task', 'governance-approve-task': 'approve-task-scope',
-  'governance-orphan-cancel': 'cancel-orphan', 'governance-accept-task': 'accept-task-result', question: null
+  'governance-orphan-cancel': 'cancel-orphan', 'governance-archive': 'archive-task', 'governance-accept-task': 'accept-task-result', question: null
 });
 export async function posixUserPresenter(prompt, python = process.env.AGY_RESEARCH_GUI_PYTHON) {
   if (!['linux', 'darwin'].includes(process.platform) ||

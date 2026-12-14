@@ -19,6 +19,7 @@ LABELS = {
     "governance-link": ("Associate this task", "Associate this exact task and conversation. Notes are declarations, not verified execution evidence. No thread transfer or execution approval.", "link-task"),
     "governance-approve-task": ("Approve exact task scope", "Approve this exact task scope and association only. No task is started, no command is approved, and no results are accepted.", "approve-task-scope"),
     "governance-orphan-cancel": ("Writers stopped - cancel intent", "Cancel this orphan intent only after personally verifying all descendant and external writers stopped. No process is stopped, no terminal result is inferred.", "cancel-orphan"),
+    "governance-archive": ("Archive existing outcome", "Archive the exact settled task with its existing outcome. No acceptance or change to host conversations.", "archive-task"),
     "governance-accept-task": ("I verified all checks - accept task", "Personally verify all required checks and the displayed evaluation. Terminal completion alone is not acceptance.", "accept-task-result"),
 }
 

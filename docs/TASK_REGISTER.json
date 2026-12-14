@@ -386,9 +386,21 @@
           "run": 49319733715,
           "result": "success",
           "scope": "All eight jobs passed for bounded task summary and full locally confirmed intake via actual SDK."
+        },
+        {
+          "commit": "045a4212558fd52e7d5881be777af1575d6f21a6",
+          "run": 49332671754,
+          "result": "failure",
+          "scope": "Six root matrix jobs passed; both assembled bridge jobs failed at the new panel SDK reused thread fixture incorrectly calling bindThread on an already bound owned thread. Logs confirm exact failure; production gate unchanged."
+        },
+        {
+          "commit": "573dc40f6ebb518d57c6147dc1ed756f61d7a43a",
+          "run": 49332815729,
+          "result": "success",
+          "scope": "All eight hosted jobs passed after correcting reused thread fixture, including actual SDK scope revision/acceptance and injected orphan cancellation after opt-out. No actual desktop or model."
         }
       ],
-      "next": "Verify CI 49332283852 and 49332671754, then current HEAD CI for reuse fixture correction and successful orphan cancellation. Resolve any failures. Audit remaining P4 governance checks (actual configured bridge + panel workflow, handoff and archival) before acceptance.",
+      "next": "Verify current HEAD push CI for exact locally confirmed archive and approved selector guidance; confirm remaining prior CI 49332283852 if complete. Fix failures; add actual configured bridge + panel combined management workflow tests and audit remaining P4 acceptance conditions. No acceptance until all governance checks pass.",
       "remaining": [
         "Initial migration, revisions, opt-in, association and trusted scope approval CI passed (49252862020, 49262872925, 49263263122, 49263461976, 49263802608).",
         "Governed reservation admission, terminal correlation, partial-write/dependency tests and configured SDK governed reuse/scope envelope passed CI 49274013497 and 49283970053 (8/8 each).",
@@ -399,7 +411,8 @@
         "Legacy surface/toggle CI 49319198510 was running when bounded task summaries and exact locally confirmed plan intake were added. New CI pending. Revision/details, association, approval, acceptance and recovery UI still open.",
         "Task detail projection, association/handoff and exact scope approval controls implemented with local confirmation and SDK tests; hosted CI pending. Revision, acceptance, orphan recovery and complete management workflow remain open.",
         "Revision with full snapshot CAS, exact acceptance and orphan reconciliation panel controls implemented; hosted CI pending for both panel increments. Need review/repair CI, full workflow checks including actual configured bridge, handoff/archival and remaining P4 acceptance conditions.",
-        "Pre-CI inspection found reused-thread fixture incorrectly re-binding already owned thread; corrected exact lifecycle without production change. Extended actual SDK fixture to cancel a genuine isolated orphan intent after injected reservation persistence failure and opt-out; current CI pending."
+        "Pre-CI inspection found reused-thread fixture incorrectly re-binding already owned thread; corrected exact lifecycle without production change. Extended actual SDK fixture to cancel a genuine isolated orphan intent after injected reservation persistence failure and opt-out; current CI pending.",
+        "Current detail/association/approval CI 49332283852 still had one queued macOS Node 20 job; successor CI 49332815729 passed all eight. Added local confirmed archival of exact settled outcome and explicit agy_task selector guidance with no dispatch; new CI pending. Need configured bridge + panel combined workflow and final governance gate audit."
       ]
     },
     {

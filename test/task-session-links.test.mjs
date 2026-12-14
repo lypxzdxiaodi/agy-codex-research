@@ -532,3 +532,30 @@ test('confirmed scope revision is exact, rejects association and policy races, a
  await links.approve({...selection,policyRevision:2,taskRevision:2,linkCount:3});
  assert.equal(store.status(root).tasks[0].status,'approved');
 });
+
+test('local archive preserves settled outcome, rejects stale, forged and cross-conversation requests',async t=>{
+ const {policy,reservations,store,links,root}=fixture(t);
+ await links.setEnabled({conversationId:a,policyRevision:0,enabled:true});await links.link(request(a,1));policy.setMode(a,'hybrid',1);
+ const task={taskId:1,taskRevision:1,linkCount:1};
+ await links.approve({conversationId:a,policyRevision:2,...task});
+ const r=reservations.reserve({conversationId:a,revision:2,cwd:root,taskSelection:task,sandbox:'workspace-write'});
+ const args={conversationId:a,policyRevision:2,...task,summary:'Failed checks; follow-up required'};
+ const archive=new TaskSessionLinks(policy,reservations,store,async()=>({decision:'archive-task'}));
+ await assert.rejects(archive.archiveTask(args));
+ reservations.bindThread(r.id,'thread-a');reservations.bindTurn(r.id,'thread-a','turn-a');
+ reservations.settle(r.id,'thread-a','turn-a','failed');
+ await assert.rejects(archive.archiveTask({...args,conversationId:b,policyRevision:0}));
+ await assert.rejects(archive.archiveTask({...args,approved:true}));
+ await assert.rejects(new TaskSessionLinks(policy,reservations,store,async()=>({decision:'cancel'})).archiveTask(args));
+ const race=new TaskSessionLinks(policy,reservations,store,async()=>{policy.setMode(a,'native',2);return {decision:'archive-task'}});
+ await assert.rejects(race.archiveTask(args));
+ await links.setEnabled({conversationId:a,policyRevision:3,enabled:false});
+ const result=await archive.archiveTask({...args,policyRevision:4});
+ assert.equal(result.archivedFrom,'failed');assert.equal(result.status,'archived');
+ const archived=store.status(root).tasks[0];
+ assert.equal(archived.governance.runtime.terminal.status,'failed');assert.equal(archived.governance.acceptance,null);
+ await assert.rejects(archive.archiveTask({...args,policyRevision:4}));
+ store.plan(root,'main',{goal:'Dependent',scope:'model',checks:'unit',dependsOn:[1]});
+ store.approve(root,2,1);
+ assert.throws(()=>store.prepare(root,2),/dependencies/);
+});

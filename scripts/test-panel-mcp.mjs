@@ -31,7 +31,7 @@ test('assembled offline panel MCP tool/resource contract, local presenter fixtur
     'import {createPanelServer} from ' + module('panel-mcp.mjs') + ';',
     'import {StoredThreadRecovery} from ' + module('stored-thread-recovery.mjs') + ';',
     'const policy=new SessionPolicy(' + JSON.stringify(policy.base) + ');',
-    'const presenter=async p=>({decision:p.kind==="panel-access"?"view":p.kind==="panel-models"?"view-models":p.kind==="panel-model-preference"?(p.requestedModel==="denied"?"cancel":"change-model-preference"):p.kind==="panel-thread-status"?"view-thread-status":p.kind==="governance-opt-in"?"change-governance":p.kind==="governance-list"?"view-tasks":p.kind==="governance-plan"?"register-task":p.kind==="governance-detail"?"view-task-detail":p.kind==="governance-link"?"link-task":p.kind==="governance-approve-task"?"approve-task-scope":p.kind==="governance-revise"?"revise-task-scope":p.kind==="governance-accept-task"?"accept-task-result":p.kind==="governance-orphan-cancel"?"cancel-orphan":"change-mode"});',
+    'const presenter=async p=>({decision:p.kind==="panel-access"?"view":p.kind==="panel-models"?"view-models":p.kind==="panel-model-preference"?(p.requestedModel==="denied"?"cancel":"change-model-preference"):p.kind==="panel-thread-status"?"view-thread-status":p.kind==="governance-opt-in"?"change-governance":p.kind==="governance-list"?"view-tasks":p.kind==="governance-plan"?"register-task":p.kind==="governance-detail"?"view-task-detail":p.kind==="governance-link"?"link-task":p.kind==="governance-approve-task"?"approve-task-scope":p.kind==="governance-revise"?"revise-task-scope":p.kind==="governance-accept-task"?"accept-task-result":p.kind==="governance-orphan-cancel"?"cancel-orphan":p.kind==="governance-archive"?"archive-task":"change-mode"});',
     'const catalogReader=async()=>[{model:"fixture-model",name:"Fixture",efforts:["fixture-effort"],defaultEffort:"fixture-effort"}];',
     'const html=readFileSync(new URL(' + module('panel.html') + '),"utf8");',
     'const store=new Store(' + JSON.stringify(path.join(base,'tasks')) + ');',
@@ -45,11 +45,11 @@ test('assembled offline panel MCP tool/resource contract, local presenter fixtur
   t.after(async()=>{ await client.close(); });
   await client.connect(transport);
   const tools = (await client.listTools()).tools;
-  assert.deepEqual(tools.map(x=>x.name).sort(), ['panel_accept_task','panel_approve_task','panel_cancel_orphan','panel_link_task','panel_list','panel_models','panel_open','panel_plan_task','panel_revise_task','panel_set_governance','panel_set_mode','panel_set_model','panel_task_detail','panel_tasks','panel_thread_status']);
+  assert.deepEqual(tools.map(x=>x.name).sort(), ['panel_accept_task','panel_approve_task','panel_archive_task','panel_cancel_orphan','panel_link_task','panel_list','panel_models','panel_open','panel_plan_task','panel_revise_task','panel_set_governance','panel_set_mode','panel_set_model','panel_task_detail','panel_tasks','panel_thread_status']);
   const open=tools.find(x=>x.name==='panel_open');
   assert.equal(open._meta.ui.resourceUri,uri);
   assert.equal(open._meta['com.google.antigravity/ui'].entrypoints[0].type,'aux_pane');
-  for(const name of ['panel_accept_task','panel_approve_task','panel_cancel_orphan','panel_link_task','panel_list','panel_models','panel_plan_task','panel_revise_task','panel_set_governance','panel_set_mode','panel_set_model','panel_task_detail','panel_tasks','panel_thread_status']) assert.deepEqual(tools.find(x=>x.name===name)._meta.ui.visibility,['app']);
+  for(const name of ['panel_accept_task','panel_approve_task','panel_archive_task','panel_cancel_orphan','panel_link_task','panel_list','panel_models','panel_plan_task','panel_revise_task','panel_set_governance','panel_set_mode','panel_set_model','panel_task_detail','panel_tasks','panel_thread_status']) assert.deepEqual(tools.find(x=>x.name===name)._meta.ui.visibility,['app']);
   assert.ok((await client.listResources()).resources.some(x=>x.uri===uri));
   const resource = (await client.readResource({uri})).contents[0];
   assert.equal(resource.mimeType,'text/html;profile=mcp-app');
@@ -183,6 +183,9 @@ test('assembled offline panel MCP tool/resource contract, local presenter fixtur
   assert.equal(taskStore.status(cwd).tasks[0].governance.acceptance.source,'local-confirmed-runtime-acceptance');
   assert.equal((await client.callTool({name:'panel_accept_task',arguments:{...acceptance,policyRevision:7}})).isError,true);
   assert.equal(reservations.read().active.length,0);
+  const archived=await client.callTool({name:'panel_archive_task',arguments:{conversationId:a,policyRevision:7,...selected,summary:'Verified and complete'}});
+  assert.equal(archived.structuredContent.archivedFrom,'accepted');
+  assert.equal(taskStore.status(cwd).tasks[0].governance.acceptance.source,'local-confirmed-runtime-acceptance');
   // Exercise an orphan cancellation through the actual SDK after an injected
   // reservation persistence failure. No actual process or model is launched.
   const enabled=await client.callTool({name:'panel_set_governance',arguments:{...toggle,policyRevision:7}});
@@ -215,6 +218,9 @@ test('assembled offline panel MCP tool/resource contract, local presenter fixtur
   assert.equal(cancelled.governance.runtime.terminal,undefined);
   assert.equal(cancelled.governance.acceptance,null);
   assert.equal((await client.callTool({name:'panel_cancel_orphan',arguments:{...currentOrphan,reservationId:orphanId}})).isError,true);
+  const archivedOrphan=await client.callTool({name:'panel_archive_task',arguments:{...currentOrphan,summary:'Cancelled; no terminal evidence'}});
+  assert.equal(archivedOrphan.structuredContent.archivedFrom,'cancelled');
+  assert.equal(taskStore.status(cwd).tasks[1].governance.acceptance,null);
   assert.equal(reservations.read().active.length,0);
 });
 test('configured production panel entry opens without disclosing sessions; headless POSIX refuses listing', {skip:process.platform==='win32'},async t=>{
