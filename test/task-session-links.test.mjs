@@ -378,3 +378,68 @@ test('orphan reconciliation never clears a real reservation or a terminal result
  assert.equal(presented,0);
  assert.equal(store.status(root).tasks[0].governance.runtime.terminal.status,'completed');
 });
+
+test('trusted acceptance requires exact settled evidence and explicit human evaluation, even after opt-out',async t=>{
+ const {policy,reservations,store,links,root}=fixture(t);
+ await links.setEnabled({conversationId:a,policyRevision:0,enabled:true});
+ await links.link(request(a,1));policy.setMode(a,'hybrid',1);
+ const task={taskId:1,taskRevision:1,linkCount:1};
+ await links.approve({conversationId:a,policyRevision:2,...task});
+ const r=reservations.reserve({conversationId:a,revision:2,cwd:root,taskSelection:task,sandbox:'workspace-write'});
+ reservations.bindThread(r.id,'thread-a');reservations.bindTurn(r.id,'thread-a','turn-a');
+ const args={conversationId:a,policyRevision:2,...task,reservationId:r.id,threadId:'thread-a',turnId:'turn-a',evaluation:'Personally checked unit test report and scope.'};
+ let shown=0;
+ const accept=new TaskSessionLinks(policy,reservations,store,async p=>{
+  shown++;assert.equal(p.kind,'governance-accept-task');assert.equal(p.terminal.status,'completed');
+  assert.equal(p.checks,'unit tests');assert.equal(p.evaluation,args.evaluation);
+  return {decision:'accept-task-result'};
+ });
+ await assert.rejects(accept.accept(args));assert.equal(shown,0);
+ const original=reservations.transaction.bind(reservations);
+ reservations.transaction=fn=>{fn(reservations.read());throw Error('fixture release persistence failure');};
+ assert.throws(()=>reservations.settle(r.id,'thread-a','turn-a','completed'));
+ reservations.transaction=original;
+ await assert.rejects(accept.accept(args));assert.equal(shown,0);
+ reservations.settle(r.id,'thread-a','turn-a','completed');
+ for(const patch of [{turnId:'wrong'},{threadId:'wrong'},{reservationId:b},{conversationId:b,policyRevision:0},
+  {taskRevision:2},{linkCount:2},{evaluation:''},{decision:'accept-task-result'}])
+  await assert.rejects(accept.accept({...args,...patch}));
+ assert.equal(shown,0);
+ await assert.rejects(new TaskSessionLinks(policy,reservations,store,async()=>({decision:'accept'})).accept(args));
+ const abort=new AbortController();
+ await assert.rejects(new TaskSessionLinks(policy,reservations,store,async()=>{abort.abort();return {decision:'accept-task-result'}}).accept(args,abort.signal));
+ await assert.rejects(new TaskSessionLinks(policy,reservations,store,async()=>{policy.setMode(a,'native',2);return {decision:'accept-task-result'}}).accept(args));
+ await links.setEnabled({conversationId:a,policyRevision:3,enabled:false});
+ policy.setMode(b,'hybrid',0);
+ let blocker;
+ await assert.rejects(new TaskSessionLinks(policy,reservations,store,async()=>{
+  blocker=reservations.reserve({conversationId:b,revision:1,cwd:root});return {decision:'accept-task-result'};
+ }).accept({...args,policyRevision:4}));
+ reservations.bindThread(blocker.id,'other-thread');reservations.bindTurn(blocker.id,'other-turn');
+ reservations.settle(blocker.id,'other-thread','other-turn','completed');
+ assert.equal(store.status(root).tasks[0].governance.acceptance,null);
+ const result=await accept.accept({...args,policyRevision:4});
+ assert.equal(result.status,'accepted');assert.equal(result.acceptance.source,'local-confirmed-runtime-acceptance');
+ assert.equal(result.acceptance.reservationId,r.id);assert.equal(result.acceptance.policyRevision,4);
+ await assert.rejects(accept.accept({...args,policyRevision:4}));
+ store.archive(root,1,'human reviewed');
+ assert.equal(store.status(root).tasks[0].governance.archivedFrom,'accepted');
+ store.plan(root,'main',{goal:'Dependent',scope:'model only',checks:'unit',dependsOn:[1]});
+ store.approve(root,2,1);assert.equal(store.prepare(root,2).task_id,2);
+});
+
+test('failed terminal evidence cannot be accepted by local confirmation',async t=>{
+ const {policy,reservations,store,links,root}=fixture(t);
+ await links.setEnabled({conversationId:a,policyRevision:0,enabled:true});
+ await links.link(request(a,1));policy.setMode(a,'hybrid',1);
+ const task={taskId:1,taskRevision:1,linkCount:1};
+ await links.approve({conversationId:a,policyRevision:2,...task});
+ const r=reservations.reserve({conversationId:a,revision:2,cwd:root,taskSelection:task,sandbox:'workspace-write'});
+ reservations.bindThread(r.id,'thread-a');reservations.bindTurn(r.id,'thread-a','turn-a');
+ reservations.settle(r.id,'thread-a','turn-a','failed');
+ let shown=0;
+ const accept=new TaskSessionLinks(policy,reservations,store,async()=>{shown++;return {decision:'accept-task-result'}});
+ await assert.rejects(accept.accept({conversationId:a,policyRevision:2,...task,reservationId:r.id,
+  threadId:'thread-a',turnId:'turn-a',evaluation:'claim all checks passed'}));
+ assert.equal(shown,0);assert.equal(store.status(root).tasks[0].governance.acceptance,null);
+});

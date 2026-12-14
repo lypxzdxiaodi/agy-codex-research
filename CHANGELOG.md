@@ -77,3 +77,5 @@
 - AGY-004: project exact running/uncertain checkpoints after durable reservation writes under the existing lock; preserve terminal evidence and exclusion on partial Store failures, with root and assembled SDK regression tests. CI pending.
 
 - AGY-004: staged exact local cancellation of a stranded admission intent with policy/reservation/Store CAS, distinct presenter decision and no fabricated completion or dependency acceptance. CI pending.
+
+- Verify orphan reconciliation CI 49296416081 (8/8); add exact settled local human task acceptance, dependency snapshot CAS, distinct local presenters and regression tests. Human attestation is not automatic validation; new CI pending.

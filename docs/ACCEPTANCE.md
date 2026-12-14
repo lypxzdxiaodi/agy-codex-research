@@ -159,3 +159,8 @@ P3 offline CI 49252395776 passed 8/8; real Windows/POSIX GUI and Antigravity smo
 - CI 49295044326 passed 8/8 for fresh read-only, governed live control/opt-out and witnessed-recovery SDK fixtures. Durable reservation-first running/uncertain task projection and Store failure injection added; hosted CI pending, not P4 acceptance. No automatic orphan repair or desktop/model evidence.
 
 - CI 49295726765 passed 8/8 for reservation-first running/uncertain checkpoints and Store failure injection. Added explicit local orphan-intent cancellation with locked absence/conflict checks and preserved cancellation evidence; hosted CI pending. No automatic retry, inferred terminal outcome, P4 acceptance or desktop/model evidence.
+
+
+## Exact settled human acceptance
+
+Orphan cancellation CI 49296416081 passed all eight jobs. Acceptance now requires exact observed conversation, task/revision/link, reservation/thread/turn, completed terminal evidence, persisted thread ownership, no conflicting active reservation, and current accepted dependencies. Display scope, checks, terminal evidence and proposed evaluation for explicit local human verification; recheck the exact task, workspace, dependencies and policy under read locks and Store transaction. Evaluation is user-confirmed text, not automated test results. No acceptance of failed or interrupted turns, or partial releases. Works after opt-out; does not start work or authorize release. The runtime ledger validates acceptance provenance and exact terminal identity. Tests cover denied, stale and cancelled confirmation, conflicting reservations, failed turns, and archived accepted dependency. Windows/Tk presenter paths added, real GUI untested. New CI pending. Legacy MCP removal and production UI remain open.

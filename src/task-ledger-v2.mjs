@@ -9,6 +9,17 @@ const validApproval = x => revisionRecord(x) && (x===null || !Object.hasOwn(x,'s
   (x.source==='local-confirmed-governance' && typeof x.conversationId==='string' &&
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(x.conversationId) && positive(x.linkCount)));
 // Optional fields on historical v2 ledgers are deliberately not fabricated.
+const validRuntimeAcceptance = (a,r,g) => revisionRecord(a) && a!==null &&
+  Object.keys(a).length===11 && a.source==='local-confirmed-runtime-acceptance' &&
+  a.revision===g.revision && a.conversationId===r.conversationId &&
+  Number.isSafeInteger(a.policyRevision) && a.policyRevision>=0 && a.linkCount===r.linkCount &&
+  a.reservationId===r.reservationId && a.threadId===r.terminal?.threadId &&
+  a.turnId===r.terminal?.turnId && r.terminal?.status==='completed' &&
+  scopeText(a.evaluation) && a.evaluation.length<=4000 &&
+  Array.isArray(a.dependencies) && a.dependencies.length===g.dependsOn.length &&
+  a.dependencies.every((d,i)=>object(d)&&Object.keys(d).length===3&&
+    d.id===g.dependsOn[i]&&positive(d.revision)&&d.acceptance!==null&&
+    revisionRecord(d.acceptance)&&d.acceptance.revision===d.revision);
 const scopeKeys = ['outOfScope','allowedOperations','stopConditions'];
 const scopeText = x => typeof x === 'string' && x.trim().length>0 && x.length<=20000;
 const validScope = x => object(x) && Object.keys(x).length===scopeKeys.length && scopeKeys.every(k=>scopeText(x[k]));
@@ -98,7 +109,9 @@ export function validateTaskLedger(s, root) {
         (c?.threadId!=null&&c.threadId!==r.terminal.threadId)||
         (c?.turnId!=null&&c.turnId!==r.terminal.turnId)||
         !['completed','failed','accepted','archived'].includes(t.status))fail();
-    }
+      const accepted=t.status==='accepted'||(t.status==='archived'&&g.archivedFrom==='accepted');
+      if(accepted ? !validRuntimeAcceptance(g.acceptance,r,g) : g.acceptance!==null)fail();
+    } else if(g.acceptance?.source==='local-confirmed-runtime-acceptance')fail();
     ids.set(t.id,t);
   }
   // Existing tasks can be referenced, not fabricated. Iterative graph walk

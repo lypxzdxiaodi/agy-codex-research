@@ -2,7 +2,7 @@
 // Policy -> Store lock ordering. No ownership transfer or task transition.
 import {isDeepStrictEqual} from 'node:util';
 import {workspaceFor,workspacesConflict} from './canonical-workspace.mjs';
-import {requireRevision} from './task-ledger-v2.mjs';
+import {requireRevision,requireDependencies} from './task-ledger-v2.mjs';
 
 const fail=()=>{throw Error('Task session association denied or unavailable');};
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -181,6 +181,62 @@ export class TaskSessionLinks {
       t.governance.runtime.orphanCancellation=orphanCancellation;
       this.store.event(t,'cancelled','Local orphan-intent reconciliation; no terminal or acceptance evidence');
       return {taskId,reservationId,status:t.status,orphanCancellation};
+    }));
+  }
+
+  // Terminal RPC evidence is not proof that acceptance checks passed. Only a
+  // separate explicit local evaluation may accept the exact settled task.
+  async accept(args,signal) {
+    if(!exact(args,['conversationId','policyRevision','taskId','taskRevision','linkCount','reservationId','threadId','turnId','evaluation'])||
+      typeof args.conversationId!=='string'||!uuid.test(args.conversationId)||
+      !revision(args.policyRevision)||!revision(args.taskId)||args.taskId===0||
+      !revision(args.taskRevision)||args.taskRevision===0||!revision(args.linkCount)||args.linkCount===0||
+      typeof args.reservationId!=='string'||!uuid.test(args.reservationId)||
+      !thread(args.threadId)||args.threadId===null||!thread(args.turnId)||args.turnId===null||
+      !text(args.evaluation))fail();
+    const {conversationId,policyRevision,taskId,taskRevision,linkCount,reservationId,threadId,turnId}=args;
+    const evaluation=args.evaluation.trim();
+    const locked=(write,action)=>this.policy.withReadLock(conversationId,p=>{
+      if(!p.observed||p.revision!==policyRevision||!p.cwd)fail();
+      const w=workspaceFor(p.cwd,p.cwd);
+      return this.reservations.withReadLock(rs=>{
+        if(rs.active.some(r=>r.id===reservationId||r.conversationId===p.id||workspacesConflict(r.workspace,w)))fail();
+        const owner=rs.owners.find(o=>o.conversationId===p.id&&o.threadId===threadId);
+        if(!owner||owner.workspace.root!==w.root||
+          !isDeepStrictEqual(workspaceFor(p.cwd,owner.workspace.cwd),owner.workspace))fail();
+        return this.store.transaction(w.root,s=>{
+          const t=this.store.task(s,taskId),g=t.governance,r=g.runtime;
+          if(s.root!==w.root||t.status!=='completed'||g.acceptance!==null||
+            !r||r.reservationId!==reservationId||r.conversationId!==p.id||
+            r.taskId!==taskId||r.taskRevision!==taskRevision||r.linkCount!==linkCount||
+            r.terminal?.status!=='completed'||r.terminal.threadId!==threadId||
+            r.terminal.turnId!==turnId||t.thread_id!==threadId)fail();
+          requireRevision(t,taskRevision);
+          requireDependencies(s,t);
+          const dependencies=g.dependsOn.map(id=>{
+            const d=this.store.task(s,id);
+            return {id,revision:d.governance.revision,acceptance:d.governance.acceptance};
+          });
+          return action(w,t,dependencies);
+        },write);
+      });
+    });
+    const before=locked(false,(workspace,task,dependencies)=>({workspace,task,dependencies}));
+    const prompt={kind:'governance-accept-task',conversationId,policyRevision,taskId,taskRevision,linkCount,
+      reservationId,threadId,turnId,workspace:before.workspace,goal:before.task.goal,scope:before.task.scope,
+      checks:before.task.checks,intake:before.task.governance.intake,dependencies:before.dependencies,
+      terminal:before.task.governance.runtime.terminal,evaluation,
+      notice:'A completed turn only proves terminal status, not successful checks. Personally verify the approved acceptance criteria, actual artifacts and checks; confirm the displayed evaluation is accurate and all required checks passed. If any check failed, is unrun or unknown, cancel this dialog. This is human attestation, not automated test or release evidence.'};
+    if(Buffer.byteLength(JSON.stringify(prompt))>32768)fail();
+    return this.#confirm(prompt,'accept-task-result',signal,()=>locked(true,(workspace,t,dependencies)=>{
+      if(!isDeepStrictEqual(workspace,before.workspace)||!isDeepStrictEqual(t,before.task)||
+        !isDeepStrictEqual(dependencies,before.dependencies))fail();
+      const acceptance={revision:taskRevision,at:new Date().toISOString(),
+        source:'local-confirmed-runtime-acceptance',conversationId,policyRevision,linkCount,
+        reservationId,threadId,turnId,evaluation,dependencies};
+      t.governance.acceptance=acceptance;
+      this.store.event(t,'accepted','Human-confirmed evaluation of exact settled runtime result');
+      return {taskId,status:t.status,acceptance};
     }));
   }
 }
