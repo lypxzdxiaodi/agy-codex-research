@@ -12,8 +12,10 @@ import { SessionPolicy } from './session-policy.mjs';
 import { WorkspaceReservations } from './workspace-reservations.mjs';
 import { Store } from './store.mjs';
 import { TaskSessionLinks } from './task-session-links.mjs';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 
-test('configured bridge and hook subprocess enforce native/hybrid and owned dispatch', {timeout: 45000}, async t => {
+test('configured bridge and hook subprocess enforce native/hybrid and owned dispatch', {timeout: 90000}, async t => {
   const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'agy-configured-')));
   const cwd = path.join(base, 'work'); fs.mkdirSync(cwd);
   const state = path.join(base, 'state'), root = process.cwd();
@@ -221,4 +223,89 @@ test('configured bridge and hook subprocess enforce native/hybrid and owned disp
   assert.equal(interrupted.governance.acceptance,null);
   const resumedOrdinary=ok(await dispatch({...args,prompt:'echo ordinary after interruption'}));
   assert.equal(resumedOrdinary.status,'completed');
+
+  // Joint workflow: an independently running actual panel SDK server and
+  // the configured bridge share durable state; no direct Store mutations
+  // or lifecycle calls are used in this part. Only local consent and the
+  // App Server are offline fixtures.
+  const panelScript = [
+    'import {readFileSync} from "node:fs";',
+    'import {StdioServerTransport} from "@modelcontextprotocol/sdk/server/stdio.js";',
+    'import {SessionPolicy} from "./research-governance/session-policy.mjs";',
+    'import {WorkspaceReservations} from "./research-governance/workspace-reservations.mjs";',
+    'import {Store} from "./research-governance/store.mjs";',
+    'import {createPanelServer} from "./research-governance/panel-mcp.mjs";',
+    'const policy=new SessionPolicy('+JSON.stringify(state)+');',
+    'const store=new Store('+JSON.stringify(taskHome)+');',
+    'const reservations=new WorkspaceReservations(policy,store);',
+    'const decisions={"governance-opt-in":"change-governance","governance-list":"view-tasks","governance-plan":"register-task","governance-detail":"view-task-detail","governance-link":"link-task","governance-approve-task":"approve-task-scope","governance-accept-task":"accept-task-result","governance-archive":"archive-task","panel-mode":"change-mode"};',
+    'const presenter=async p=>({decision:decisions[p.kind]??"cancel"});',
+    'const html=readFileSync("research-governance/panel.html","utf8");',
+    'await createPanelServer({policy,reservations,store,presenter,html}).connect(new StdioServerTransport());'
+  ].join('\n');
+  const panel=new Client({name:'joint-governance-fixture',version:'1'});
+  try {
+    await panel.connect(new StdioClientTransport({command:process.execPath,
+      args:['--input-type=module','-e',panelScript],cwd:root,stderr:'pipe'}));
+    const panelCall=(name,input)=>panel.callTool({name,arguments:input});
+    const pOk=async(name,input)=>{
+      const r=await panelCall(name,input);
+      assert.ok(!r.isError&&r.structuredContent,JSON.stringify(r));
+      return r.structuredContent;
+    };
+    const pDenied=async(name,input)=>assert.equal((await panelCall(name,input)).isError,true);
+    const pScope=id=>({conversationId:id,policyRevision:policy.read(id).revision});
+    await pOk('panel_set_governance',{...pScope(A),enabled:true});
+    await pOk('panel_set_governance',{...pScope(B),enabled:true});
+    const list=await pOk('panel_tasks',pScope(A));
+    const planned=await pOk('panel_plan_task',{...pScope(A),sequence:list.sequence,
+      lane:'main',mode:'write',dependsOn:[],...taskScope,goal:'Joint SDK handoff'});
+    const selection={taskId:planned.taskId,taskRevision:planned.taskRevision,linkCount:0};
+    const notes={checkpoint:'before execution',evidence:'no execution yet',remaining:'execute and inspect'};
+    await pOk('panel_link_task',{...pScope(A),...selection,threadId:tid,...notes});
+    const original={...selection,linkCount:1};
+    await pOk('panel_approve_task',{...pScope(A),...original});
+    await pDenied('panel_link_task',{...pScope(B),...original,threadId:tid,...notes});
+    await pOk('panel_link_task',{...pScope(B),...original,threadId:null,...notes,
+      checkpoint:'fresh thread after handoff'});
+    const handed={...selection,linkCount:2};
+    const foreignDetail=await pOk('panel_task_detail',{...pScope(A),...handed});
+    assert.equal(foreignDetail.association,'other');
+    assert.equal(foreignDetail.link,null);
+    assert.equal(foreignDetail.approvedForSelected,false);
+    await pDenied('panel_approve_task',{...pScope(A),...original});
+    denied(await dispatch({...governed,agy_task:original}));
+    const bInput={cwd,prompt:'joint handoff execution',sandbox:'workspace-write',wait_seconds:2,agy_task:handed};
+    const bDispatch=async input=>{
+      const receipt=issue(B,'codex_run',input,true);
+      assert.equal(receipt.decision,'allow');
+      return call('codex_run',receipt.overwrite.Arguments);
+    };
+    denied(await bDispatch(bInput));
+    await pOk('panel_approve_task',{...pScope(B),...handed});
+    const joint=ok(await bDispatch(bInput));
+    assert.equal(joint.status,'completed');
+    assert.notEqual(joint.thread_id,tid);
+    assert.ok(reservations.owned(B,joint.thread_id));
+    assert.ok(!reservations.owned(A,joint.thread_id));
+    const jointWire=JSON.parse(joint.latest_message);
+    assert.deepEqual(JSON.parse(jointWire.text.slice(jointWire.text.indexOf('\n')+1)).approvedScope,
+      {...handed,mode:'write',...taskScope,goal:'Joint SDK handoff',dependsOn:[]});
+    const settled=await pOk('panel_task_detail',{...pScope(B),...handed});
+    assert.equal(settled.status,'completed');
+    assert.deepEqual(settled.runtime.terminal,{threadId:joint.thread_id,turnId:joint.turn_id,status:'completed'});
+    const evaluation={...handed,reservationId:settled.runtime.reservationId,
+      threadId:joint.thread_id,turnId:joint.turn_id,evaluation:'Verified offline fixture result'};
+    await pDenied('panel_accept_task',{...pScope(A),...evaluation});
+    await pOk('panel_set_mode',{conversationId:B,revision:policy.read(B).revision,mode:'native'});
+    await pOk('panel_set_governance',{...pScope(B),enabled:false});
+    assert.equal(issue(B,'codex_run',bInput).decision,'deny');
+    assert.equal((await pOk('panel_accept_task',{...pScope(B),...evaluation})).status,'accepted');
+    assert.equal((await pOk('panel_archive_task',{...pScope(B),...handed,summary:'Fixture accepted'})).archivedFrom,'accepted');
+    const archived=store.status(cwd).tasks.find(t=>t.id===handed.taskId);
+    assert.equal(archived.status,'archived');
+    assert.equal(archived.governance.sessionLinks.length,2);
+    assert.equal(archived.governance.acceptance.source,'local-confirmed-runtime-acceptance');
+    assert.equal(reservations.read().active.length,0);
+  } finally { await panel.close(); }
 });
