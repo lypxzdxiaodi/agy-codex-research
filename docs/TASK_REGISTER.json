@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "activeTask": null,
+  "activeTask": "AGY-007",
   "tasks": [
     {
       "id": "AGY-001",
@@ -519,6 +519,51 @@
       "next": null,
       "remaining": [
         "User-side Windows/Antigravity smoke test before production use; actual desktop and inference unverified. Stop automated development at this exact candidate; resume only upon user feedback."
+      ]
+    },
+    {
+      "id": "AGY-007",
+      "kind": "implementation",
+      "milestone": "Preview.2",
+      "status": "active",
+      "dependsOn": [
+        "AGY-006"
+      ],
+      "scope": "Preview.2 Windows confirmation visibility, request deadlines, cancellation and diagnostics",
+      "evidence": [],
+      "next": "Run regression tests against baseline, implement bounded confirmation and cancellation, inspect CI and distinguish headless from desktop evidence.",
+      "remaining": [
+        "Real Windows Antigravity desktop verification remains pending; no paid inference."
+      ]
+    },
+    {
+      "id": "AGY-008",
+      "kind": "implementation",
+      "milestone": "Preview.2",
+      "status": "pending",
+      "dependsOn": [
+        "AGY-007"
+      ],
+      "scope": "Compact bilingual guided sidebar with explicit selection, revision-safe configuration and optional governance",
+      "evidence": [],
+      "next": "Implement and test UI after AGY-007 offline CI.",
+      "remaining": [
+        "Real Windows Antigravity desktop verification remains pending; no paid inference."
+      ]
+    },
+    {
+      "id": "AGY-009",
+      "kind": "release",
+      "milestone": "Preview.2",
+      "status": "pending",
+      "dependsOn": [
+        "AGY-008"
+      ],
+      "scope": "New versioned preview artifact and Windows manual desktop validation gate",
+      "evidence": [],
+      "next": "Build new candidate, verify package/upgrade/rollback CI and record user-side desktop checks; do not claim real host validation without evidence.",
+      "remaining": [
+        "Real Windows Antigravity desktop verification remains pending; no paid inference."
       ]
     }
   ]
