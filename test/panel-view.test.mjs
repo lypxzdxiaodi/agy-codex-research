@@ -10,7 +10,7 @@ import * as selection from '../src/panel-selection.mjs';
 import {CLIENT_MS} from '../src/interaction-budget.mjs';
 import {words} from '../src/panel-words.mjs';
 const html=fs.readFileSync(new URL('../src/panel-template.html',import.meta.url),'utf8');
-const script=fs.readFileSync(new URL('../src/panel-view.mjs',import.meta.url),'utf8').replace(/^import .*;\n/gm,'');
+const script=fs.readFileSync(new URL('../src/panel-view.mjs',import.meta.url),'utf8').replace(/\r\n/g,'\n').replace(/^import .*;\n/gm,'');
 class Option {
  constructor(text,value){this.textContent=text;this.value=value;}
 }

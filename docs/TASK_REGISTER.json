@@ -566,9 +566,15 @@
         {
           "result": "local",
           "scope": "137/137 local root tests including actual panel view with minimal mock DOM/host: no auto reads/selection, local filter, configuration receipt and A/B isolation, cancel/late response/pagehide/retry. Assembly succeeded. No real desktop or actual browser layout."
+        },
+        {
+          "commit": "d841f57b99702ecf644fa611d661e5d3344f6ce9",
+          "run": 50065308936,
+          "result": "partial-failure",
+          "scope": "Both actual SDK integration jobs and all three installed candidate jobs passed. Windows Node 20/22 failed the mock DOM test import stripping due to Git CRLF checkout. Normalize line endings in fixture, verify same test against explicit CRLF source locally (2/2) and root 137/137. No production logic changed."
         }
       ],
-      "next": "Verify exact hosted CI for guided UI and package; accept offline UI only on green, then review AGY-009 package evidence and desktop gate.",
+      "next": "Review exact CI of CRLF fixture correction, then activate final artifact and exact baseline upgrade regression.",
       "remaining": [
         "Real Windows Antigravity desktop verification remains pending; no paid inference."
       ]
