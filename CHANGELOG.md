@@ -130,3 +130,5 @@ Joint CI 49345145419 Ubuntu assembled integration reached successful handoff exe
 ## 0.3.0-preview.2 (development)
 - Register post-delivery Windows confirmation and guided panel regressions; preserve preview.1 and its evidence.
 - Visible WinForms launcher, native HWND and screen check, 35 s independent prompt deadline, request-scoped cancellation, 50 s panel service / 55 s client deadline, redacted phase diagnostics; no scope or authorization relaxation.
+
+- Preview.2: guided bilingual sidebar, local conversation filtering, exact receipt-based selection retention, invalidated execution snapshots, collapsed optional governance and no-inference Windows upgrade/rollback smoke guide.

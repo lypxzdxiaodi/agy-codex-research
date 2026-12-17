@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "activeTask": "AGY-007",
+  "activeTask": "AGY-008",
   "tasks": [
     {
       "id": "AGY-001",
@@ -525,7 +525,7 @@
       "id": "AGY-007",
       "kind": "implementation",
       "milestone": "Preview.2",
-      "status": "awaiting-ci",
+      "status": "accepted",
       "dependsOn": [
         "AGY-006"
       ],
@@ -540,9 +540,15 @@
           "run": 50064101988,
           "result": "partial-failure",
           "scope": "Six root matrix, preview-package and three preview-install jobs passed. Linux/macOS integration reached real SDK panel test; old headless test expected absent structuredContent, but new sanitized diagnostic is expected. Updated strict assertion to require diagnostic only, and added SDK pending/busy/cancel/late affirmative/retry regression. Await exact CI."
+        },
+        {
+          "commit": "40ee279a74c27e9ef674009141a9506faf4954de",
+          "run": 50064836195,
+          "result": "success",
+          "scope": "All 12 jobs green: six Node 20/22 OS matrix, two actual SDK bridge/panel integration (explicit cancellation of held presenter and late affirmative rejection), versioned deterministic build, three OS exact extracted install/update/rollback/uninstall. Offline gate only; interactive Windows remains pending."
         }
       ],
-      "next": "Verify corrected headless refusal and SDK cancellation integration on new exact CI; then accept offline gate and advance sidebar. Windows desktop remains pending.",
+      "next": null,
       "remaining": [
         "Real Windows Antigravity desktop verification remains pending; no paid inference."
       ]
@@ -551,13 +557,18 @@
       "id": "AGY-008",
       "kind": "implementation",
       "milestone": "Preview.2",
-      "status": "pending",
+      "status": "awaiting-ci",
       "dependsOn": [
         "AGY-007"
       ],
       "scope": "Compact bilingual guided sidebar with explicit selection, revision-safe configuration and optional governance",
-      "evidence": [],
-      "next": "Implement and test UI after AGY-007 offline CI.",
+      "evidence": [
+        {
+          "result": "local",
+          "scope": "137/137 local root tests including actual panel view with minimal mock DOM/host: no auto reads/selection, local filter, configuration receipt and A/B isolation, cancel/late response/pagehide/retry. Assembly succeeded. No real desktop or actual browser layout."
+        }
+      ],
+      "next": "Verify exact hosted CI for guided UI and package; accept offline UI only on green, then review AGY-009 package evidence and desktop gate.",
       "remaining": [
         "Real Windows Antigravity desktop verification remains pending; no paid inference."
       ]

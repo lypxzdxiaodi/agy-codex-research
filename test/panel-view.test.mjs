@@ -1,0 +1,88 @@
+// Execute the actual panel module with a minimal deterministic DOM and mock MCP
+// host. This tests event wiring, not browser rendering or Antigravity.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import {webcrypto,randomUUID} from 'node:crypto';
+import {PanelClientRequest} from '../src/panel-client-request.mjs';
+import * as selection from '../src/panel-selection.mjs';
+import {CLIENT_MS} from '../src/interaction-budget.mjs';
+import {words} from '../src/panel-words.mjs';
+const html=fs.readFileSync(new URL('../src/panel-template.html',import.meta.url),'utf8');
+const script=fs.readFileSync(new URL('../src/panel-view.mjs',import.meta.url),'utf8').replace(/^import .*;\n/gm,'');
+class Option {
+ constructor(text,value){this.textContent=text;this.value=value;}
+}
+class Node {
+ constructor(){this.value='';this.textContent='';this.children=[];this.listeners={};this.attributes={};this.disabled=false;}
+ addEventListener(name,cb){this.listeners[name]=cb;}
+ replaceChildren(...ch){this.children=ch;}
+ append(ch){this.children.push(ch);}
+ setAttribute(name,value){this.attributes[name]=value;}
+ async fire(name){if(name==='click'&&this.disabled)return;return this.listeners[name]?.();}
+}
+const a={conversationId:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',cwd:'fixture-a',mode:'native',revision:0,governanceEnabled:false,modelPreference:null,ownedThreadIds:['thread-a'],reservation:null};
+const b={...a,conversationId:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',cwd:'fixture-b'};
+const tick=()=>new Promise(r=>setImmediate(r));
+async function fixture(){
+ const elements=Object.fromEntries([...html.matchAll(/id="([^"]+)"/g)].map(x=>[x[1],new Node()]));
+ const calls=[],events={},windowEvents={};let host, responder;
+ const document={documentElement:{},getElementById:id=>elements[id],querySelectorAll:()=>[],visibilityState:'visible',addEventListener:(n,cb)=>events[n]=cb};
+ class App {
+  constructor(){host=this}
+  getHostContext(){return {locale:'zh-CN'}}
+  async connect(){}
+  callServerTool({name,arguments:args},opts){calls.push({name,args});return responder(name,args,opts);}
+ }
+ const states=[structuredClone(a),structuredClone(b)];
+ responder=async(name,args)=>{
+  if(name==='panel_list')return {structuredContent:{selection:null,conversations:structuredClone(states)}};
+  if(name==='panel_models')return {structuredContent:{models:[{name:'Fixture',model:'fixture',efforts:['low']}]}}
+  const state=states.find(s=>s.conversationId===args.conversationId);
+  if(name==='panel_set_model'){state.modelPreference={model:args.model,effort:args.effort};state.revision++}
+  if(name==='panel_set_mode'){state.mode=args.mode;state.revision++}
+  return {structuredContent:structuredClone(state)};
+ };
+ vm.runInNewContext(script,{...selection,words,CLIENT_MS,PanelClientRequest,App,Option,document,window:{addEventListener:(n,cb)=>windowEvents[n]=cb},navigator:{language:'en'},performance,setTimeout,clearTimeout,setInterval,clearInterval,crypto:webcrypto,console});
+ await tick();
+ return {elements,calls,states,events,windowEvents,host,setResponder:r=>{responder=r}};
+}
+test('actual panel wiring: connect without sensitive requests; choose A, configure, preserve selection and native B',async()=>{
+ const {elements:e,calls,states}=await fixture();
+ assert.equal(calls.length,0);
+ assert.equal(e.models.disabled,true);
+ assert.match(e.connection.textContent,/已连接/);
+ await e.refresh.fire('click');
+ assert.equal(e.sessions.value,'');assert.equal(e.sessions.children.length,3);
+ assert.equal(e.hybrid.disabled,true);
+ e['session-filter'].value='fixture-a';await e['session-filter'].fire('input');
+ assert.equal(e.sessions.children.length,2);assert.equal(e.sessions.value,'');
+ e.sessions.value=a.conversationId;await e.sessions.fire('change');
+ await e.models.fire('click');
+ assert.equal(e.model.value,'');assert.equal(e.effort.value,'');
+ e.model.value='fixture';await e.model.fire('change');e.effort.value='low';await e.effort.fire('change');
+ await e['save-model'].fire('click');
+ assert.equal(e.sessions.value,a.conversationId);assert.equal(e.model.value,'fixture');assert.equal(e.effort.value,'low');
+ assert.equal(e['owned-thread'].disabled,true);assert.match(e['runtime-summary'].textContent,/待刷新/);
+ await e.hybrid.fire('click');assert.equal(states[0].mode,'hybrid');assert.equal(states[1].mode,'native');assert.equal(e.sessions.value,a.conversationId);
+ await e.native.fire('click');assert.equal(states[0].mode,'native');
+ assert.equal(calls.filter(x=>x.name==='panel_list').length,1);
+});
+test('actual panel wiring: pending feedback, duplicates, explicit cancel, late reply, pagehide and retry',async()=>{
+ const {elements:e,calls,windowEvents,setResponder}=await fixture();
+ let resolve;
+ setResponder((name,args)=>name==='panel_list'?new Promise(r=>resolve=r):Promise.resolve({structuredContent:{requestId:args.requestId,stage:'not_pending'}}));
+ const pending=e.refresh.fire('click');await tick();
+ assert.equal(e['cancel-request'].hidden,false);assert.match(e.notice.textContent,/等待本机确认/);
+ await e.refresh.fire('click');assert.equal(calls.filter(x=>x.name==='panel_list').length,1);
+ await e['cancel-request'].fire('click');await pending;
+ assert.equal(e.refresh.disabled,false);assert.equal(e['cancel-request'].hidden,true);
+ resolve({structuredContent:{selection:null,conversations:[a]}});
+ await tick();assert.equal(e.sessions.value,'');assert.equal(e.sessions.children.length,1);
+ const pending2=e.refresh.fire('click');await tick();windowEvents.pagehide();await pending2;
+ assert.equal(e.refresh.disabled,false);
+ setResponder(async()=>({structuredContent:{selection:null,conversations:[a]}}));
+ await e.refresh.fire('click');assert.equal(e.sessions.children.length,2);assert.equal(e.sessions.value,'');
+ assert.equal(calls.filter(x=>x.name==='panel_cancel_request').length,2);
+});

@@ -1,7 +1,9 @@
 import { App } from '@modelcontextprotocol/ext-apps';
 import { PanelClientRequest } from './panel-client-request.mjs';
-import { CLIENT_MS, InteractionError } from './interaction-budget.mjs';
-const app = new App({ name: 'AGY Research Control', version: '0.2.0' });
+import { validSessions, filteredSessions, validCatalog, applySelectedMutation } from './panel-selection.mjs';
+import { words } from './panel-words.mjs';
+import { CLIENT_MS } from './interaction-budget.mjs';
+const app = new App({ name: 'AGY Research Control', version: '0.3.0-preview.2' });
 const el = id => document.getElementById(id);
 const refresh = el('refresh'), select = el('sessions'), native = el('native'), hybrid = el('hybrid'), notice = el('notice'), details = el('details');
 const models = el('models'), catalog = el('catalog');
@@ -19,12 +21,44 @@ const reviseInputs=reviseFields.map(k=>el('revise-'+k)),reviseButton=el('revise-
 const archiveSummary=el('archive-summary'),archiveButton=el('archive-task');
 const planInputs = ['lane','mode','deps',...taskFields].map(k=>el('task-'+k));
 let connected = false, busy = false, sessions = [], options = [], taskSnapshot = null;
+let failedConnection=false, manuallyLocalized=false, zh=false;
+const tr=(en,cn=words[en])=>zh&&cn?cn:en;
+let lastNotice='Connecting to Antigravity…';
+const say=text=>{lastNotice=text;notice.textContent=tr(text)};
+const filter=el('session-filter');
+function localize(){
+  document.documentElement.lang=zh?'zh-CN':'en';
+  for(const node of staticTexts)node.textContent=tr(node.originalText);
+  say(lastNotice);
+  const current=select.value, currentModel=model.value, currentEffort=effort.value;
+  fillSessionOptions(current);fillModels(currentModel,currentEffort);render();
+}
+const staticTexts=[];
+for(const node of document.querySelectorAll('h2, summary, label, button, p, #task-mode option')){
+  if(node.id&&['notice','step','details','request-clock','current-config','readiness','runtime-summary'].includes(node.id))continue;
+  if(node.children.length===0){node.originalText=node.textContent;staticTexts.push(node);}
+}
+function hostLocale(){
+  if(manuallyLocalized)return;
+  const locale=app.getHostContext?.()?.locale??navigator.language;
+  zh=typeof locale==='string'&&locale.toLowerCase().startsWith('zh');localize();
+}
+el('language').addEventListener('click',()=>{manuallyLocalized=true;zh=!zh;localize();});
+
 const chosenModel = () => options.find(m => m.model === model.value);
 const chosen = () => sessions.find(s => s.conversationId === select.value);
 function render() {
   const s = chosen();
   refresh.disabled = !connected || busy;
-  models.disabled = !connected || busy;
+  models.disabled = !connected || busy || !s;
+  filter.disabled=!connected||busy||!sessions.length;
+  el('connection').textContent=connected?tr('Connected','已连接'):failedConnection?tr('Not connected — reopen the panel','未连接 — 请重新打开侧栏'):tr('Connecting to Antigravity…');
+  const matches=s?.modelPreference&&options.some(m=>m.model===s.modelPreference.model&&m.efforts.includes(s.modelPreference.effort));
+  el('step').textContent=!s?tr('1 · Select conversation','1 · 选择会话'):s.mode==='hybrid'&&(!s.modelPreference||(options.length&&!matches))?tr('2 · Configure collaboration','2 · 配置协作'):tr('3 · Ready','3 · 已就绪');
+  native.setAttribute('aria-pressed',String(s?.mode==='native'));hybrid.setAttribute('aria-pressed',String(s?.mode==='hybrid'));
+  el('current-config').textContent=s?tr(s.mode==='native'?'Native Gemini':'Gemini + Codex',s.mode==='native'?'原生 Gemini':'Gemini + Codex')+' · '+(s.modelPreference?s.modelPreference.model+' / '+s.modelPreference.effort:tr('Codex profile not set','尚未配置 Codex')):tr('Choose a conversation first','请先选择会话');
+  el('readiness').textContent=!s?tr('No conversation selected.'):s.mode==='native'?tr('Ready for native Gemini.','原生 Gemini 已就绪。'):!s.modelPreference?tr('New Codex work blocked: save an exact model and effort.','禁止新 Codex 任务：请保存模型及推理强度。'):!options.length?tr('Saved profile; bridge revalidates before dispatch.','已有配置；桥接层派发前会再次校验。'):matches?tr('Hybrid configured; dispatch still requires current authorization.','协作已配置；派发仍须当前授权。'):tr('Saved profile not in this catalog; select a valid pair.','当前目录不包含已保存配置；请选择有效组合。');
+  el('runtime-summary').textContent=!s?tr('Select a conversation to inspect status.','选择会话以查看状态。'):s.snapshotStale?tr('Ownership, reservation and task data require refresh and explicit selection.','线程归属、占用和任务数据待刷新，请重新选择。'):tr('Owned threads: ','所属线程：')+s.ownedThreadIds.length+' · '+tr('Reservation: ','占用：')+(s.reservation?.state??tr('none','无'));
   select.disabled = !connected || busy || !sessions.length;
   const m = chosenModel();
   thread.disabled = !connected || busy || !s || !s.ownedThreadIds.length;
@@ -36,8 +70,8 @@ function render() {
   hybrid.disabled = !connected || busy || !s || s.mode === 'hybrid';
   governanceOn.disabled = !connected || busy || !s || !s.cwd || s.governanceEnabled !== false;
   governanceOff.disabled = !connected || busy || !s || s.governanceEnabled !== true;
-  listTasks.disabled = !connected || busy || !s || !s.cwd;
-  const canPlan = connected && !busy && s?.governanceEnabled === true && taskSnapshot?.conversationId === s.conversationId && taskSnapshot?.policyRevision === s.revision;
+  listTasks.disabled = !connected || busy || !s || !s.cwd || s.snapshotStale === true;
+  const canPlan = connected && !busy && !s?.snapshotStale && s?.governanceEnabled === true && taskSnapshot?.conversationId === s.conversationId && taskSnapshot?.policyRevision === s.revision;
   for(const input of planInputs) input.disabled = !canPlan;
   planTask.disabled = !canPlan;
   const selected=selectedTask();
@@ -58,43 +92,61 @@ function render() {
   const canArchive=current&&['accepted','failed','cancelled'].includes(taskDetail.status)&&taskDetail.association==='selected'&&taskDetail.link?.taskRevision===taskDetail.taskRevision;
   archiveSummary.disabled=!canArchive;archiveButton.disabled=!canArchive;
   details.textContent = s ? [
-    'Conversation: ' + s.conversationId, 'Workspace: ' + (s.cwd ?? '(none)'),
-    'Mode: ' + s.mode, 'Revision: ' + s.revision,
-    'Task governance: ' + (s.governanceEnabled === true ? 'enabled' : 'disabled'),
-    'Codex profile: ' + (s.modelPreference ? s.modelPreference.model + ' / ' + s.modelPreference.effort : '(unset — new Codex work is blocked)'),
-    'Owned threads: ' + (s.ownedThreadIds.join(', ') || '(none)'),
-    'Reservation: ' + (s.reservation?.state ?? 'none')
-  ].join('\n') : 'No conversation selected.';
+    tr('Conversation: ','会话：') + s.conversationId, tr('Workspace: ','工作区：') + (s.cwd ?? tr('(none)','（无）')),
+    tr('Mode: ','模式：') + s.mode, tr('Revision: ','版本：') + s.revision,
+    tr('Task governance: ','任务治理：') + (s.governanceEnabled === true ? tr('enabled','已启用') : tr('disabled','未启用')),
+    tr('Codex profile: ','Codex 配置：') + (s.modelPreference ? s.modelPreference.model + ' / ' + s.modelPreference.effort : '(unset — new Codex work is blocked)'),
+    s.snapshotStale ? tr('Ownership and reservation: refresh required','归属与占用：待刷新') : tr('Owned threads: ','所属线程：') + (s.ownedThreadIds.join(', ') || tr('(none)','（无）')) + '\n' + tr('Reservation: ','占用：') + (s.reservation?.state ?? tr('none','无'))
+  ].join('\n') : tr('No conversation selected.');
+}
+function fillSessionOptions(preserve='') {
+  select.replaceChildren(new Option(tr('Choose a conversation'), ''));
+  // Always keep the explicitly selected item visible until user changes it.
+  const visible=filteredSessions(sessions,filter.value);
+  if(preserve&&!visible.some(s=>s.conversationId===preserve)){
+    const previous=sessions.find(s=>s.conversationId===preserve);if(previous)visible.unshift(previous);
+  }
+  for(const s of visible){
+    const workspace=s.cwd??tr('(no workspace)','（无工作区）');
+    select.append(new Option(workspace+' | '+s.conversationId.slice(0,8)+' | '+s.mode,s.conversationId));
+  }
+  select.value=visible.some(s=>s.conversationId===preserve)?preserve:'';
 }
 function fill() {
-  select.replaceChildren(new Option('Choose a conversation', ''));
-  for (const s of sessions) select.append(new Option(s.conversationId + ' | ' + (s.cwd ?? '(no workspace)') + ' | ' + s.mode, s.conversationId));
-  select.value = ''; clearTasks(); fillThreads(); fillModels(); render();
+  filter.value=''; fillSessionOptions();clearTasks(); fillThreads(); fillModels(); render();
 }
+filter.addEventListener('input',()=>{fillSessionOptions(select.value);render();});
 function fillThreads() {
-  thread.replaceChildren(new Option('Choose a thread', ''));
+  thread.replaceChildren(new Option(tr('Choose a thread'), ''));
   for (const id of chosen()?.ownedThreadIds ?? []) thread.append(new Option(id, id));
   thread.value = ''; threadStatus.textContent = ''; render();
 }
-function fillEfforts() {
-  effort.replaceChildren(new Option('Choose an effort', ''));
+function fillEfforts(preserve='') {
+  effort.replaceChildren(new Option(tr('Choose an effort'), ''));
   for (const e of chosenModel()?.efforts ?? []) effort.append(new Option(e, e));
-  effort.value = ''; render();
+  effort.value = typeof preserve==='string'&&chosenModel()?.efforts.includes(preserve)?preserve:''; render();
 }
-function fillModels() {
-  model.replaceChildren(new Option('Choose a model', ''));
+function fillModels(preserve=chosen()?.modelPreference?.model,preserveEffort=chosen()?.modelPreference?.effort) {
+  model.replaceChildren(new Option(tr('Choose a model'), ''));
   for (const m of options) if (m.efforts.length) model.append(new Option(m.name + ' (' + m.model + ')', m.model));
-  model.value = ''; fillEfforts();
+  model.value = options.some(m=>m.model===preserve&&m.efforts.length)?preserve:''; fillEfforts(preserveEffort);
+}
+function retainConfiguration(before,response,kind,value){
+  if(chosen()!==before)throw Error('Selection changed');
+  const updated=applySelectedMutation(before,response,kind,value);
+  sessions=sessions.map(s=>s===before?updated:s);
+  const selectedModel=model.value,selectedEffort=effort.value;
+  fillSessionOptions(updated.conversationId);clearTasks();fillThreads();fillModels(selectedModel,selectedEffort);render();
 }
 function clearTaskDetail(){
   taskDetail=null;taskBrief.textContent='';
-  linkThread.replaceChildren(new Option('Choose explicitly',''));
+  linkThread.replaceChildren(new Option(tr('Choose explicitly'),''));
   for(const k of linkFields)el('link-'+k).value='';
   for(const input of reviseInputs)input.value='';
   evaluation.value='';archiveSummary.value='';
 }
 function clearTasks() {
-  clearTaskDetail();taskChoice.replaceChildren(new Option('Choose a task',''));
+  clearTaskDetail();taskChoice.replaceChildren(new Option(tr('Choose a task'),''));
   taskSnapshot = null; taskList.textContent = '';
   for(const input of planInputs) input.value = '';
 }
@@ -120,7 +172,7 @@ const errorMessages={
   unavailable:'Connection or host request unavailable. Reopen the panel and retry.'
 };
 const clientRequest=new PanelClientRequest((name,args,opts)=>app.callServerTool({name,arguments:args},opts),{
-  onStage:stage=>{notice.textContent=stageMessages[stage]}
+  onStage:stage=>{say(stageMessages[stage])}
 });
 async function request(name,args){return clientRequest.run(name,args)}
 cancelRequest.addEventListener('click',()=>clientRequest.cancel());
@@ -133,36 +185,36 @@ window.addEventListener('pagehide',closePanel);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')closePanel()});
 async function act(fn) {
   if (!connected || busy) return;
-  busy = true; notice.textContent = stageMessages.sent; render();
+  busy = true; say(stageMessages.sent); render();
   cancelRequest.hidden=false;cancelRequest.disabled=false;requestClock.hidden=false;
   const started=performance.now();
-  const tick=()=>{requestClock.textContent='Request deadline: '+Math.max(0,Math.ceil((CLIENT_MS-(performance.now()-started))/1000))+' s'};
+  const tick=()=>{requestClock.textContent=tr('Request deadline: ','请求剩余时间：')+Math.max(0,Math.ceil((CLIENT_MS-(performance.now()-started))/1000))+' s'};
   tick();const timer=setInterval(tick,250);
   try { await fn(); }
   catch(error) {
     clearSnapshots();
-    notice.textContent=errorMessages[error?.category]??errorMessages.invalid_response;
+    say(errorMessages[error?.category]??errorMessages.invalid_response);
   }
   finally { clearInterval(timer);cancelRequest.hidden=true;cancelRequest.disabled=true;requestClock.hidden=true;busy = false; render(); }
 }
 refresh.addEventListener('click', () => act(async () => {
   const data = await request('panel_list', {});
-  if (!Array.isArray(data.conversations) || data.selection !== null) throw Error('Unexpected response');
+  if (!validSessions(data)) throw Error('Unexpected response');
   sessions = data.conversations; options = []; catalog.textContent = ''; fill();
-  notice.textContent = sessions.length ? 'Choose the exact conversation. Nothing has been changed.' : 'No observed conversations. Use the conversation once so the host hook can observe it.';
+  say(sessions.length ? 'Choose the exact conversation. Nothing has been changed.' : 'No observed conversations. Use the conversation once so the host hook can observe it.');
 }));
 models.addEventListener('click', () => act(async () => {
   options = []; catalog.textContent = ''; fillModels();
   const data = await request('panel_models', {});
-  if (!Array.isArray(data.models)) throw Error('Unexpected catalog');
+  if (!validCatalog(data.models)) throw Error('Unexpected catalog');
   catalog.textContent = data.models.map(m => m.name + ' (' + m.model + ') | efforts: ' +
     (m.efforts.join(', ') || '(none listed)') + ' | suggested: ' + (m.defaultEffort ?? '(none)')).join('\n') || 'No visible models returned.';
   options = data.models; fillModels();
-  notice.textContent = 'Catalog loaded. Explicitly select a model and effort, then save with local confirmation. Nothing has changed.';
+  say('Catalog loaded. Explicitly select a model and effort, then save with local confirmation. Nothing has changed.');
 }));
 select.addEventListener('change', () => { clearTasks(); fillThreads(); fillModels(); });
 listTasks.addEventListener('click', () => {
-  const s=chosen(); if(!s) return;
+  const s=chosen(); if(!s||s.snapshotStale) return;
   return act(async()=>{
     clearTasks();
     const data=await request('panel_tasks',{conversationId:s.conversationId,policyRevision:s.revision});
@@ -170,7 +222,7 @@ listTasks.addEventListener('click', () => {
     taskSnapshot=data;
     for(const t of data.tasks)taskChoice.append(new Option('#'+t.taskId+' r'+t.taskRevision+' | '+t.status+' | '+t.goal,String(t.taskId)));
     taskList.textContent=data.tasks.map(t=>'#'+t.taskId+' r'+t.taskRevision+' | '+t.status+' | '+t.mode+' | '+t.lane+' | deps: '+(t.dependsOn.join(', ')||'none')+' | link '+t.linkCount+' ('+t.association+') | '+t.goal).join('\n')||'No registered tasks.';
-    notice.textContent='Task summaries loaded. Registration is planning only.';
+    say('Task summaries loaded. Registration is planning only.');
   });
 });
 taskChoice.addEventListener('change',()=>{clearTaskDetail();render();});
@@ -193,9 +245,9 @@ detailButton.addEventListener('click',()=>{
     }
     el('revise-deps').value=d.dependsOn.join(', ');
     for(const k of taskFields)el('revise-'+k).value=d[k]??d.intake?.[k]??'';
-    linkThread.append(new Option('Fresh thread (no existing binding)','fresh'));
+    linkThread.append(new Option(tr('Fresh thread (no existing binding)'),'fresh'));
     if(d.mode==='write')for(const id of chosen()?.ownedThreadIds??[])linkThread.append(new Option(id,'owned:'+id));
-    notice.textContent='Current task detail loaded. No task has been approved or started.';
+    say('Current task detail loaded. No task has been approved or started.');
   });
 });
 linkButton.addEventListener('click',()=>{
@@ -204,12 +256,12 @@ linkButton.addEventListener('click',()=>{
   const value=linkThread.value,threadId=value==='fresh'?null:value.startsWith('owned:')?value.slice(6):undefined;
   const notes=Object.fromEntries(linkFields.map(k=>[k,el('link-'+k).value.trim()]));
   if(threadId===undefined||(threadId!==null&&(!s.ownedThreadIds.includes(threadId)||d.mode!=='write'))||linkFields.some(k=>!notes[k])){
-    notice.textContent='Choose a thread explicitly and complete all handoff notes.';return;
+    say('Choose a thread explicitly and complete all handoff notes.');return;
   }
   return act(async()=>{
     const result=await request('panel_link_task',{...args,threadId,...notes});
     if(result.taskId!==args.taskId||result.linkCount!==args.linkCount+1||result.link?.conversationId!==args.conversationId||result.link?.taskRevision!==args.taskRevision)throw Error('Unexpected association');
-    clearTasks();notice.textContent='Association saved. Fresh approval required. Reload task summaries.';
+    clearTasks();say('Association saved. Fresh approval required. Reload task summaries.');
   });
 });
 approveButton.addEventListener('click',()=>{
@@ -218,7 +270,7 @@ approveButton.addEventListener('click',()=>{
   return act(async()=>{
     const result=await request('panel_approve_task',args);
     if(result.taskId!==args.taskId||result.approval?.source!=='local-confirmed-governance'||result.approval.conversationId!==args.conversationId||result.approval.revision!==args.taskRevision||result.approval.linkCount!==args.linkCount)throw Error('Unexpected approval');
-    clearTasks();notice.textContent='Exact task scope approved. No task was started. Reload task summaries.';
+    clearTasks();say('Exact task scope approved. No task was started. Reload task summaries.');
   });
 });
 reviseButton.addEventListener('click',()=>{
@@ -227,23 +279,23 @@ reviseButton.addEventListener('click',()=>{
   const raw=el('revise-deps').value.trim(),parts=raw?raw.split(',').map(x=>x.trim()):[],dependsOn=parts.map(Number);
   const fields=[...taskFields,'reason'],brief=Object.fromEntries(fields.map(k=>[k,el('revise-'+k).value.trim()]));
   if(parts.some((x,i)=>!/^\d+$/.test(x)||!Number.isSafeInteger(dependsOn[i])||dependsOn[i]<=0)||fields.some(k=>!brief[k])){
-    notice.textContent='Complete the revised scope and use positive integer prerequisite IDs.';return;
+    say('Complete the revised scope and use positive integer prerequisite IDs.');return;
   }
   return act(async()=>{
     const result=await request('panel_revise_task',{...args,dependsOn,...brief});
     if(result.taskId!==args.taskId||result.taskRevision!==args.taskRevision+1||result.linkCount!==args.linkCount||result.status!=='planned')throw Error('Unexpected revision');
-    clearTasks();notice.textContent='Scope revised. Prior approval is invalid. Reload summaries, associate and approve the new revision.';
+    clearTasks();say('Scope revised. Prior approval is invalid. Reload summaries, associate and approve the new revision.');
   });
 });
 acceptButton.addEventListener('click',()=>{
   const args=taskSelection(),d=taskDetail,r=d?.runtime;
   if(!args||!d||Object.keys(args).some(k=>d[k]!==args[k])||d.status!=='completed'||r?.terminal?.status!=='completed')return;
   const reviewed=evaluation.value.trim();
-  if(!reviewed){notice.textContent='Enter your own evaluation of all required checks.';return;}
+  if(!reviewed){say('Enter your own evaluation of all required checks.');return;}
   return act(async()=>{
     const result=await request('panel_accept_task',{...args,reservationId:r.reservationId,threadId:r.terminal.threadId,turnId:r.terminal.turnId,evaluation:reviewed});
     if(result.taskId!==args.taskId||result.taskRevision!==args.taskRevision||result.reservationId!==r.reservationId||result.status!=='accepted')throw Error('Unexpected acceptance');
-    clearTasks();notice.textContent='Human evaluation recorded. Reload task summaries.';
+    clearTasks();say('Human evaluation recorded. Reload task summaries.');
   });
 });
 orphanButton.addEventListener('click',()=>{
@@ -252,18 +304,18 @@ orphanButton.addEventListener('click',()=>{
   return act(async()=>{
     const result=await request('panel_cancel_orphan',{...args,reservationId:r.reservationId});
     if(result.taskId!==args.taskId||result.reservationId!==r.reservationId||result.status!=='cancelled')throw Error('Unexpected reconciliation');
-    clearTasks();notice.textContent='Orphan intent cancelled. No terminal result or acceptance inferred. Reload summaries.';
+    clearTasks();say('Orphan intent cancelled. No terminal result or acceptance inferred. Reload summaries.');
   });
 });
 archiveButton.addEventListener('click',()=>{
   const args=taskSelection(),d=taskDetail;
   if(!args||!d||Object.keys(args).some(k=>d[k]!==args[k])||d.association!=='selected'||!['accepted','failed','cancelled'].includes(d.status))return;
   const summary=archiveSummary.value.trim();
-  if(!summary){notice.textContent='Enter an archive summary.';return;}
+  if(!summary){say('Enter an archive summary.');return;}
   return act(async()=>{
     const result=await request('panel_archive_task',{...args,summary});
     if(result.taskId!==args.taskId||result.taskRevision!==args.taskRevision||result.linkCount!==args.linkCount||result.archivedFrom!==d.status||result.status!=='archived')throw Error('Unexpected archive result');
-    clearTasks();notice.textContent='Existing outcome archived. No host conversation was changed. Reload summaries.';
+    clearTasks();say('Existing outcome archived. No host conversation was changed. Reload summaries.');
   });
 });
 planTask.addEventListener('click',()=>{
@@ -276,12 +328,12 @@ planTask.addEventListener('click',()=>{
   if(!/^[a-zA-Z0-9_-]{1,64}$/.test(lane)||!['write','review'].includes(mode)||
      parts.some((x,i)=>!/^\d+$/.test(x)||!Number.isSafeInteger(dependsOn[i])||dependsOn[i]<=0)||
      !taskFields.every(k=>brief[k])){
-    notice.textContent='Complete every field and use positive integer prerequisite IDs.';return;
+    say('Complete every field and use positive integer prerequisite IDs.');return;
   }
   return act(async()=>{
     const data=await request('panel_plan_task',{conversationId:s.conversationId,policyRevision:s.revision,sequence:snapshot.sequence,lane,mode,dependsOn,...brief});
     if(data.conversationId!==s.conversationId||data.status!=='planned'||data.linkCount!==0)throw Error('Unexpected plan result');
-    clearTasks();notice.textContent='Registered planned task #'+data.taskId+'. Not approved or started. Reload task summaries.';
+    clearTasks();notice.textContent=tr('Registered planned task #','已登记计划任务 #')+data.taskId+tr('. Not approved or started. Reload task summaries.','。未批准或启动。请刷新摘要。');
   });
 });
 thread.addEventListener('change', () => { threadStatus.textContent = ''; render(); });
@@ -299,10 +351,10 @@ readStatus.addEventListener('click', () => {
       'Observed terminal result: ' + (result.observedTerminalStatus ?? '(not established)'),
       'No work was resumed or released.'
     ].join('\n');
-    notice.textContent = 'Stored status inspected. Refresh the list for a new reservation snapshot.';
+    say('Stored status inspected. Refresh the list for a new reservation snapshot.');
   });
 });
-model.addEventListener('change', fillEfforts);
+model.addEventListener('change',()=>fillEfforts());
 effort.addEventListener('change', render);
 save.addEventListener('click', () => {
   const s = chosen(), m = chosenModel(), e = effort.value;
@@ -310,10 +362,8 @@ save.addEventListener('click', () => {
   const args = { conversationId: s.conversationId, revision: s.revision, model: m.model, effort: e };
   return act(async () => {
     const changed = await request('panel_set_model', args);
-    if (changed.conversationId !== args.conversationId || changed.modelPreference?.model !== args.model ||
-        changed.modelPreference?.effort !== args.effort) throw Error('Unexpected response');
-    clearSnapshots();
-    notice.textContent = 'Exact model and effort saved for ' + changed.conversationId + '. Show conversations again before further changes.';
+    retainConfiguration(s,changed,'model',{model:args.model,effort:args.effort});
+    say('Model and effort saved. Refresh and reselect for current execution status.');
   });
 });
 function change(mode) {
@@ -321,11 +371,8 @@ function change(mode) {
   if (!s) return;
   return act(async () => {
     const changed = await request('panel_set_mode', { conversationId: s.conversationId, revision: s.revision, mode });
-    if (changed.conversationId !== s.conversationId || changed.mode !== mode) throw Error('Unexpected response');
-    Object.assign(s, changed);
-    // The reservation label is only an earlier snapshot. Require another read.
-    clearSnapshots();
-    notice.textContent = 'Mode saved for ' + changed.conversationId + '. Show conversations again to inspect current state.';
+    retainConfiguration(s,changed,'mode',mode);
+    say('Mode saved. Refresh and reselect for current execution status.');
   });
 }
 function changeGovernance(enabled) {
@@ -333,15 +380,14 @@ function changeGovernance(enabled) {
   if (!s || s.governanceEnabled === enabled) return;
   return act(async () => {
     const changed = await request('panel_set_governance', { conversationId: s.conversationId, policyRevision: s.revision, enabled });
-    if (changed.conversationId !== s.conversationId || changed.enabled !== enabled || changed.mode !== s.mode) throw Error('Unexpected response');
-    clearSnapshots();
-    notice.textContent = 'Task governance setting saved. Collaboration mode and existing work are unchanged. Show conversations again.';
+    retainConfiguration(s,changed,'governance',enabled);
+    say('Governance saved; collaboration and existing work are unchanged. Refresh and reselect for task data.');
   });
 }
 governanceOn.addEventListener('click', () => changeGovernance(true));
 governanceOff.addEventListener('click', () => changeGovernance(false));
 native.addEventListener('click', () => change('native'));
 hybrid.addEventListener('click', () => change('hybrid'));
-render();
-app.connect().then(() => { connected = true; notice.textContent = 'Ready. Show observed conversations to choose one explicitly.'; render(); })
-  .catch(() => { notice.textContent = 'Antigravity MCP Apps connection unavailable.'; });
+hostLocale();render();
+app.connect().then(() => { connected = true; hostLocale(); say('Ready. Show observed conversations to choose one explicitly.'); render(); })
+  .catch(() => { failedConnection=true; say('Antigravity MCP Apps connection unavailable.'); render(); });
