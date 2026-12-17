@@ -103,6 +103,26 @@ jobs:
           name: agy-codex-research-0.3.0-preview.2-candidate
           path: dist/candidate/
           if-no-files-found: error
+      # Rebuild the immutable delivered baseline in a disposable checkout.
+      # This is a separate test fixture, not a replacement of its CI artifact.
+      - uses: actions/checkout@v4
+        with:
+          ref: 699e59d2ef5ed7d725543113daefa9ae81fc1003
+          path: dist/baseline-source
+      - name: Reproduce delivered preview.1 bytes for upgrade regression
+        working-directory: dist/baseline-source
+        run: |
+          GITHUB_SHA=699e59d2ef5ed7d725543113daefa9ae81fc1003 node scripts/build-preview.mjs ../baseline-bundle
+          mkdir -p ../baseline-fixture
+          python3 scripts/zip-preview.py ../baseline-bundle ../baseline-fixture/agy-codex-research-0.3.0-preview.1.zip
+          cd ../baseline-fixture
+          echo "9997ebc086de04620cbc59da52dc2d21349a109e7d7f924bec9ee96260668260  agy-codex-research-0.3.0-preview.1.zip" > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preview1-upgrade-fixture
+          path: dist/baseline-fixture/
+          if-no-files-found: error
   preview-install:
     needs: preview-package
     strategy:
@@ -129,4 +149,13 @@ jobs:
         working-directory: dist/extracted/plugin
       - run: npm audit --omit=dev --json
         working-directory: dist/extracted/plugin
-      - run: node scripts/test-installed-preview.mjs dist/extracted
+      - uses: actions/download-artifact@v4
+        with:
+          name: preview1-upgrade-fixture
+          path: dist/baseline-fixture
+      - run: python scripts/extract-preview-fixture.py dist/baseline-fixture dist/baseline-extracted --baseline
+      - run: npm ci --ignore-scripts
+        working-directory: dist/baseline-extracted/plugin
+      - run: npm run build:panel
+        working-directory: dist/baseline-extracted/plugin
+      - run: node scripts/test-installed-preview.mjs dist/extracted dist/baseline-extracted

@@ -7,7 +7,7 @@ import path from 'node:path';
 import {createRequire} from 'node:module';
 import {spawnSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
-const [arg]=process.argv.slice(2);
+const [arg,baselineArg]=process.argv.slice(2);
 if(!arg)throw Error('Usage: node scripts/test-installed-preview.mjs EXTRACTED_BUNDLE');
 const bundle=path.resolve(arg),source=path.join(bundle,'plugin');
 const {managePreview}=await import(pathToFileURL(path.join(bundle,'install-preview.mjs')));
@@ -15,7 +15,7 @@ const base=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'agy installed p
 const home=path.join(base,'home'),stateHome=path.join(base,'state'),taskHome=path.join(base,'tasks');
 const workspace=path.join(base,'disposable-workspace');
 for(const p of [home,stateHome,taskHome,workspace])fs.mkdirSync(p);
-const sentinel=path.join(taskHome,'sentinel');fs.writeFileSync(sentinel,'preserve');
+const sentinel=path.join(taskHome,'sentinel'),sessionSentinel=path.join(stateHome,'sentinel');fs.writeFileSync(sentinel,'preserve');fs.writeFileSync(sessionSentinel,'preserve-session');
 const run=(action,args={})=>managePreview({action,home,stateHome,taskHome,hostStopped:true,...args});
 const env={HOME:home,USERPROFILE:home,AGY_RESEARCH_SESSION_HOME:stateHome,AGY_RESEARCH_HOME:taskHome,
   CODEX_HOME:path.join(base,'unused-codex-home'),CODEX_BIN:path.join(base,'must-not-exist.exe'),
@@ -61,14 +61,27 @@ async function verify(active){
   }
 }
 try{
-  const installed=run('install',{source});assert.equal(installed.version,'0.3.0-preview.2');
+  if(baselineArg){
+    const legacy=path.resolve(baselineArg);
+    const {managePreview:oldInstaller}=await import(pathToFileURL(path.join(legacy,'install-preview.mjs')));
+    const original=oldInstaller({action:'install',home,stateHome,taskHome,hostStopped:true,source:path.join(legacy,'plugin')});
+    assert.equal(original.version,'0.3.0-preview.1');
+    await verify(original.active);
+    const first=run('update',{source});assert.equal(first.version,'0.3.0-preview.2');assert.ok(first.backupId);
+    await verify(first.active);
+    const rolled=run('rollback',{backupId:first.backupId});assert.equal(rolled.version,'0.3.0-preview.1');
+    await verify(rolled.active);
+    assert.equal(fs.readFileSync(sentinel,'utf8'),'preserve');assert.equal(fs.readFileSync(sessionSentinel,'utf8'),'preserve-session');
+    console.log('Byte-verified delivered preview.1 installed, updated to preview.2 and rolled back with state preserved.');
+  }
+  const installed=run(baselineArg?'update':'install',{source});assert.equal(installed.version,'0.3.0-preview.2');
   await verify(installed.active);
   const updated=run('update',{source});assert.ok(updated.backupId);
   const restored=run('rollback',{backupId:updated.backupId});assert.equal(restored.version,installed.version);
   await verify(restored.active);
   const removed=run('uninstall');assert.ok(removed.backupId);assert.equal(fs.existsSync(restored.active),false);
   const revived=run('rollback',{backupId:removed.backupId});assert.equal(revived.version,installed.version);
-  assert.equal(fs.readFileSync(sentinel,'utf8'),'preserve');
+  assert.equal(fs.readFileSync(sentinel,'utf8'),'preserve');assert.equal(fs.readFileSync(sessionSentinel,'utf8'),'preserve-session');
   assert.equal(fs.existsSync(env.CODEX_HOME),false);
   console.log('Extracted candidate installed, both configured MCP entrypoints initialized, native dispatch denied, update/rollback/uninstall passed; no desktop or inference.');
 }finally{fs.rmSync(base,{recursive:true,force:true})}

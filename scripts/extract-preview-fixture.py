@@ -6,11 +6,18 @@ import pathlib
 import sys
 import zipfile
 
-base, dest = map(pathlib.Path, sys.argv[1:])
-name = "agy-codex-research-0.3.0-preview.2.zip"
+if len(sys.argv) not in (3, 4) or (len(sys.argv) == 4 and sys.argv[3] != "--baseline"):
+    raise ValueError("Expected source, destination and optional --baseline")
+base, dest = map(pathlib.Path, sys.argv[1:3])
+baseline = len(sys.argv) == 4
+version = "0.3.0-preview.1" if baseline else "0.3.0-preview.2"
+commit = "699e59d2ef5ed7d725543113daefa9ae81fc1003" if baseline else os.environ["GITHUB_SHA"]
+name = f"agy-codex-research-{version}.zip"
 expected = (base / "SHA256SUMS").read_text(encoding="utf-8").split()
 if len(expected) != 2 or expected[1] != name:
     raise ValueError("Unexpected checksum manifest")
+if baseline and expected[0] != "9997ebc086de04620cbc59da52dc2d21349a109e7d7f924bec9ee96260668260":
+    raise ValueError("Baseline is not the delivered ZIP")
 archive = base / name
 if hashlib.sha256(archive.read_bytes()).hexdigest() != expected[0]:
     raise ValueError("Artifact SHA-256 mismatch")
@@ -27,6 +34,6 @@ with zipfile.ZipFile(archive) as z:
         seen.add(key)
     z.extractall(dest)
 build = json.loads((dest / "BUILD.json").read_text(encoding="utf-8"))
-if build["sourceCommit"] != os.environ["GITHUB_SHA"] or build["version"] != "0.3.0-preview.2":
+if build["sourceCommit"] != commit or build["version"] != version:
     raise ValueError("Artifact does not match exact CI commit")
 print("Verified exact candidate SHA-256:", expected[0])

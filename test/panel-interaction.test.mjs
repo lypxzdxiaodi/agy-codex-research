@@ -63,6 +63,9 @@ test('real child callback cleanup, invalid output, cancel/timeout never consumes
  assert.deepEqual(await runPromptProcess(node,['-e','console.log(JSON.stringify({decision:"view"}))'],'{}'),{decision:'view'});
  await assert.rejects(runPromptProcess(node,['-e','console.log("not json")'],'{}'),/invalid_response/);
  await assert.rejects(runPromptProcess(node,['-e','process.exit(2)'],'{}'),/cancelled/);
+ await assert.rejects(runPromptProcess(node,['-e','process.exit(3)'],'{}'),/invisible/);
+ await assert.rejects(runPromptProcess(node,['-e','process.exit(4)'],'{}'),/timeout/);
+ await assert.rejects(runPromptProcess(node+'-nonexistent',['-e',''],'{}'),/launch/);
  const c=new AbortController();
  const promise=runPromptProcess(node,['-e','setTimeout(()=>console.log(JSON.stringify({decision:"view"})),5000)'],'{}',{signal:c.signal,progress:s=>{if(s==='child_started')c.abort()}});
  await assert.rejects(promise,/cancelled/);

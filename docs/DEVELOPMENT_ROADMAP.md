@@ -15,3 +15,8 @@ The current work item, dependencies, verified evidence, and exact recovery point
 Use current main as source, verify head, avoid force push, keep coherent reversible commits. Inspect CI logs and fix failures, not disable tests. Never publish secrets or user project contents, modify unrelated repositories, invoke paid models without approval, or copy the friend's non-licensed templates verbatim. If authorization, dependencies or host access block progress, document the blocker. Do not claim readiness merely from completing a plan.
 
 Official references: https://antigravity.google/docs/build-plugins/ ; https://antigravity.google/docs/hooks/ ; https://antigravity.google/docs/mcp-apps/ ; https://developers.openai.com/codex/app-server .
+
+## Post-delivery Preview.2 gate (Windows regression)
+- AGY-007: bounded local confirmation and cancellation, sanitized diagnostics, real SDK regression. No GUI acceptance from headless CI.
+- AGY-008: explicit bilingual three-step panel, identity/revision receipt checks and stale runtime snapshots, independent optional governance.
+- AGY-009: reproducible new package, exact delivered preview.1 baseline upgrade/rollback with state preservation, current hosted matrix evidence, manual Windows Antigravity no-inference smoke. Record candidate eligibility for disposable testing separately from the open real-desktop gate. Preserve all previous artifact identifiers.

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "activeTask": "AGY-008",
+  "activeTask": "AGY-009",
   "tasks": [
     {
       "id": "AGY-001",
@@ -557,7 +557,7 @@
       "id": "AGY-008",
       "kind": "implementation",
       "milestone": "Preview.2",
-      "status": "awaiting-ci",
+      "status": "accepted",
       "dependsOn": [
         "AGY-007"
       ],
@@ -572,9 +572,15 @@
           "run": 50065308936,
           "result": "partial-failure",
           "scope": "Both actual SDK integration jobs and all three installed candidate jobs passed. Windows Node 20/22 failed the mock DOM test import stripping due to Git CRLF checkout. Normalize line endings in fixture, verify same test against explicit CRLF source locally (2/2) and root 137/137. No production logic changed."
+        },
+        {
+          "commit": "6b163f2545daf83bdd123b082ad8e0c33bc299fd",
+          "run": 50065711930,
+          "result": "success",
+          "scope": "All 12 hosted jobs succeeded including both Windows Node versions after CRLF normalization, two assembled real SDK jobs and three exact extracted package installs. Offline UI only; real browser layout and desktop verification remain open."
         }
       ],
-      "next": "Review exact CI of CRLF fixture correction, then activate final artifact and exact baseline upgrade regression.",
+      "next": null,
       "remaining": [
         "Real Windows Antigravity desktop verification remains pending; no paid inference."
       ]
@@ -583,13 +589,18 @@
       "id": "AGY-009",
       "kind": "release",
       "milestone": "Preview.2",
-      "status": "pending",
+      "status": "awaiting-ci",
       "dependsOn": [
         "AGY-008"
       ],
       "scope": "New versioned preview artifact and Windows manual desktop validation gate",
-      "evidence": [],
-      "next": "Build new candidate, verify package/upgrade/rollback CI and record user-side desktop checks; do not claim real host validation without evidence.",
+      "evidence": [
+        {
+          "result": "local",
+          "scope": "137 local root tests and extra presenter exit category assertions; release workflow now reconstructs exact delivered preview.1 from pinned source and requires original ZIP SHA, installs with original installer in isolated fixture, upgrades with current installer, rolls back and repeats new candidate lifecycle on three OSs. Actual matrix pending."
+        }
+      ],
+      "next": "Review exact new CI including baseline ZIP digest, three cross-version install regressions and all matrix jobs; identify immutable candidate artifact and SHA for disposable real Windows test. Leave real desktop gate blocked until observed evidence.",
       "remaining": [
         "Real Windows Antigravity desktop verification remains pending; no paid inference."
       ]
