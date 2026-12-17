@@ -534,9 +534,15 @@
         {
           "result": "local",
           "scope": "Preview.1 baseline 125/125 local Node 24; regression 0/3 before fix; 132/132 after including deterministic clock, cancellation and real local fixture child tests. Node 20/22 matrix and actual SDK/install tests pending CI."
+        },
+        {
+          "commit": "75878e5b8618bbb90abbdedfdba7b7195939e9a0",
+          "run": 50064101988,
+          "result": "partial-failure",
+          "scope": "Six root matrix, preview-package and three preview-install jobs passed. Linux/macOS integration reached real SDK panel test; old headless test expected absent structuredContent, but new sanitized diagnostic is expected. Updated strict assertion to require diagnostic only, and added SDK pending/busy/cancel/late affirmative/retry regression. Await exact CI."
         }
       ],
-      "next": "Verify new exact CI and fix any SDK/packaging failures. Verify real Windows interactive HWND and host forwarding manually; proceed to independent sidebar increment after offline green.",
+      "next": "Verify corrected headless refusal and SDK cancellation integration on new exact CI; then accept offline gate and advance sidebar. Windows desktop remains pending.",
       "remaining": [
         "Real Windows Antigravity desktop verification remains pending; no paid inference."
       ]

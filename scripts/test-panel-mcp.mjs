@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {randomUUID} from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,7 +32,7 @@ test('assembled offline panel MCP tool/resource contract, local presenter fixtur
     'import {createPanelServer} from ' + module('panel-mcp.mjs') + ';',
     'import {StoredThreadRecovery} from ' + module('stored-thread-recovery.mjs') + ';',
     'const policy=new SessionPolicy(' + JSON.stringify(policy.base) + ');',
-    'const presenter=async p=>({decision:p.kind==="panel-access"?"view":p.kind==="panel-models"?"view-models":p.kind==="panel-model-preference"?(p.requestedModel==="denied"?"cancel":"change-model-preference"):p.kind==="panel-thread-status"?"view-thread-status":p.kind==="governance-opt-in"?"change-governance":p.kind==="governance-list"?"view-tasks":p.kind==="governance-plan"?"register-task":p.kind==="governance-detail"?"view-task-detail":p.kind==="governance-link"?"link-task":p.kind==="governance-approve-task"?"approve-task-scope":p.kind==="governance-revise"?"revise-task-scope":p.kind==="governance-accept-task"?"accept-task-result":p.kind==="governance-orphan-cancel"?"cancel-orphan":p.kind==="governance-archive"?"archive-task":"change-mode"});',
+    'const presenter=async (p,signal)=>{if(p.kind==="panel-mode"&&p.conversationId==="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"){await new Promise(resolve=>{if(signal.aborted)resolve();else signal.addEventListener("abort",resolve,{once:true});});return {decision:"change-mode"};}return {decision:p.kind==="panel-access"?"view":p.kind==="panel-models"?"view-models":p.kind==="panel-model-preference"?(p.requestedModel==="denied"?"cancel":"change-model-preference"):p.kind==="panel-thread-status"?"view-thread-status":p.kind==="governance-opt-in"?"change-governance":p.kind==="governance-list"?"view-tasks":p.kind==="governance-plan"?"register-task":p.kind==="governance-detail"?"view-task-detail":p.kind==="governance-link"?"link-task":p.kind==="governance-approve-task"?"approve-task-scope":p.kind==="governance-revise"?"revise-task-scope":p.kind==="governance-accept-task"?"accept-task-result":p.kind==="governance-orphan-cancel"?"cancel-orphan":p.kind==="governance-archive"?"archive-task":"change-mode"};};',
     'const catalogReader=async()=>[{model:"fixture-model",name:"Fixture",efforts:["fixture-effort"],defaultEffort:"fixture-effort"}];',
     'const html=readFileSync(new URL(' + module('panel.html') + '),"utf8");',
     'const store=new Store(' + JSON.stringify(path.join(base,'tasks')) + ');',
@@ -71,6 +72,24 @@ test('assembled offline panel MCP tool/resource contract, local presenter fixtur
   const list=await client.callTool({name:'panel_list',arguments:{}});
   assert.equal(list.structuredContent.selection,null);
   assert.deepEqual(list.structuredContent.conversations.map(x=>x.conversationId),[a,b]);
+  const requestId=randomUUID();
+  const pending=client.callTool({name:'panel_set_mode',arguments:{conversationId:b,mode:'hybrid',revision:0,requestId}});
+  let state;
+  for(let i=0;i<50;i++){
+    state=(await client.callTool({name:'panel_request_state',arguments:{requestId}})).structuredContent.stage;
+    if(state==='received')break;
+    await new Promise(r=>setTimeout(r,10));
+  }
+  assert.equal(state,'received');
+  const busy=await client.callTool({name:'panel_list',arguments:{requestId:randomUUID()}});
+  assert.equal(busy.structuredContent.diagnostic.category,'busy');
+  assert.equal((await client.callTool({name:'panel_cancel_request',arguments:{requestId}})).structuredContent.stage,'cancelling');
+  const cancelledRequest=await pending;
+  assert.equal(cancelledRequest.isError,true);
+  assert.equal(cancelledRequest.structuredContent.diagnostic.category,'cancelled');
+  assert.equal(policy.read(b).revision,0);
+  assert.equal((await client.callTool({name:'panel_request_state',arguments:{requestId}})).structuredContent.stage,'not_pending');
+  assert.equal((await client.callTool({name:'panel_list',arguments:{requestId:randomUUID()}})).structuredContent.selection,null);
   const bad=await client.callTool({name:'panel_set_mode',arguments:{conversationId:a,mode:'hybrid',revision:0,approved:true}});
   assert.equal(bad.isError,true); assert.equal(policy.read(a).mode,'native');
   const changed=await client.callTool({name:'panel_set_mode',arguments:{conversationId:a,mode:'hybrid',revision:0}});
@@ -232,9 +251,9 @@ test('configured production panel entry opens without disclosing sessions; headl
   await client.connect(transport);
   assert.ok(!(await client.callTool({name:'panel_open',arguments:{}})).isError);
   const list=await client.callTool({name:'panel_list',arguments:{}});
-  assert.equal(list.isError,true); assert.ok(!list.structuredContent);
+  assert.equal(list.isError,true); assert.deepEqual(Object.keys(list.structuredContent),['diagnostic']); assert.ok(['denied','launch'].includes(list.structuredContent.diagnostic.category)); assert.match(list.structuredContent.diagnostic.requestId,/^[a-f0-9-]{36}$/);
   const models=await client.callTool({name:'panel_models',arguments:{}});
-  assert.equal(models.isError,true); assert.ok(!models.structuredContent);
+  assert.equal(models.isError,true); assert.deepEqual(Object.keys(models.structuredContent),['diagnostic']); assert.ok(['denied','launch'].includes(models.structuredContent.diagnostic.category)); assert.match(models.structuredContent.diagnostic.requestId,/^[a-f0-9-]{36}$/);
   const toggle=await client.callTool({name:'panel_set_governance',arguments:{conversationId:a,policyRevision:0,enabled:true}});
-  assert.equal(toggle.isError,true); assert.ok(!toggle.structuredContent);
+  assert.equal(toggle.isError,true); assert.deepEqual(Object.keys(toggle.structuredContent),['diagnostic']); assert.ok(['denied','launch'].includes(toggle.structuredContent.diagnostic.category)); assert.match(toggle.structuredContent.diagnostic.requestId,/^[a-f0-9-]{36}$/);
 });

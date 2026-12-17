@@ -25,6 +25,7 @@ export class PanelInteraction {
   cancel(id) {
     this.#prune();
     if(this.#active?.id===id){
+      this.#cancelled.set(id,this.now()+this.deadline+10000);
       this.#active.controller.abort(new InteractionError('cancelled'));
       return {requestId:id,stage:'cancelling'};
     }

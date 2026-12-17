@@ -28,7 +28,8 @@ test('server deadlines precede client timeout, cancel rejects late positive resu
  assert.deepEqual(await p.run(null,null,()=>({ok:true})),{result:{ok:true}});
  assert.equal(c.timers.size,0);
  assert.ok(events.every(e=>Object.keys(e).every(k=>['requestId','stage','elapsedMs','category'].includes(k))));
- const t=deferred();const timed=p.run(id,null,()=>t.promise);c.advance(PANEL_MS);t.resolve({late:true});
+ assert.equal((await p.run(id,null,()=>assert.fail())).diagnostic.category,'cancelled');
+ const t=deferred();const timed=p.run(null,null,()=>t.promise);c.advance(PANEL_MS);t.resolve({late:true});
  assert.equal((await timed).diagnostic.category,'timeout');
 });
 test('host cancellation propagated, no work after pre-aborted request',async()=>{

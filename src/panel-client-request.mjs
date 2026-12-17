@@ -2,8 +2,15 @@ import { CLIENT_MS, categories, InteractionError } from './interaction-budget.mj
 
 // Single request instance per panel action. Ignore late replies after abort even
 // if the host never forwards MCP cancellation. No browser storage or auto consent.
+function newRequestId(){
+  // getRandomValues remains available to sandboxed frames without randomUUID.
+  const bytes=crypto.getRandomValues(new Uint8Array(16));
+  bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;
+  const h=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+  return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20);
+}
 export class PanelClientRequest {
-  constructor(call,{id=()=>crypto.randomUUID(),now=()=>performance.now(),schedule=setTimeout,unschedule=clearTimeout,
+  constructor(call,{id=newRequestId,now=()=>performance.now(),schedule=setTimeout,unschedule=clearTimeout,
     deadline=CLIENT_MS,onStage=()=>{}}={}) {
     Object.assign(this,{call,id,now,schedule,unschedule,deadline,onStage});
     this.current=null;
