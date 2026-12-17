@@ -138,3 +138,7 @@ Joint CI 49345145419 Ubuntu assembled integration reached successful handoff exe
 ## 0.3.0-preview.3 candidate
 
 - Fix immediate failure before a sidebar request reaches the host in Chromium. Browser timers now run with their correct receiver. An exception while starting a request releases its pending state so users can retry. Existing approval and session checks are unchanged.
+
+## 0.3.0-preview.4 candidate
+
+- Add a full-width Plugins view alongside the compact conversation sidebar. Combine session and catalog reads under explicit consent. Allow separate catalog retries without clearing the selected conversation. Preserve independent configuration and execution guards.

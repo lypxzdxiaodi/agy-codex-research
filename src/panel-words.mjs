@@ -2,7 +2,9 @@ export const words=Object.freeze({
 'Connecting to Antigravity…':'正在连接 Antigravity…',
 'Cancel request':'取消请求',
 'Select a conversation':'选择会话',
-'Show observed conversations':'查看会话 / 刷新并重新选择',
+'Load sessions and models':'载入会话和模型',
+'Catalog unavailable. Retry Load models.':'未取得可用模型。请检查专用 CLI 登录状态，再点加载模型。',
+'Check the selected conversation and profile.':'请核对当前会话与模型设置。',
 'Filter workspace or ID':'筛选工作区或 ID',
 'Choose the exact conversation':'明确选择会话',
 'Choose a conversation':'请选择会话',
@@ -90,8 +92,8 @@ export const words=Object.freeze({
 'Complete every field and use positive integer prerequisite IDs.':'请填写所有字段，并使用正整数前置 ID。',
 'Stored status inspected. Refresh the list for a new reservation snapshot.':'已检查存储状态，请刷新以查看新的占用快照。',
 'Model and effort saved. Refresh and reselect for current execution status.':'模型与强度已保存。刷新并重新选择可查看当前执行状态。',
-'Mode saved. Refresh and reselect for current execution status.':'模式已保存。刷新并重新选择可查看当前执行状态。',
+'Mode saved. Refresh and reselect for current execution status.':'模式已保存。可直接选择模型和推理强度。',
 'Governance saved; collaboration and existing work are unchanged. Refresh and reselect for task data.':'治理设置已保存，协作与已有工作不变。刷新并重新选择以查看任务数据。',
-'Ready. Show observed conversations to choose one explicitly.':'已连接。点击查看会话，再明确选择。',
+'Ready. Show observed conversations to choose one explicitly.':'载入会话和模型后，请选择本次对话。',
 'Antigravity MCP Apps connection unavailable.':'Antigravity MCP Apps 连接不可用。请重开侧栏。'
 });

@@ -51,7 +51,7 @@ async function fixture(){
 test('actual panel wiring: connect without sensitive requests; choose A, configure, preserve selection and native B',async()=>{
  const {elements:e,calls,states}=await fixture();
  assert.equal(calls.length,0);
- assert.equal(e.models.disabled,true);
+ assert.equal(e.models.disabled,false);
  assert.match(e.connection.textContent,/已连接/);
  await e.refresh.fire('click');
  assert.equal(e.sessions.value,'');assert.equal(e.sessions.children.length,3);
@@ -68,6 +68,25 @@ test('actual panel wiring: connect without sensitive requests; choose A, configu
  await e.hybrid.fire('click');assert.equal(states[0].mode,'hybrid');assert.equal(states[1].mode,'native');assert.equal(e.sessions.value,a.conversationId);
  await e.native.fire('click');assert.equal(states[0].mode,'native');
  assert.equal(calls.filter(x=>x.name==='panel_list').length,1);
+});
+test('combined load keeps model picker available after hybrid and catalog cancellation',async()=>{
+ const {elements:e,calls,states,setResponder}=await fixture();
+ setResponder(async(name,args)=>{
+   if(name==='panel_list'){
+     assert.equal(args.includeModels,true);
+     return {structuredContent:{selection:null,conversations:structuredClone(states),models:[{name:'Demo',model:'demo',efforts:['low']}]}};
+   }
+   if(name==='panel_set_mode')return {structuredContent:{...states[0],mode:'hybrid',revision:1}};
+   return {isError:true};
+ });
+ await e.refresh.fire('click');
+ assert.equal(e.sessions.value,'');assert.equal(e.model.disabled,true);
+ e.sessions.value=a.conversationId;await e.sessions.fire('change');
+ await e.hybrid.fire('click');
+ assert.equal(e.models.disabled,false);assert.equal(e.model.disabled,false);assert.equal(e.model.children.length,2);
+ assert.deepEqual(calls.map(c=>c.name),['panel_list','panel_set_mode']);
+ await e.models.fire('click');
+ assert.equal(e.sessions.value,a.conversationId);assert.equal(e.model.disabled,false);
 });
 test('actual panel wiring: pending feedback, duplicates, explicit cancel, late reply, pagehide and retry',async()=>{
  const {elements:e,calls,windowEvents,setResponder}=await fixture();

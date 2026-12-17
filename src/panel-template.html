@@ -8,44 +8,59 @@
 :root{color-scheme:light dark;font:13px/1.45 system-ui,sans-serif;color:var(--color-text-primary,CanvasText);background:var(--color-background-primary,Canvas);--line:var(--color-border-primary,GrayText)}
 *{box-sizing:border-box}body{margin:0}header{position:sticky;top:0;z-index:1;padding:10px 12px;background:var(--color-background-primary,Canvas);border-bottom:1px solid var(--line)}
 .head{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}h1{font-size:16px;margin:0}h2{font-size:13px;margin:0 0 8px}p{margin:6px 0;overflow-wrap:anywhere}main{padding:10px;display:grid;gap:10px}section,main>details{border:1px solid var(--line);border-radius:8px;padding:10px;min-width:0}
-label{display:block;margin:8px 0 4px;font-weight:600}input,textarea,select{width:100%;min-width:0;padding:6px;background:var(--color-background-primary,Canvas);color:inherit;border:1px solid var(--line);border-radius:4px;font:inherit}textarea{min-height:56px}button{max-width:100%;font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:5px;background:var(--color-background-secondary,ButtonFace);color:var(--color-text-primary,ButtonText);cursor:pointer;margin:3px 2px 3px 0}button:disabled{opacity:.55;cursor:default}button[aria-pressed=true]{outline:2px solid var(--color-text-primary,CanvasText);outline-offset:-3px}button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid Highlight;outline-offset:2px}
+[hidden]{display:none!important}label{display:block;margin:8px 0 4px;font-weight:600}input,textarea,select{width:100%;min-width:0;padding:6px;background:var(--color-background-primary,Canvas);color:inherit;border:1px solid var(--line);border-radius:4px;font:inherit}textarea{min-height:56px}button{max-width:100%;font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:5px;background:var(--color-background-secondary,ButtonFace);color:var(--color-text-primary,ButtonText);cursor:pointer;margin:3px 2px 3px 0}button:disabled{opacity:.55;cursor:default}button[aria-pressed=true]{outline:2px solid var(--color-text-primary,CanvasText);outline-offset:-3px}button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid Highlight;outline-offset:2px}
 #notice{margin:6px 0;min-height:20px}#request-clock{font-variant-numeric:tabular-nums}#details,pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;font-size:12px}summary{cursor:pointer;font-weight:600}details details{margin:10px 0;border-top:1px solid var(--line);padding-top:8px}.muted{opacity:.8}.row{display:flex;gap:4px;flex-wrap:wrap}.row>*{flex:1;min-width:0}.ready{font-weight:600}
+:root{--accent:var(--color-text-info,light-dark(#1754af,#a6c8ff));--soft:color-mix(in srgb,currentColor 5%,transparent);--line:color-mix(in srgb,currentColor 15%,transparent)}
+body{max-width:1080px;margin:auto}header{padding:10px 14px;position:static}main{padding:0;gap:0;align-items:start}
+main>section,main>details{border:0;border-radius:0;border-bottom:1px solid var(--line);padding:14px;min-width:0}
+h1{font-size:14px}h2{font-size:14px;margin:0}button,input,select{border-radius:7px;min-height:32px;padding:5px 8px}
+button{margin:0;background:transparent}button:enabled:hover,summary:hover{background:var(--soft)}
+#refresh,#save-model{background:var(--accent);color:var(--color-background-primary,Canvas);font-weight:600}
+#save-model{width:100%;margin-top:10px}#models,#language{border:0;color:var(--accent);min-height:26px}
+#connection{font-size:11px;color:var(--accent)}#step{font-size:11px;margin:0}#notice{margin:4px 0 0;min-height:0;font-size:12px}
+.switch{background:var(--soft);border-radius:9px;padding:3px;margin:8px 0}.switch button{border:0;outline:none}
+.switch button[aria-pressed=true]{background:var(--color-background-primary,Canvas);box-shadow:0 1px 4px #0002;color:var(--accent);font-weight:600}
+.switch button:focus-visible{outline:2px solid Highlight}.switch button[aria-pressed=true]:disabled{opacity:1}
+#readiness,#current-config{font-size:12px;font-weight:500}#current-config{color:var(--accent)}
+details{margin-top:8px}main>details{margin-top:0}summary,.muted{font-size:12px;opacity:.8}label{font-weight:500}
+#sessions{margin-top:6px}#catalog-status{font-size:12px}#model-fields[hidden]{display:none}
+@media(min-width:680px){main{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}main>section:nth-child(2){grid-column:2;grid-row:1/span 2;border-left:1px solid var(--line)}#governance{grid-column:1/-1}}
 </style>
 </head>
 <body>
 <header>
-<div class="head"><h1>Gemini / Codex</h1><button id="language" type="button" aria-label="Language / 语言">中文 / EN</button></div>
-<div id="connection" class="muted">Connecting to Antigravity…</div>
+<div class="head"><h1>Codex Research</h1><div id="connection" class="muted">Connecting to Antigravity…</div><button id="language" type="button" aria-label="Language / 语言">中文 / EN</button></div>
 <p id="step" class="ready"></p>
 <p id="notice" role="status" aria-live="polite">Connecting to Antigravity…</p>
 <div class="row"><span id="request-clock" hidden aria-live="off"></span><button id="cancel-request" hidden disabled>Cancel request</button></div>
 </header>
 <main>
 <section>
-<h2>Select a conversation</h2>
-<button id="refresh" disabled>Show observed conversations</button>
-<label for="session-filter">Filter workspace or ID</label><input id="session-filter" type="search" disabled>
-<label for="sessions">Choose the exact conversation</label>
+<div class="head"><h2>Select a conversation</h2><button id="refresh" disabled>Load sessions and models</button></div>
+<label for="sessions" hidden>Choose the exact conversation</label>
 <select id="sessions" disabled><option value="">Choose a conversation</option></select>
+<details><summary>Filter workspace or ID</summary><input aria-label="Filter workspace or ID" id="session-filter" type="search" disabled></details>
 <details><summary>Full conversation identity</summary><p id="details">No conversation selected.</p></details>
 </section>
 <section>
 <h2>Configure collaboration</h2>
 <p id="current-config" class="ready"></p>
-<div class="row"><button id="native" disabled>Use native Gemini</button><button id="hybrid" disabled>Enable hybrid</button></div>
+<div class="row switch"><button id="native" disabled>Use native Gemini</button><button id="hybrid" disabled>Enable hybrid</button></div>
 <p class="muted">Turning hybrid off does not stop existing work.</p>
-<button id="models" disabled>Show available Codex models</button>
-<details><summary>Model catalog details</summary><pre id="catalog" style="white-space:pre-wrap;overflow-wrap:anywhere" aria-live="polite"></pre></details>
+<div class="head"><span id="catalog-status" role="status"></span><button id="models" disabled>Show available Codex models</button></div>
+<div id="model-fields" hidden>
 <label for="model">Choose exact Codex model (no automatic default)</label>
 <select id="model" disabled><option value="">Choose a model</option></select>
 <label for="effort">Choose reasoning effort</label>
 <select id="effort" disabled><option value="">Choose an effort</option></select>
 <button id="save-model" disabled>Save model and effort</button>
+</div>
+<details><summary>Model catalog details</summary><pre id="catalog" style="white-space:pre-wrap;overflow-wrap:anywhere" aria-live="polite"></pre></details>
 
 <p class="muted">Configured model and effort are not proof of actual inference. Each change requires local confirmation.</p>
 <p id="readiness" class="ready" aria-live="polite"></p>
 </section>
-<section><h2>Execution and status</h2>
+<details><summary>Execution and status</summary>
 <p id="runtime-summary" class="muted"></p>
 <label for="owned-thread">Choose an owned thread for read-only status</label>
 <select id="owned-thread" disabled><option value="">Choose a thread</option></select>
@@ -53,7 +68,7 @@ label{display:block;margin:8px 0 4px;font-weight:600}input,textarea,select{width
 <pre id="thread-status" style="white-space:pre-wrap;overflow-wrap:anywhere" aria-live="polite"></pre>
 
 <p class="muted">For interruption, use the explicit guarded Codex interrupt action in the same conversation. Stored status is not live process evidence.</p>
-</section>
+</details>
 <details id="governance"><summary>Advanced: task governance</summary>
 <p>Optional task governance is independent of collaboration mode. Changing it does not approve, start or stop work. Task summaries, plan registration, association and scope approval are available. Scope approval does not start a task.</p>
 <button id="governance-on" disabled>Enable task governance</button><button id="governance-off" disabled>Disable task governance</button>

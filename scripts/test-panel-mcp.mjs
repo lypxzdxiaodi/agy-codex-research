@@ -50,6 +50,7 @@ test('assembled offline panel MCP tool/resource contract, local presenter fixtur
   const open=tools.find(x=>x.name==='panel_open');
   assert.equal(open._meta.ui.resourceUri,uri);
   assert.equal(open._meta['com.google.antigravity/ui'].entrypoints[0].type,'aux_pane');
+  assert.equal(open._meta['com.google.antigravity/ui'].entrypoints[1].type,'global');
   for(const name of ['panel_accept_task','panel_approve_task','panel_archive_task','panel_cancel_orphan','panel_cancel_request','panel_link_task','panel_list','panel_models','panel_plan_task','panel_request_state','panel_revise_task','panel_set_governance','panel_set_mode','panel_set_model','panel_task_detail','panel_tasks','panel_thread_status']) assert.deepEqual(tools.find(x=>x.name===name)._meta.ui.visibility,['app']);
   assert.ok((await client.listResources()).resources.some(x=>x.uri===uri));
   const resource = (await client.readResource({uri})).contents[0];

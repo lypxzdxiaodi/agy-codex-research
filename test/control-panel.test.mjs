@@ -20,6 +20,19 @@ function setup(t) {
   return { policy, reservations, cwd };
 }
 
+test('combined catalog scope requires explicit confirmation and tolerates offline CLI',async t=>{
+ const {policy,reservations}=setup(t);
+ let allowed=false,reads=0;
+ const panel=new ControlPanel(policy,reservations,async p=>{
+   assert.equal(p.includeModels,true);assert.match(p.scope,/Codex models/);
+   return {decision:allowed?'view':'cancel'};
+ },async()=>{reads++;if(reads>1)throw Error('offline');return []});
+ await assert.rejects(panel.list({includeModels:true}));assert.equal(reads,0);
+ allowed=true;
+ assert.deepEqual((await panel.list({includeModels:true})).models,[]);
+ const degraded=await panel.list({includeModels:true});
+ assert.equal(degraded.models,null);assert.equal(degraded.conversations.length,2);assert.equal(degraded.selection,null);
+});
 test('explicit local consent for bounded observation; never select by recency or disclose raw state', async t => {
   const { policy, reservations, cwd } = setup(t);
   const seen = [];

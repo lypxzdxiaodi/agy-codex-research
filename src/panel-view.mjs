@@ -3,7 +3,7 @@ import { PanelClientRequest } from './panel-client-request.mjs';
 import { validSessions, filteredSessions, validCatalog, applySelectedMutation } from './panel-selection.mjs';
 import { words } from './panel-words.mjs';
 import { CLIENT_MS } from './interaction-budget.mjs';
-const app = new App({ name: 'AGY Research Control', version: '0.3.0-preview.3' });
+const app = new App({ name: 'AGY Research Control', version: '0.3.0-preview.4' });
 const el = id => document.getElementById(id);
 const refresh = el('refresh'), select = el('sessions'), native = el('native'), hybrid = el('hybrid'), notice = el('notice'), details = el('details');
 const models = el('models'), catalog = el('catalog');
@@ -50,7 +50,12 @@ const chosen = () => sessions.find(s => s.conversationId === select.value);
 function render() {
   const s = chosen();
   refresh.disabled = !connected || busy;
-  models.disabled = !connected || busy || !s;
+  models.disabled = !connected || busy;
+  el('catalog-status').textContent=options.length
+    ? tr(options.length+' available',options.length+' 个可用模型')
+    : tr('No models loaded','未加载模型');
+  models.textContent=options.length?tr('Refresh models','刷新模型'):tr('Load models','加载模型');
+  el('model-fields').hidden=!options.length;
   filter.disabled=!connected||busy||!sessions.length;
   el('connection').textContent=connected?tr('Connected','已连接'):failedConnection?tr('Not connected — reopen the panel','未连接 — 请重新打开侧栏'):tr('Connecting to Antigravity…');
   const matches=s?.modelPreference&&options.some(m=>m.model===s.modelPreference.model&&m.efforts.includes(s.modelPreference.effort));
@@ -108,7 +113,7 @@ function fillSessionOptions(preserve='') {
   }
   for(const s of visible){
     const workspace=s.cwd??tr('(no workspace)','（无工作区）');
-    select.append(new Option(workspace+' | '+s.conversationId.slice(0,8)+' | '+s.mode,s.conversationId));
+    select.append(new Option(s.conversationId.slice(0,8)+' · '+(workspace.split(/[\\/]/).filter(Boolean).pop()||workspace)+' · '+s.mode,s.conversationId));
   }
   select.value=visible.some(s=>s.conversationId===preserve)?preserve:'';
 }
@@ -128,7 +133,7 @@ function fillEfforts(preserve='') {
 }
 function fillModels(preserve=chosen()?.modelPreference?.model,preserveEffort=chosen()?.modelPreference?.effort) {
   model.replaceChildren(new Option(tr('Choose a model'), ''));
-  for (const m of options) if (m.efforts.length) model.append(new Option(m.name + ' (' + m.model + ')', m.model));
+  for (const m of options) if (m.efforts.length) model.append(new Option(m.name===m.model?m.model:m.name + ' (' + m.model + ')', m.model));
   model.value = options.some(m=>m.model===preserve&&m.efforts.length)?preserve:''; fillEfforts(preserveEffort);
 }
 function retainConfiguration(before,response,kind,value){
@@ -183,7 +188,7 @@ function closePanel(){
 app.onteardown=async()=>{closePanel();return {}};
 window.addEventListener('pagehide',closePanel);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')closePanel()});
-async function act(fn) {
+async function act(fn,{catalogOnly=false}={}) {
   if (!connected || busy) return;
   busy = true; say(stageMessages.sent); render();
   cancelRequest.hidden=false;cancelRequest.disabled=false;requestClock.hidden=false;
@@ -192,27 +197,30 @@ async function act(fn) {
   tick();const timer=setInterval(tick,250);
   try { await fn(); }
   catch(error) {
-    clearSnapshots();
+    if(!catalogOnly)clearSnapshots();
     say(errorMessages[error?.category]??errorMessages.invalid_response);
   }
   finally { clearInterval(timer);cancelRequest.hidden=true;cancelRequest.disabled=true;requestClock.hidden=true;busy = false; render(); }
 }
+function showCatalog(items){
+  if(!validCatalog(items))throw Error('Unexpected catalog');
+  catalog.textContent=items.map(m=>m.model+' · '+m.efforts.join(', ')).join('\n');
+  options=items.filter(m=>m.efforts.length);
+}
 refresh.addEventListener('click', () => act(async () => {
-  const data = await request('panel_list', {});
+  const data = await request('panel_list', {includeModels:true});
   if (!validSessions(data)) throw Error('Unexpected response');
-  sessions = data.conversations; options = []; catalog.textContent = ''; fill();
+  sessions = data.conversations; showCatalog(validCatalog(data.models)?data.models:[]); fill();
+  if(sessions.length&&!options.length){say('Catalog unavailable. Retry Load models.');return}
   say(sessions.length ? 'Choose the exact conversation. Nothing has been changed.' : 'No observed conversations. Use the conversation once so the host hook can observe it.');
 }));
 models.addEventListener('click', () => act(async () => {
-  options = []; catalog.textContent = ''; fillModels();
   const data = await request('panel_models', {});
-  if (!validCatalog(data.models)) throw Error('Unexpected catalog');
-  catalog.textContent = data.models.map(m => m.name + ' (' + m.model + ') | efforts: ' +
-    (m.efforts.join(', ') || '(none listed)') + ' | suggested: ' + (m.defaultEffort ?? '(none)')).join('\n') || 'No visible models returned.';
-  options = data.models; fillModels();
+  showCatalog(data.models); fillModels();
+  if(!options.length){say('Catalog unavailable. Retry Load models.');return}
   say('Catalog loaded. Explicitly select a model and effort, then save with local confirmation. Nothing has changed.');
-}));
-select.addEventListener('change', () => { clearTasks(); fillThreads(); fillModels(); });
+},{catalogOnly:true}));
+select.addEventListener('change', () => { clearTasks(); fillThreads(); fillModels();say(chosen()?'Check the selected conversation and profile.':'Choose the exact conversation. Nothing has been changed.'); });
 listTasks.addEventListener('click', () => {
   const s=chosen(); if(!s||s.snapshotStale) return;
   return act(async()=>{

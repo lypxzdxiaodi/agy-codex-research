@@ -25,7 +25,7 @@ export function createPanelServer({ policy, reservations, presenter, html, catal
     title: 'Gemini / Codex collaboration',
     description: 'Open the control panel. Does not disclose sessions, change settings or start work.',
     inputSchema: empty,
-    _meta: { ui: { resourceUri: PANEL_URI }, 'com.google.antigravity/ui': { entrypoints: [{ type: 'aux_pane', title: 'Gemini / Codex' }] } }
+    _meta: { ui: { resourceUri: PANEL_URI }, 'com.google.antigravity/ui': { entrypoints: [{ type: 'aux_pane', title: 'Gemini / Codex' },{type:'global',title:'Codex Research'}] } }
   }, async () => text('Open the collaboration side panel in Antigravity App. Select an observed conversation explicitly.'));
   // Opaque per-request identifier, no conversation identity or consent.
   const idSchema = z.string().regex(requestIdPattern);
@@ -41,7 +41,7 @@ export function createPanelServer({ policy, reservations, presenter, html, catal
     if(outcome.diagnostic)return {...text('Control panel request not completed. Check the diagnostic category and retry safely.'),isError:true,structuredContent:{diagnostic:outcome.diagnostic}};
     return {...text('Local user confirmation completed. View the result in the panel.'),structuredContent:outcome.result};
   });
-  helper('panel_list', 'Request local user confirmation to view observed conversations.', empty, (a,s) => panel.list(a,s));
+  helper('panel_list', 'Request local confirmation for observed conversations and optionally the model catalog.', z.strictObject({includeModels:z.literal(true).optional()}), (a,s) => panel.list(a,s));
   helper('panel_models', 'Request local confirmation to read the configured Codex model catalog. Does not start a task.', empty, (a,s) => panel.models(a,s));
   helper('panel_set_mode', 'Request local user confirmation to change the exact selected conversation mode.', z.strictObject({
     conversationId: z.string(), revision: z.number().int().nonnegative(), mode: z.enum(['native','hybrid'])

@@ -614,12 +614,12 @@
           "scope": "Preview.2 Windows user report: immediate invalid response before consent. Reproduced in Chromium sandbox with installed HTML and mock host: no panel_list, retry busy. Preview.3 wraps browser timers and guards setup cleanup. Both regression tests fail before and pass after. Two clicks sent two requests and rendered synthetic choices in Chromium. No real user consent or inference tested."
         }
       ],
-      "next": "Verify Preview.3 commit CI, then retest list, cancel, retry and mode changes in the disposable existing Neon Low conversation with the exact new build. Preserve earlier artifacts. No inference. Record sanitized observations before accepting.",
+      "next": "Check Preview.4 CI and real global and auxiliary panel launches. Verify combined list and catalog approval, model save after hybrid, retry after cancellation and native restoration. No inference.",
       "remaining": [
         "User-side real Windows HWND visibility and screen bounds, native cancel/close/timeout, explicit sidebar cancel and retry, hidden-frame close/reopen and actual host cancellation forwarding; direct panel discovery, layout and language, exact session selection, model/mode save, native restoration without inference.",
         "Real model inference, command approvals/questions, remote SSH, and external-writer/crash behavior remain unverified; do not spend quota or use production research workspaces without separate approval."
       ],
-      "blocker": "Preview.2 failed desktop testing. Preview.3 still requires commit-specific CI and actual interactive Antigravity checks."
+      "blocker": "Preview.3 CI 50078597611 passed. Windows user reached hybrid but reported unavailable model picker. Dedicated CLI catalog succeeded. Preview.4 desktop acceptance pending."
     }
   ]
 }

@@ -93,14 +93,14 @@ jobs:
           node scripts/build-preview.mjs dist/bundle-a
           node scripts/build-preview.mjs dist/bundle-b
           mkdir -p dist/candidate
-          python3 scripts/zip-preview.py dist/bundle-a dist/candidate/agy-codex-research-0.3.0-preview.3.zip
+          python3 scripts/zip-preview.py dist/bundle-a dist/candidate/agy-codex-research-0.3.0-preview.4.zip
           python3 scripts/zip-preview.py dist/bundle-b dist/second.zip
-          cmp dist/candidate/agy-codex-research-0.3.0-preview.3.zip dist/second.zip
+          cmp dist/candidate/agy-codex-research-0.3.0-preview.4.zip dist/second.zip
           cd dist/candidate
-          sha256sum agy-codex-research-0.3.0-preview.3.zip > SHA256SUMS
+          sha256sum agy-codex-research-0.3.0-preview.4.zip > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: agy-codex-research-0.3.0-preview.3-candidate
+          name: agy-codex-research-0.3.0-preview.4-candidate
           path: dist/candidate/
           if-no-files-found: error
       # Rebuild the immutable delivered baseline in a disposable checkout.
@@ -140,7 +140,7 @@ jobs:
           python-version: '3.12'
       - uses: actions/download-artifact@v4
         with:
-          name: agy-codex-research-0.3.0-preview.3-candidate
+          name: agy-codex-research-0.3.0-preview.4-candidate
           path: dist/candidate
       - run: python scripts/extract-preview-fixture.py dist/candidate dist/extracted
       - run: npm ci --ignore-scripts

@@ -118,7 +118,7 @@ if ($p.kind -eq 'question') {
   if ($p.kind -eq 'recovery') {
     $label.Text = 'Release only after you personally verified that all descendant and external writers have stopped. This does not stop any process.'
   } elseif ($p.kind -eq 'panel-access') {
-    $label.Text = 'Allow this client to view observed conversations and their workspaces. Data may be visible to the model or host logs.'
+    $label.Text = if ($p.includeModels) { 'Share observed sessions, workspaces and the Codex model catalog with this panel. No task starts.' } else { 'Allow this client to view observed conversations and their workspaces. Data may be visible to the model or host logs.' }
   } elseif ($p.kind -eq 'panel-models') {
     $label.Text = 'Read available Codex models and reasoning efforts. Does not start a task. Data may be visible to the model or host logs.'
   } elseif ($p.kind -eq 'panel-thread-status') {
@@ -157,7 +157,7 @@ $cancel = New-Object Windows.Forms.Button
 $cancel.Text = 'Cancel'; $cancel.DialogResult = 'Cancel'
 $ok = New-Object Windows.Forms.Button
 $ok.AutoSize = $true
-if ($p.kind -eq 'question') { $ok.Text = 'Submit my answers' } elseif ($p.kind -eq 'recovery') { $ok.Text = 'Writers stopped - release' } elseif ($p.kind -eq 'panel-access') { $ok.Text = 'Show conversations' } elseif ($p.kind -eq 'panel-models') { $ok.Text = 'Show model options' } elseif ($p.kind -eq 'panel-thread-status') { $ok.Text = 'View thread status' } elseif ($p.kind -eq 'panel-model-preference') { $ok.Text = 'Save exact model and effort' } elseif ($p.kind -eq 'panel-mode') { $ok.Text = 'Change this mode' } elseif ($p.kind -eq 'governance-opt-in') { $ok.Text = 'Change governance only' } elseif ($p.kind -eq 'governance-list') { $ok.Text = 'Show task summaries' } elseif ($p.kind -eq 'governance-detail') { $ok.Text = 'Show current task detail' } elseif ($p.kind -eq 'governance-plan') { $ok.Text = 'Register plan only' } elseif ($p.kind -eq 'governance-revise') { $ok.Text = 'Revise scope only' } elseif ($p.kind -eq 'governance-link') { $ok.Text = 'Associate this task' } elseif ($p.kind -eq 'governance-approve-task') { $ok.Text = 'Approve exact task scope' } elseif ($p.kind -eq 'governance-orphan-cancel') { $ok.Text = 'Writers stopped - cancel intent' } elseif ($p.kind -eq 'governance-archive') { $ok.Text = 'Archive existing outcome' } elseif ($p.kind -eq 'governance-accept-task') { $ok.Text = 'I verified all checks - accept task' } else { $ok.Text = 'Approve once' }
+if ($p.kind -eq 'question') { $ok.Text = 'Submit my answers' } elseif ($p.kind -eq 'recovery') { $ok.Text = 'Writers stopped - release' } elseif ($p.kind -eq 'panel-access') { $ok.Text = if ($p.includeModels) { "Show sessions and models" } else { "Show conversations" } } elseif ($p.kind -eq 'panel-models') { $ok.Text = 'Show model options' } elseif ($p.kind -eq 'panel-thread-status') { $ok.Text = 'View thread status' } elseif ($p.kind -eq 'panel-model-preference') { $ok.Text = 'Save exact model and effort' } elseif ($p.kind -eq 'panel-mode') { $ok.Text = 'Change this mode' } elseif ($p.kind -eq 'governance-opt-in') { $ok.Text = 'Change governance only' } elseif ($p.kind -eq 'governance-list') { $ok.Text = 'Show task summaries' } elseif ($p.kind -eq 'governance-detail') { $ok.Text = 'Show current task detail' } elseif ($p.kind -eq 'governance-plan') { $ok.Text = 'Register plan only' } elseif ($p.kind -eq 'governance-revise') { $ok.Text = 'Revise scope only' } elseif ($p.kind -eq 'governance-link') { $ok.Text = 'Associate this task' } elseif ($p.kind -eq 'governance-approve-task') { $ok.Text = 'Approve exact task scope' } elseif ($p.kind -eq 'governance-orphan-cancel') { $ok.Text = 'Writers stopped - cancel intent' } elseif ($p.kind -eq 'governance-archive') { $ok.Text = 'Archive existing outcome' } elseif ($p.kind -eq 'governance-accept-task') { $ok.Text = 'I verified all checks - accept task' } else { $ok.Text = 'Approve once' }
 $ok.DialogResult = 'OK'
 $ok.Enabled = $false
 [void]$buttons.Controls.Add($cancel); [void]$buttons.Controls.Add($ok)
@@ -213,7 +213,7 @@ export async function windowsUserPresenter(prompt, signal, progress) {
   const display = JSON.stringify(prompt, null, 2).replace(/[\u061c\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g,
     c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
   const encoded = Buffer.from(SCRIPT, 'utf16le').toString('base64');
-  const input = JSON.stringify({ kind: prompt.kind, display });
+  const input = JSON.stringify({ kind: prompt.kind, display, includeModels:prompt.includeModels===true });
   if (Buffer.byteLength(input) > 65536) fail();
   const result = await runPromptProcess(exe, ['-NoLogo', '-NoProfile', '-NonInteractive', '-STA', '-EncodedCommand', encoded],
     input, { windowsHide: false, signal, progress, timeout: PROMPT_MS });

@@ -45,11 +45,21 @@ export class ControlPanel {
     } finally { this.#pending = false; }
   }
   async list(args, signal) {
-    exactKeys(args, []);
+    const includeModels=args?.includeModels===true;
+    exactKeys(args, includeModels ? ['includeModels'] : []);
     return this.#confirmed({
       kind: 'panel-access',
-      scope: 'Observed conversation UUIDs, workspace paths, modes, revisions, owned thread IDs and reservation status; this client may expose them to its model or logs.'
-    }, 'view', signal, () => {
+      includeModels,
+      scope: (includeModels ? 'Also read available Codex models and reasoning efforts. No inference. ' : '') +
+        'Observed conversation UUIDs, workspace paths, modes, revisions, owned thread IDs and reservation status; this client may expose them to its model or logs.'
+    }, 'view', signal, async () => {
+      // Catalog failure must not lock the user out of native mode or recovery.
+      let models=null;
+      if(includeModels){
+        try { models=await this.catalogReader(signal); }
+        catch { models=null; }
+        checkAbort(signal);
+      }
       const sessions = this.policy.list().map(project).sort((a,b) => a.conversationId.localeCompare(b.conversationId));
       // Bounded first increment; add explicit pagination before supporting larger stores.
       if (sessions.length > 200) fail();
@@ -60,7 +70,7 @@ export class ControlPanel {
         return { ...s,
           ownedThreadIds: state.owners.filter(o => o.conversationId === s.conversationId).map(o => o.threadId).sort(),
           reservation: active ? { state: active.uncertain ? 'uncertain' : 'reserved', threadId: active.threadId } : null };
-      }), selection: null };
+      }), selection: null, ...(includeModels?{models}:{}) };
     });
   }
   async models(args, signal) {
