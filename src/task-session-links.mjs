@@ -4,6 +4,7 @@ import {isDeepStrictEqual} from 'node:util';
 import {workspaceFor,workspacesConflict} from './canonical-workspace.mjs';
 import {requireRevision,requireDependencies} from './task-ledger-v2.mjs';
 
+import { InteractionError, throwIfCancelled } from './interaction-budget.mjs';
 const fail=()=>{throw Error('Task session association denied or unavailable');};
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const exact=(v,keys)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
@@ -16,11 +17,15 @@ export class TaskSessionLinks {
     this.policy=policy;this.reservations=reservations;this.store=store;this.presenter=presenter;
   }
   async #confirm(prompt,decision,signal,action) {
-    if(this.#pending||signal?.aborted||typeof this.presenter!=='function')fail();
+    throwIfCancelled(signal);
+    if(this.#pending)throw new InteractionError('busy');
+    if(typeof this.presenter!=='function')throw new InteractionError('launch');
     this.#pending=true;
     try {
-      const result=await this.presenter(structuredClone(prompt));
-      if(signal?.aborted||!exact(result,['decision'])||result.decision!==decision)fail();
+      const result=await this.presenter(structuredClone(prompt),signal);
+      throwIfCancelled(signal);
+      if(!exact(result,['decision']))throw new InteractionError('invalid_response');
+      if(result.decision!==decision)throw new InteractionError(result.decision==='cancel'?'cancelled':'denied');
       return action();
     } finally {this.#pending=false;}
   }

@@ -1,4 +1,4 @@
-# AGY Codex Research — 0.3.0-preview.1 candidate
+# AGY Codex Research — 0.3.0-preview.2 candidate
 
 This is a local test candidate, not a released or desktop-verified plugin. Only use it after the maintainer identifies the exact accepted candidate commit and artifact. Start with a disposable local workspace and no running research experiments.
 

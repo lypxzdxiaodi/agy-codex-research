@@ -5,15 +5,17 @@ import { z } from 'zod';
 import { ControlPanel } from './control-panel.mjs';
 import { TaskSessionLinks } from './task-session-links.mjs';
 import { Store } from './store.mjs';
+import { PanelInteraction, requestIdPattern } from './panel-interaction.mjs';
 
 export const PANEL_URI = 'ui://agy-research/control.html';
 const empty = z.strictObject({});
 const text = message => ({ content: [{ type: 'text', text: message }] });
 export function createPanelServer({ policy, reservations, presenter, html, catalogReader, statusReader, store = new Store() }) {
   if (typeof html !== 'string' || !html.length || Buffer.byteLength(html) > 10 * 1024 * 1024) throw Error('Build the offline control panel first.');
-  const panel = new ControlPanel(policy, reservations, presenter, catalogReader, statusReader);
-  const governance = new TaskSessionLinks(policy, reservations, store, presenter);
-  let pending = false;
+  const interactions = new PanelInteraction();
+  const present = (prompt, signal) => presenter(prompt, signal, stage => interactions.progress(signal,stage));
+  const panel = new ControlPanel(policy, reservations, present, catalogReader, statusReader);
+  const governance = new TaskSessionLinks(policy, reservations, store, present);
   const server = new McpServer({ name: 'agy-research-control', version: '0.2.0' });
   registerAppResource(server, 'Collaboration controls', PANEL_URI, {
     mimeType: RESOURCE_MIME_TYPE,
@@ -25,17 +27,19 @@ export function createPanelServer({ policy, reservations, presenter, html, catal
     inputSchema: empty,
     _meta: { ui: { resourceUri: PANEL_URI }, 'com.google.antigravity/ui': { entrypoints: [{ type: 'aux_pane', title: 'Gemini / Codex' }] } }
   }, async () => text('Open the collaboration side panel in Antigravity App. Select an observed conversation explicitly.'));
+  // Opaque per-request identifier, no conversation identity or consent.
+  const idSchema = z.string().regex(requestIdPattern);
+  for (const [name,action] of [['panel_request_state', id=>interactions.status(id)],['panel_cancel_request',id=>interactions.cancel(id)]]) {
+    registerAppTool(server,name,{description:'Inspect or cancel only the matching control-panel request. Never stops Codex work.',inputSchema:z.strictObject({requestId:idSchema}),
+      _meta:{ui:{resourceUri:PANEL_URI,visibility:['app']}}},async ({requestId})=>({...text('Control panel request state.'),structuredContent:action(requestId)}));
+  }
   const helper = (name, description, inputSchema, run) => registerAppTool(server, name, {
-    description, inputSchema, _meta: { ui: { resourceUri: PANEL_URI, visibility: ['app'] } }
+    description, inputSchema:inputSchema.extend({requestId:idSchema.optional()}), _meta: { ui: { resourceUri: PANEL_URI, visibility: ['app'] } }
   }, async (args, extra) => {
-    if (pending) return { ...text('Another control panel request is pending.'), isError: true };
-    pending = true;
-    try {
-      const result = await run(args, extra.signal);
-      return { ...text('Local user confirmation completed. View the result in the panel.'), structuredContent: result };
-    } catch {
-      return { ...text('Control panel request denied or unavailable. Refresh and explicitly confirm locally.'), isError: true };
-    } finally { pending = false; }
+    const {requestId,...scope}=args;
+    const outcome=await interactions.run(requestId,extra.signal,signal=>run(scope,signal));
+    if(outcome.diagnostic)return {...text('Control panel request not completed. Check the diagnostic category and retry safely.'),isError:true,structuredContent:{diagnostic:outcome.diagnostic}};
+    return {...text('Local user confirmation completed. View the result in the panel.'),structuredContent:outcome.result};
   });
   helper('panel_list', 'Request local user confirmation to view observed conversations.', empty, (a,s) => panel.list(a,s));
   helper('panel_models', 'Request local confirmation to read the configured Codex model catalog. Does not start a task.', empty, (a,s) => panel.models(a,s));

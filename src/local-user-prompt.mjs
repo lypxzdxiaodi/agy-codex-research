@@ -1,5 +1,6 @@
 // A local desktop presenter, not a model tool or a proof of OS-user isolation.
-import { execFile } from 'node:child_process';
+import { runPromptProcess } from './prompt-process.mjs';
+import { InteractionError, PROMPT_MS } from './interaction-budget.mjs';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -92,11 +93,13 @@ $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
-if (-not [Environment]::UserInteractive) { exit 1 }
+if (-not [Environment]::UserInteractive) { exit 3 }
+Add-Type -Namespace Agy -Name Native -MemberDefinition '[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool IsWindowVisible(System.IntPtr hWnd);'
 $p = [Console]::In.ReadToEnd() | ConvertFrom-Json
 $f = New-Object Windows.Forms.Form
 $f.Text = 'AGY Codex - explicit local user confirmation'
-$f.Width = 850; $f.Height = 680; $f.StartPosition = 'CenterScreen'
+$area = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+$f.Width = [Math]::Min(850, $area.Width); $f.Height = [Math]::Min(680, $area.Height); $f.StartPosition = 'CenterScreen'
 $f.TopMost = $true
 $details = New-Object Windows.Forms.TextBox
 $details.Multiline = $true; $details.ReadOnly = $true
@@ -156,13 +159,30 @@ $ok = New-Object Windows.Forms.Button
 $ok.AutoSize = $true
 if ($p.kind -eq 'question') { $ok.Text = 'Submit my answers' } elseif ($p.kind -eq 'recovery') { $ok.Text = 'Writers stopped - release' } elseif ($p.kind -eq 'panel-access') { $ok.Text = 'Show conversations' } elseif ($p.kind -eq 'panel-models') { $ok.Text = 'Show model options' } elseif ($p.kind -eq 'panel-thread-status') { $ok.Text = 'View thread status' } elseif ($p.kind -eq 'panel-model-preference') { $ok.Text = 'Save exact model and effort' } elseif ($p.kind -eq 'panel-mode') { $ok.Text = 'Change this mode' } elseif ($p.kind -eq 'governance-opt-in') { $ok.Text = 'Change governance only' } elseif ($p.kind -eq 'governance-list') { $ok.Text = 'Show task summaries' } elseif ($p.kind -eq 'governance-detail') { $ok.Text = 'Show current task detail' } elseif ($p.kind -eq 'governance-plan') { $ok.Text = 'Register plan only' } elseif ($p.kind -eq 'governance-revise') { $ok.Text = 'Revise scope only' } elseif ($p.kind -eq 'governance-link') { $ok.Text = 'Associate this task' } elseif ($p.kind -eq 'governance-approve-task') { $ok.Text = 'Approve exact task scope' } elseif ($p.kind -eq 'governance-orphan-cancel') { $ok.Text = 'Writers stopped - cancel intent' } elseif ($p.kind -eq 'governance-archive') { $ok.Text = 'Archive existing outcome' } elseif ($p.kind -eq 'governance-accept-task') { $ok.Text = 'I verified all checks - accept task' } else { $ok.Text = 'Approve once' }
 $ok.DialogResult = 'OK'
+$ok.Enabled = $false
 [void]$buttons.Controls.Add($cancel); [void]$buttons.Controls.Add($ok)
 [void]$bottom.Controls.Add($answer); [void]$bottom.Controls.Add($label); [void]$bottom.Controls.Add($buttons)
 [void]$f.Controls.Add($details); [void]$f.Controls.Add($bottom)
 $f.CancelButton = $cancel
-$f.Add_Shown({ [void]$cancel.Focus() })
+$script:failure = 2
+$timer = New-Object Windows.Forms.Timer
+$timer.Interval = 35000
+$timer.Add_Tick({ $script:failure = 4; $f.Close() })
+# Check the actual native HWND after Shown is dispatched. Do not allow an
+# affirmative click before verifying visibility and screen intersection.
+$f.Add_Shown({
+  [void]$cancel.Focus()
+  [void]$f.BeginInvoke([Action]{
+    $visible = [Agy.Native]::IsWindowVisible($f.Handle)
+    $inside = @([Windows.Forms.Screen]::AllScreens | Where-Object { $_.WorkingArea.Contains($f.Bounds) }).Count -gt 0
+    if (-not $visible -or -not $inside) { $script:failure = 3; $f.Close(); return }
+    [Console]::Error.Write('AGY_WINDOW_VISIBLE' + [char]10)
+    $ok.Enabled = $true
+  })
+})
 try {
-  if ($f.ShowDialog() -ne [Windows.Forms.DialogResult]::OK) { exit 1 }
+  $timer.Start()
+  if ($f.ShowDialog() -ne [Windows.Forms.DialogResult]::OK) { exit $script:failure }
   if ($p.kind -eq 'question') {
     [Console]::WriteLine($answer.Text)
   } elseif ($p.kind -eq 'recovery') { [Console]::WriteLine('{"decision":"release"}') }
@@ -182,27 +202,23 @@ try {
   elseif ($p.kind -eq 'governance-archive') { [Console]::WriteLine('{"decision":"archive-task"}') }
   elseif ($p.kind -eq 'governance-accept-task') { [Console]::WriteLine('{"decision":"accept-task-result"}') }
   else { [Console]::WriteLine('{"decision":"accept"}') }
-} finally { $f.Dispose() }
+} finally { $timer.Stop(); $timer.Dispose(); $f.Dispose() }
 `;
 
-export async function windowsUserPresenter(prompt) {
+export async function windowsUserPresenter(prompt, signal, progress) {
   if (!['command', 'question', 'recovery', 'panel-access', 'panel-mode', 'panel-models', 'panel-model-preference', 'panel-thread-status', 'governance-opt-in', 'governance-list', 'governance-detail', 'governance-plan', 'governance-revise', 'governance-link', 'governance-approve-task', 'governance-orphan-cancel', 'governance-archive', 'governance-accept-task'].includes(prompt?.kind)) fail();
-  if (process.platform !== 'win32' || !process.env.SystemRoot || !path.win32.isAbsolute(process.env.SystemRoot)) fail();
+  if (process.platform !== 'win32' || !process.env.SystemRoot || !path.win32.isAbsolute(process.env.SystemRoot)) throw new InteractionError('launch');
   const exe = path.win32.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
   // Escape formatting controls in displayed JSON, not in the actual request.
   const display = JSON.stringify(prompt, null, 2).replace(/[\u061c\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g,
     c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
   const encoded = Buffer.from(SCRIPT, 'utf16le').toString('base64');
-  const out = await new Promise((resolve, reject) => {
-    const child = execFile(exe, ['-NoLogo', '-NoProfile', '-NonInteractive', '-STA', '-EncodedCommand', encoded],
-      { windowsHide: true, timeout: 120000, maxBuffer: 65536, encoding: 'utf8' }, (err, stdout) => err ? reject(Error('Local user confirmation unavailable.')) : resolve(stdout));
-    child.stdin.on('error', () => {});
-    child.stdin.end(JSON.stringify({ kind: prompt.kind, display }));
-  });
-  try {
-    const result = JSON.parse(out);
-    return prompt.kind === 'question' ? { answers: result } : result;
-  } catch { return fail(); }
+  const input = JSON.stringify({ kind: prompt.kind, display });
+  if (Buffer.byteLength(input) > 65536) fail();
+  const result = await runPromptProcess(exe, ['-NoLogo', '-NoProfile', '-NonInteractive', '-STA', '-EncodedCommand', encoded],
+    input, { windowsHide: false, signal, progress, timeout: PROMPT_MS });
+  if (!object(result)) throw new InteractionError('invalid_response');
+  return prompt.kind === 'question' ? { answers: result } : result;
 }
 
 
@@ -218,7 +234,7 @@ const posixDecisions = Object.freeze({
   'governance-revise': 'revise-task-scope', 'governance-link': 'link-task', 'governance-approve-task': 'approve-task-scope',
   'governance-orphan-cancel': 'cancel-orphan', 'governance-archive': 'archive-task', 'governance-accept-task': 'accept-task-result', question: null
 });
-export async function posixUserPresenter(prompt, python = process.env.AGY_RESEARCH_GUI_PYTHON) {
+export async function posixUserPresenter(prompt, python = process.env.AGY_RESEARCH_GUI_PYTHON, signal, progress) {
   if (!['linux', 'darwin'].includes(process.platform) ||
       !Object.hasOwn(posixDecisions, prompt?.kind) ||
       typeof python !== 'string' || !path.isAbsolute(python) ||
@@ -234,20 +250,12 @@ export async function posixUserPresenter(prompt, python = process.env.AGY_RESEAR
   const input = JSON.stringify({ kind: prompt.kind, display });
   if (Buffer.byteLength(input) > 65536) fail();
   const script = fileURLToPath(new URL('./posix-user-prompt.py', import.meta.url));
-  const out = await new Promise((resolve, reject) => {
-    const child = execFile(executable, ['-I', '-B', script],
-      { timeout: 120000, maxBuffer: 65536, encoding: 'utf8', shell: false },
-      (err, stdout) => err ? reject(Error('Local user confirmation unavailable.')) : resolve(stdout));
-    child.stdin.on('error', () => {});
-    child.stdin.end(input);
-  });
-  let result;
-  try { result = JSON.parse(out); } catch { return fail(); }
+  const result = await runPromptProcess(executable, ['-I', '-B', script], input, {signal,progress});
   if (!object(result)) fail();
   if (prompt.kind === 'question') return { answers: result };
   if (Object.keys(result).length !== 1 || result.decision !== posixDecisions[prompt.kind]) fail();
   return result;
 }
-export function localUserPresenter(prompt) {
-  return process.platform === 'win32' ? windowsUserPresenter(prompt) : posixUserPresenter(prompt);
+export function localUserPresenter(prompt, signal, progress) {
+  return process.platform === 'win32' ? windowsUserPresenter(prompt, signal, progress) : posixUserPresenter(prompt, undefined, signal, progress);
 }

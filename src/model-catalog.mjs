@@ -38,8 +38,12 @@ export function modelCatalogReader(makeApp) {
   return async signal => {
     checkAbort(signal);
     const app = makeApp();
-    try { return await readModelCatalog((method, params) => app.call(method, params), signal); }
-    finally { await app.close(); }
+    let closing;
+    const close=()=>closing??=Promise.resolve().then(()=>app.close());
+    const abort=()=>{void close().catch(()=>{})};
+    signal?.addEventListener('abort',abort,{once:true});
+    try { checkAbort(signal); return await readModelCatalog((method, params) => app.call(method, params), signal); }
+    finally { signal?.removeEventListener('abort',abort); await close(); }
   };
 }
 

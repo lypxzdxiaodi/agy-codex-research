@@ -7,7 +7,7 @@ import sys
 import zipfile
 
 base, dest = map(pathlib.Path, sys.argv[1:])
-name = "agy-codex-research-0.3.0-preview.1.zip"
+name = "agy-codex-research-0.3.0-preview.2.zip"
 expected = (base / "SHA256SUMS").read_text(encoding="utf-8").split()
 if len(expected) != 2 or expected[1] != name:
     raise ValueError("Unexpected checksum manifest")
@@ -27,6 +27,6 @@ with zipfile.ZipFile(archive) as z:
         seen.add(key)
     z.extractall(dest)
 build = json.loads((dest / "BUILD.json").read_text(encoding="utf-8"))
-if build["sourceCommit"] != os.environ["GITHUB_SHA"] or build["version"] != "0.3.0-preview.1":
+if build["sourceCommit"] != os.environ["GITHUB_SHA"] or build["version"] != "0.3.0-preview.2":
     raise ValueError("Artifact does not match exact CI commit")
 print("Verified exact candidate SHA-256:", expected[0])

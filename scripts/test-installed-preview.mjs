@@ -61,7 +61,7 @@ async function verify(active){
   }
 }
 try{
-  const installed=run('install',{source});assert.equal(installed.version,'0.3.0-preview.1');
+  const installed=run('install',{source});assert.equal(installed.version,'0.3.0-preview.2');
   await verify(installed.active);
   const updated=run('update',{source});assert.ok(updated.backupId);
   const restored=run('rollback',{backupId:updated.backupId});assert.equal(restored.version,installed.version);

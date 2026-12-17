@@ -525,13 +525,18 @@
       "id": "AGY-007",
       "kind": "implementation",
       "milestone": "Preview.2",
-      "status": "active",
+      "status": "awaiting-ci",
       "dependsOn": [
         "AGY-006"
       ],
       "scope": "Preview.2 Windows confirmation visibility, request deadlines, cancellation and diagnostics",
-      "evidence": [],
-      "next": "Run regression tests against baseline, implement bounded confirmation and cancellation, inspect CI and distinguish headless from desktop evidence.",
+      "evidence": [
+        {
+          "result": "local",
+          "scope": "Preview.1 baseline 125/125 local Node 24; regression 0/3 before fix; 132/132 after including deterministic clock, cancellation and real local fixture child tests. Node 20/22 matrix and actual SDK/install tests pending CI."
+        }
+      ],
+      "next": "Verify new exact CI and fix any SDK/packaging failures. Verify real Windows interactive HWND and host forwarding manually; proceed to independent sidebar increment after offline green.",
       "remaining": [
         "Real Windows Antigravity desktop verification remains pending; no paid inference."
       ]

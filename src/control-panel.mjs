@@ -2,10 +2,11 @@
 // App-only metadata is presentation, not authorization. Every disclosure or
 // mode mutation requires a trusted local presenter; callers cannot supply consent.
 import { exactModelPreference, requireModelPreference } from './model-catalog.mjs';
+import { InteractionError, throwIfCancelled } from './interaction-budget.mjs';
 const modes = new Set(['native', 'hybrid']);
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fail = () => { throw Error('Control panel request denied or unavailable.'); };
-const checkAbort = signal => { if (signal?.aborted) fail(); };
+const checkAbort = throwIfCancelled;
 function exactKeys(a, keys) {
   if (!a || typeof a !== 'object' || Array.isArray(a) ||
       Object.keys(a).length !== keys.length || keys.some(k => !Object.hasOwn(a, k))) fail();
@@ -31,13 +32,14 @@ export class ControlPanel {
   }
   async #confirmed(prompt, decision, signal, action) {
     checkAbort(signal);
-    if (this.#pending || typeof this.presenter !== 'function') fail();
+    if (this.#pending) throw new InteractionError('busy');
+    if (typeof this.presenter !== 'function') throw new InteractionError('launch');
     this.#pending = true;
     try {
-      const response = await this.presenter(structuredClone(prompt));
+      const response = await this.presenter(structuredClone(prompt), signal);
       checkAbort(signal);
-      exactKeys(response, ['decision']);
-      if (response.decision !== decision) fail();
+      if (!response || Object.keys(response).length !== 1 || !Object.hasOwn(response,'decision')) throw new InteractionError('invalid_response');
+      if (response.decision !== decision) throw new InteractionError(response.decision === 'cancel' ? 'cancelled' : 'denied');
       // No await between the final cancellation check and the synchronous CAS.
       return await action();
     } finally { this.#pending = false; }
@@ -83,7 +85,7 @@ export class ControlPanel {
         typeof this.catalogReader !== 'function') fail();
     const preference = exactModelPreference({ model: args.model, effort: args.effort });
     const before = project(this.policy.read(conversationId));
-    if (before.revision !== revision) fail();
+    if (before.revision !== revision) throw new InteractionError('conflict');
     return this.#confirmed({
       kind: 'panel-model-preference', conversationId: before.conversationId,
       cwd: before.cwd, revision, requestedModel: preference.model, requestedEffort: preference.effort,
@@ -104,7 +106,7 @@ export class ControlPanel {
         typeof threadId !== 'string' || !threadId.length || threadId.length > 512 || /[\s\0]/.test(threadId) ||
         typeof this.statusReader !== 'function') fail();
     const before = project(this.policy.read(conversationId));
-    if (before.revision !== revision) fail();
+    if (before.revision !== revision) throw new InteractionError('conflict');
     const owner = this.reservations.owned(before.conversationId, threadId);
     return this.#confirmed({
       kind: 'panel-thread-status', conversationId: before.conversationId,
@@ -131,7 +133,7 @@ export class ControlPanel {
     if (typeof conversationId !== 'string' || !uuid.test(conversationId) ||
         !modes.has(mode) || !Number.isSafeInteger(revision) || revision < 0) fail();
     const before = project(this.policy.read(conversationId));
-    if (before.revision !== revision) fail();
+    if (before.revision !== revision) throw new InteractionError('conflict');
     return this.#confirmed({
       kind: 'panel-mode', conversationId: before.conversationId, cwd: before.cwd,
       revision, previousMode: before.mode, requestedMode: mode,

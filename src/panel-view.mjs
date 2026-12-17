@@ -1,4 +1,6 @@
 import { App } from '@modelcontextprotocol/ext-apps';
+import { PanelClientRequest } from './panel-client-request.mjs';
+import { CLIENT_MS, InteractionError } from './interaction-budget.mjs';
 const app = new App({ name: 'AGY Research Control', version: '0.2.0' });
 const el = id => document.getElementById(id);
 const refresh = el('refresh'), select = el('sessions'), native = el('native'), hybrid = el('hybrid'), notice = el('notice'), details = el('details');
@@ -99,17 +101,49 @@ function clearTasks() {
 function clearSnapshots() {
   sessions = []; options = []; catalog.textContent = ''; fill();
 }
-async function request(name, args) {
-  const result = await app.callServerTool({ name, arguments: args });
-  if (result.isError || !result.structuredContent) throw Error('Request denied or unavailable.');
-  return result.structuredContent;
+const cancelRequest=el('cancel-request'),requestClock=el('request-clock');
+const stageMessages={
+  sent:'Request sent. Waiting for local confirmation (window visibility not verified).',
+  received:'Server received the request. Waiting for local confirmation (window visibility not verified).',
+  child_started:'Confirmation process started; window visibility not yet verified.',
+  window_visible:'Server verified the native confirmation window was visible. Review and decide there.'
+};
+const errorMessages={
+  busy:'Another confirmation is still pending. Cancel or close that window, then refresh and choose again.',
+  cancelled:'Request cancelled. A completed change may already have been saved; refresh and choose again.',
+  timeout:'Request timed out. Close any remaining confirmation window; refresh and choose again.',
+  launch:'Could not start the local confirmation window. Check the desktop environment and retry.',
+  invisible:'The Windows confirmation window was not visible on screen. No approval was accepted; retry.',
+  invalid_response:'Unexpected response. Refresh and choose again.',
+  conflict:'Configuration changed. Refresh and explicitly select the conversation again.',
+  denied:'Request denied or no longer available. Refresh and choose again.',
+  unavailable:'Connection or host request unavailable. Reopen the panel and retry.'
+};
+const clientRequest=new PanelClientRequest((name,args,opts)=>app.callServerTool({name,arguments:args},opts),{
+  onStage:stage=>{notice.textContent=stageMessages[stage]}
+});
+async function request(name,args){return clientRequest.run(name,args)}
+cancelRequest.addEventListener('click',()=>clientRequest.cancel());
+function closePanel(){
+  clientRequest.cancel();
+  clearSnapshots();
 }
+app.onteardown=async()=>{closePanel();return {}};
+window.addEventListener('pagehide',closePanel);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')closePanel()});
 async function act(fn) {
   if (!connected || busy) return;
-  busy = true; notice.textContent = 'Waiting for local user confirmation…'; render();
+  busy = true; notice.textContent = stageMessages.sent; render();
+  cancelRequest.hidden=false;cancelRequest.disabled=false;requestClock.hidden=false;
+  const started=performance.now();
+  const tick=()=>{requestClock.textContent='Request deadline: '+Math.max(0,Math.ceil((CLIENT_MS-(performance.now()-started))/1000))+' s'};
+  tick();const timer=setInterval(tick,250);
   try { await fn(); }
-  catch { clearSnapshots(); notice.textContent = 'Request denied, stale or unavailable. Show conversations again before retrying.'; }
-  finally { busy = false; render(); }
+  catch(error) {
+    clearSnapshots();
+    notice.textContent=errorMessages[error?.category]??errorMessages.invalid_response;
+  }
+  finally { clearInterval(timer);cancelRequest.hidden=true;cancelRequest.disabled=true;requestClock.hidden=true;busy = false; render(); }
 }
 refresh.addEventListener('click', () => act(async () => {
   const data = await request('panel_list', {});

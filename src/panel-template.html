@@ -15,6 +15,10 @@ select{width:100%;padding:8px}button{padding:8px 12px;margin:6px 6px 6px 0;curso
 </head>
 <body>
 <h1>Gemini / Codex</h1>
+<div id="request-status">
+<p id="notice" role="status" aria-live="polite">Connecting to Antigravity…</p>
+<p id="request-clock" hidden aria-live="off"></p><button id="cancel-request" hidden disabled>Cancel request</button>
+</div>
 <p>Native mode uses Gemini alone. Hybrid mode lets Gemini plan and delegate technical execution to Codex in the selected conversation. Turning hybrid off does not stop existing work.</p>
 <button id="refresh" disabled>Show observed conversations</button>
 <label for="sessions">Choose the exact conversation (no automatic selection)</label>
@@ -74,7 +78,6 @@ select{width:100%;padding:8px}button{padding:8px 12px;margin:6px 6px 6px 0;curso
 <select id="owned-thread" disabled><option value="">Choose a thread</option></select>
 <button id="read-status" disabled>Inspect stored status</button>
 <pre id="thread-status" style="white-space:pre-wrap;overflow-wrap:anywhere" aria-live="polite"></pre>
-<p id="notice" role="status" aria-live="polite">Connecting to Antigravity…</p>
 <p>Local confirmation is required for each list request, mode change and model save. Reserved or uncertain work is not proof of a live running process. Before new Codex work, explicitly choose a conversation, model and reasoning effort. The host or model may see these choices.</p>
 <button id="models" disabled>Show available Codex models</button>
 <pre id="catalog" style="white-space:pre-wrap;overflow-wrap:anywhere" aria-live="polite"></pre>

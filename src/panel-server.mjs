@@ -24,13 +24,18 @@ const statusReader = async (scope, signal) => {
     onNotification() {}, onExit() {},
     onServerRequest(id) { app.respondError(id, 'No user requests accepted in the diagnostic connection'); }
   }, { rpcTimeoutMs: 10000 });
+  let closing;
+  const close=()=>closing??=Promise.resolve().then(()=>app.close());
+  const abort=()=>{void close().catch(()=>{})};
+  signal?.addEventListener('abort',abort,{once:true});
   try {
+    if(signal?.aborted)throw Error('Canceled');
     const recovery = new StoredThreadRecovery(policy, reservations, (method, params) => {
       if (signal?.aborted || !['thread/read','thread/turns/list'].includes(method)) throw Error('Diagnostic unavailable');
       return app.call(method, params);
     });
     return await recovery.inspect(scope);
-  } finally { await app.close(); }
+  } finally { signal?.removeEventListener('abort',abort); await close(); }
 };
 const server = createPanelServer({ policy, reservations, presenter: localUserPresenter, html, catalogReader, statusReader });
 await server.connect(new StdioServerTransport());

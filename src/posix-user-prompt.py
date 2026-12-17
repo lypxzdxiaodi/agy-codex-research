@@ -81,9 +81,14 @@ def main():
     root.protocol("WM_DELETE_WINDOW", root.destroy)
     root.bind("<Escape>", lambda event: root.destroy())
     cancel.focus_set()
+    timed_out = []
+    def expire():
+        timed_out.append(True)
+        root.destroy()
+    root.after(35000, expire)
     root.mainloop()
     if len(response) != 1:
-        return 1
+        return 4 if timed_out else 2
     sys.stdout.write(json.dumps(response[0], ensure_ascii=True))
     return 0
 
