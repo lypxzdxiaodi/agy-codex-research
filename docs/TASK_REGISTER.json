@@ -589,7 +589,7 @@
       "id": "AGY-009",
       "kind": "release",
       "milestone": "Preview.2",
-      "status": "awaiting-ci",
+      "status": "blocked",
       "dependsOn": [
         "AGY-008"
       ],
@@ -598,12 +598,24 @@
         {
           "result": "local",
           "scope": "137 local root tests and extra presenter exit category assertions; release workflow now reconstructs exact delivered preview.1 from pinned source and requires original ZIP SHA, installs with original installer in isolated fixture, upgrades with current installer, rolls back and repeats new candidate lifecycle on three OSs. Actual matrix pending."
+        },
+        {
+          "commit": "2fbca5c66d4dbbe8ce2a2e376e02777e583adf5a",
+          "run": 50066090195,
+          "result": "success",
+          "scope": "All 12 jobs completed successfully, actual SDK integration both OSs, 137 root tests (134 pass + 3 platform skips on Windows), native Windows Codex 0.177.4 initialize and exit, reproducible preview.2, exact delivered preview.1 reconstruction using original ZIP digest; all three OSs upgraded and rolled back with preserved session/task state, re-upgraded and uninstalled. No desktop/inference.",
+          "artifact": 17121748382,
+          "version": "0.3.0-preview.2",
+          "zipSha256": "5ea1ba5cc1eb431ce1a419a8e39df0746745dc317be14a0716f4031ed26aa26d",
+          "artifactSha256": "8bcf50c743730ea077c995ecb3e369c56c0359baf9ad0e53fecc4bb7d1de0d7f"
         }
       ],
-      "next": "Review exact new CI including baseline ZIP digest, three cross-version install regressions and all matrix jobs; identify immutable candidate artifact and SHA for disposable real Windows test. Leave real desktop gate blocked until observed evidence.",
+      "next": "Pause development. User tests exact artifact 17121748382 from CI 50066090195 in disposable existing Neon Low conversation according to candidate README. Record sanitized actual window/host observations; address failures, or accept only if all required manual checks pass. Never substitute a later same-version artifact.",
       "remaining": [
-        "Real Windows Antigravity desktop verification remains pending; no paid inference."
-      ]
+        "User-side real Windows HWND visibility and screen bounds, native cancel/close/timeout, explicit sidebar cancel and retry, hidden-frame close/reopen and actual host cancellation forwarding; direct panel discovery, layout and language, exact session selection, model/mode save, native restoration without inference.",
+        "Real model inference, command approvals/questions, remote SSH, and external-writer/crash behavior remain unverified; do not spend quota or use production research workspaces without separate approval."
+      ],
+      "blocker": "Interactive Windows Antigravity 2.41.1 desktop is not available to this execution environment. Candidate is eligible for disposable user-side testing, not desktop/release acceptance."
     }
   ]
 }
