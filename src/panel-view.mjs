@@ -3,7 +3,7 @@ import { PanelClientRequest } from './panel-client-request.mjs';
 import { validSessions, filteredSessions, validCatalog, applySelectedMutation } from './panel-selection.mjs';
 import { words } from './panel-words.mjs';
 import { CLIENT_MS } from './interaction-budget.mjs';
-const app = new App({ name: 'AGY Research Control', version: '0.3.0-preview.2' });
+const app = new App({ name: 'AGY Research Control', version: '0.3.0-preview.3' });
 const el = id => document.getElementById(id);
 const refresh = el('refresh'), select = el('sessions'), native = el('native'), hybrid = el('hybrid'), notice = el('notice'), details = el('details');
 const models = el('models'), catalog = el('catalog');

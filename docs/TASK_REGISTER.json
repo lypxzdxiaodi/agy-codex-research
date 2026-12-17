@@ -608,14 +608,18 @@
           "version": "0.3.0-preview.2",
           "zipSha256": "5ea1ba5cc1eb431ce1a419a8e39df0746745dc317be14a0716f4031ed26aa26d",
           "artifactSha256": "8bcf50c743730ea077c995ecb3e369c56c0359baf9ad0e53fecc4bb7d1de0d7f"
+        },
+        {
+          "result": "local",
+          "scope": "Preview.2 Windows user report: immediate invalid response before consent. Reproduced in Chromium sandbox with installed HTML and mock host: no panel_list, retry busy. Preview.3 wraps browser timers and guards setup cleanup. Both regression tests fail before and pass after. Two clicks sent two requests and rendered synthetic choices in Chromium. No real user consent or inference tested."
         }
       ],
-      "next": "Pause development. User tests exact artifact 17121748382 from CI 50066090195 in disposable existing Neon Low conversation according to candidate README. Record sanitized actual window/host observations; address failures, or accept only if all required manual checks pass. Never substitute a later same-version artifact.",
+      "next": "Verify Preview.3 commit CI, then retest list, cancel, retry and mode changes in the disposable existing Neon Low conversation with the exact new build. Preserve earlier artifacts. No inference. Record sanitized observations before accepting.",
       "remaining": [
         "User-side real Windows HWND visibility and screen bounds, native cancel/close/timeout, explicit sidebar cancel and retry, hidden-frame close/reopen and actual host cancellation forwarding; direct panel discovery, layout and language, exact session selection, model/mode save, native restoration without inference.",
         "Real model inference, command approvals/questions, remote SSH, and external-writer/crash behavior remain unverified; do not spend quota or use production research workspaces without separate approval."
       ],
-      "blocker": "Interactive Windows Antigravity 2.41.1 desktop is not available to this execution environment. Candidate is eligible for disposable user-side testing, not desktop/release acceptance."
+      "blocker": "Preview.2 failed desktop testing. Preview.3 still requires commit-specific CI and actual interactive Antigravity checks."
     }
   ]
 }

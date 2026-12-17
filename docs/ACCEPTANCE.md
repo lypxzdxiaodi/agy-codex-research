@@ -266,3 +266,9 @@ Sanitized before/after evidence (simulation and operator-supplied probe, not a r
 | Install lifecycle | Original candidate accepted offline | Byte-verified cross-version Windows/Linux/macOS update/rollback and state retention pass |
 
 No actual Windows desktop, live hook receipt propagation, actual inference, or automatic live-dialog approval was performed. Antigravity may retain hidden frames without forwarding teardown; explicit cancellation and independent deadlines are provided, but immediate cleanup upon host-only hiding is unverified. Real command/question dialogs share the non-hidden presenter and timeout; their runtime interactions are still manual evidence. The candidate README contains the no-inference test and upgrade/rollback steps. AGY-009 remains blocked for manual evidence; pause development and do not claim release acceptance or overwrite the candidate. This metadata-only closeout does not substitute later rebuilt artifacts.
+
+## Preview.3 browser timer regression (AGY-009)
+
+Windows user reported an immediate response-format error before a consent window opened. In a sandboxed Chromium iframe using the built Preview.2 HTML and a synthetic SDK host, the first list click emitted no tool call and the second reported busy. A receiver-checking timer fixture caught the illegal invocation before dispatch. With Preview.3 each of two clicks produced exactly one panel_list and loaded one synthetic option plus the unselected placeholder. Startup exception cleanup is independently tested. No private sessions, assistant messages or approval clicks were used in these fixtures.
+
+For desktop acceptance, check that the first click opens a visible confirmation window, cancel, retry and explicitly confirm the test list. Check manual selection and mode restoration using the candidate guide. Browser fixtures do not verify host forwarding, native consent or actual configuration saves. Commit CI and desktop acceptance are pending.

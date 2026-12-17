@@ -4,8 +4,38 @@ import {PanelInteraction} from '../src/panel-interaction.mjs';
 import {PanelClientRequest} from '../src/panel-client-request.mjs';
 import {runPromptProcess} from '../src/prompt-process.mjs';
 import {PROMPT_MS,PANEL_MS,CLIENT_MS} from '../src/interaction-budget.mjs';
+import fs from 'node:fs';
+import vm from 'node:vm';
 const id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',id2='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve}};
+test('browser timers receive a valid receiver and two successive panel requests reach the host',async()=>{
+ const source=fs.readFileSync(new URL('../src/panel-client-request.mjs',import.meta.url),'utf8');
+ const timers=new Set();
+ function checkReceiver(receiver){
+   if(receiver!==undefined && receiver!==globalThis)throw new TypeError('Illegal invocation');
+ }
+ const BrowserClient=vm.runInNewContext("'use strict';\n"+source.replace(/^import .*$/m,'').replace('export class','class')+'\nPanelClientRequest',{
+   AbortController,CLIENT_MS,InteractionError:Error,performance,
+   setTimeout(fn){checkReceiver(this);timers.add(fn);return fn},
+   clearTimeout(fn){checkReceiver(this);timers.delete(fn)}
+ });
+ const calls=[];
+ const p=new BrowserClient(async name=>{calls.push(name);return {structuredContent:{selection:null}}},{id:()=>id});
+ for(let i=0;i<2;i++){
+   assert.equal((await p.run('panel_list',{})).selection,null);
+   assert.equal(p.current,null);assert.equal(timers.size,0);
+ }
+ assert.deepEqual(calls,['panel_list','panel_list']);
+});
+test('setup failures never wedge the next panel click or leak the deadline',async()=>{
+ const c=clock();let first=true;
+ const p=new PanelClientRequest(async()=>({structuredContent:{selection:null}}),{
+   ...c,id:()=>id,onStage(){if(first){first=false;throw Error('stage failed')}}
+ });
+ await assert.rejects(p.run('panel_list',{}),/unavailable/);
+ assert.equal(p.current,null);assert.equal(c.timers.size,0);
+ assert.equal((await p.run('panel_list',{})).selection,null);
+});
 function clock(){
  let now=0;const timers=new Map();
  return {now:()=>now,schedule:(fn,ms)=>{const key={};timers.set(key,{fn,at:now+ms});return key},unschedule:key=>timers.delete(key),

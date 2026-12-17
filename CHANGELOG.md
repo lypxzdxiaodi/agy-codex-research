@@ -134,3 +134,7 @@ Joint CI 49345145419 Ubuntu assembled integration reached successful handoff exe
 - Preview.2: guided bilingual sidebar, local conversation filtering, exact receipt-based selection retention, invalidated execution snapshots, collapsed optional governance and no-inference Windows upgrade/rollback smoke guide.
 
 - Preview.2 offline candidate validated in CI 50066090195, exact artifact 17121748382; prior preview.1 preserved and exact-byte cross-version upgrade/rollback verified. Real Windows desktop confirmation remains required before release acceptance.
+
+## 0.3.0-preview.3 candidate
+
+- Fix immediate failure before a sidebar request reaches the host in Chromium. Browser timers now run with their correct receiver. An exception while starting a request releases its pending state so users can retry. Existing approval and session checks are unchanged.

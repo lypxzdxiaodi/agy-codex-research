@@ -10,7 +10,9 @@ function newRequestId(){
   return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20);
 }
 export class PanelClientRequest {
-  constructor(call,{id=newRequestId,now=()=>performance.now(),schedule=setTimeout,unschedule=clearTimeout,
+  // Window timers reject a PanelClientRequest receiver in browser frames.
+  constructor(call,{id=newRequestId,now=()=>performance.now(),
+    schedule=(fn,ms)=>setTimeout(fn,ms),unschedule=handle=>clearTimeout(handle),
     deadline=CLIENT_MS,onStage=()=>{}}={}) {
     Object.assign(this,{call,id,now,schedule,unschedule,deadline,onStage});
     this.current=null;
@@ -23,9 +25,7 @@ export class PanelClientRequest {
     let rejectAbort;
     const aborted=new Promise((_,reject)=>{rejectAbort=()=>reject(signal.reason??new InteractionError('cancelled'));});
     signal.addEventListener('abort',rejectAbort,{once:true});
-    const timer=this.schedule(()=>this.cancel('timeout'),this.deadline);
-    this.onStage('sent');
-    let pollTimer;
+    let timer,pollTimer;
     const poll=async()=>{
       try {
         const r=await this.call('panel_request_state',{requestId:token.requestId},{signal,timeout:1500});
@@ -38,8 +38,10 @@ export class PanelClientRequest {
       }catch{/* Host may serialize or not support concurrent app tool requests. */}
       if(this.current===token&&!signal.aborted)pollTimer=this.schedule(poll,2500);
     };
-    pollTimer=this.schedule(poll,1000);
     try{
+      timer=this.schedule(()=>this.cancel('timeout'),this.deadline);
+      this.onStage('sent');
+      pollTimer=this.schedule(poll,1000);
       const response=await Promise.race([this.call(name,{...args,requestId:token.requestId},{signal,timeout:this.deadline}),aborted]);
       if(signal.aborted||this.current!==token)throw new InteractionError('cancelled');
       const diagnostic=response?.structuredContent?.diagnostic;
@@ -55,8 +57,10 @@ export class PanelClientRequest {
       if(error?.code===-32001){this.cancel('timeout');throw new InteractionError('timeout')}
       throw new InteractionError('unavailable');
     }finally{
-      this.unschedule(timer);this.unschedule(pollTimer);signal.removeEventListener('abort',rejectAbort);
       if(this.current===token)this.current=null;
+      signal.removeEventListener('abort',rejectAbort);
+      if(timer!==undefined)this.unschedule(timer);
+      if(pollTimer!==undefined)this.unschedule(pollTimer);
       // Cancel any outstanding non-mutating status poll, too.
       if(!signal.aborted)token.controller.abort(new InteractionError('cancelled'));
     }
