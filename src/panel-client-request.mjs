@@ -51,6 +51,7 @@ export class PanelClientRequest {
       }
       if(!response?.structuredContent||typeof response.structuredContent!=='object')throw new InteractionError('invalid_response');
       if(name==='panel_history')return {...response.structuredContent,openings:response._meta?.openings??{}};
+      if(name==='panel_prepare'&&args.action==='preview')return {...response.structuredContent,excerpts:response._meta?.excerpts};
       return response.structuredContent;
     }catch(error){
       if(signal.aborted)throw signal.reason;

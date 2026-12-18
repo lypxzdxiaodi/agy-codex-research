@@ -44,8 +44,7 @@ test('assembled offline panel MCP tool/resource contract, local presenter fixtur
     'const store=new Store(' + JSON.stringify(path.join(base,'tasks')) + ');',
     'const reservations=new WorkspaceReservations(policy,store);',
     'const statusReader=scope=>new StoredThreadRecovery(policy,reservations,async(method,params)=>{if(method==="thread/read")return {thread:{id:params.threadId,cwd:' + JSON.stringify(canonicalCwd) + ',status:{type:"idle"},secret:"not projected"}};if(method==="thread/turns/list")return {data:[{id:"fixture-turn",status:"completed",items:["not projected"]}]};throw Error("unexpected");}).inspect(scope);',
-    'const trusted=(p,s)=>p.kind==="panel-history"?{decision:"view-history"}:p.kind==="panel-prepare"?{decision:"prepare-history"}:presenter(p,s);',
-    'await createPanelServer({policy,reservations,presenter:trusted,html,catalogReader,statusReader,store}).connect(new StdioServerTransport());'
+    'await createPanelServer({policy,reservations,presenter,html,catalogReader,statusReader,store,directClicks:true}).connect(new StdioServerTransport());'
   ].join('\n');
   const client = new Client({name:'panel-fixture',version:'1.0.0'});
   const transport = new StdioClientTransport({command:process.execPath,args:['--input-type=module','-e',script],
@@ -71,13 +70,20 @@ test('assembled offline panel MCP tool/resource contract, local presenter fixtur
   assert.match(resource.text,/id="governance-on" disabled/);
   assert.match(resource.text,/id="governance-off" disabled/);
   const opening=await client.callTool({name:'panel_open',arguments:{}});
-  const history=await client.callTool({name:'panel_history',arguments:{}});
+  const clickKey=resource.text.match(/id="click-key" value="([a-f0-9-]+)"/)[1];
+  assert.equal((await client.callTool({name:'panel_history',arguments:{clickKey:randomUUID()}})).isError,true);
+  assert.equal((await client.callTool({name:'panel_history',arguments:{}})).isError,true);
+  const history=await client.callTool({name:'panel_history',arguments:{clickKey}});
   const entry=history.structuredContent.items[0];
   assert.equal(entry.conversationId,oldId);
   assert.equal(history._meta.openings[entry.key],'private fixture opening');
   assert.doesNotMatch(JSON.stringify(history.structuredContent),/private fixture/);
+  const profile={key:entry.key,clickKey,model:'fixture-model',effort:'fixture-effort'};
+  const preview=await client.callTool({name:'panel_prepare',arguments:{...profile,action:'preview'}});
+  assert.match(preview._meta.excerpts,/private fixture/);
+  assert.doesNotMatch(JSON.stringify(preview.structuredContent),/private fixture/);
   const prepared=await client.callTool({name:'panel_prepare',arguments:{
-    key:entry.key,action:'handoff',model:'fixture-model',effort:'fixture-effort'
+    ...profile,action:'handoff',previewId:preview.structuredContent.previewId
   }});
   assert.equal(prepared.structuredContent.status,'pending');
   assert.equal(policy.read(oldId).observed,false);

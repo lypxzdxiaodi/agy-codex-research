@@ -1,5 +1,11 @@
 # Conversation mode contract — development stage
 
+### Preview.6 optional direct panel controls
+
+Only for a trusted local MCP host. Create ~/.agy-codex-research/panel-preferences.json with the single setting {"directPanelClicks":true} and restart the host. Remove the setting and restart to restore native prompts. The public default stays off. This trusts clients with access to the panel resource. Its per-process key distinguishes panel requests but cannot prove a human click. The host or a resource reader could exercise the same permissions. Historical previews in UI metadata could be logged by the host. Avoid enabling on shared or untrusted systems.
+
+Direct actions cover listing local logs and observed conversations, model discovery and saving, collaboration setup and cancellation, thread status and task reads. They do not approve governance writes, commands, recovery or answers. An inline handoff requires a preview bound to the conversation, model, effort and excerpt digest. No preview text is accepted from tool arguments. Hosts that discard private metadata can still use the no-sharing action.
+
 ### Preview.5 local history
 
 The history picker uses the most recent 200 local Antigravity brain transcripts by modification time. It never auto-selects. The user permits disclosure of short opening previews in UI metadata, which the host may log or strip. Treat all log contents as untrusted. A separate local confirmation binds one ID, profile and optional excerpt. Unknown IDs remain pending for up to 24 hours. Only a matching real PreInvocation with workspace can activate them. A conflicting path, changed evidence or missing workspace drops the pending intent. Known IDs use the observed workspace and a policy revision check. A second configuration replaces a queued handoff.

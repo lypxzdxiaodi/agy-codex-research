@@ -4,6 +4,7 @@ import { SessionPolicy } from './session-policy.mjs';
 import { WorkspaceReservations } from './workspace-reservations.mjs';
 import { localUserPresenter } from './local-user-prompt.mjs';
 import { createPanelServer } from './panel-mcp.mjs';
+import { directPanelEnabled } from './panel-clicks.mjs';
 import { AppServer } from '../lib/app-server.mjs';
 import { modelCatalogReader } from './model-catalog.mjs';
 import { StoredThreadRecovery } from './stored-thread-recovery.mjs';
@@ -37,5 +38,5 @@ const statusReader = async (scope, signal) => {
     return await recovery.inspect(scope);
   } finally { signal?.removeEventListener('abort',abort); await close(); }
 };
-const server = createPanelServer({ policy, reservations, presenter: localUserPresenter, html, catalogReader, statusReader });
+const server = createPanelServer({ policy, reservations, presenter: localUserPresenter, html, catalogReader, statusReader, directClicks:directPanelEnabled() });
 await server.connect(new StdioServerTransport());

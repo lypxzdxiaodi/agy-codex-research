@@ -3,7 +3,7 @@ import { PanelClientRequest } from './panel-client-request.mjs';
 import { validSessions, filteredSessions, validCatalog, applySelectedMutation } from './panel-selection.mjs';
 import { words } from './panel-words.mjs';
 import { CLIENT_MS } from './interaction-budget.mjs';
-const app = new App({ name: 'AGY Research Control', version: '0.3.0-preview.5' });
+const app = new App({ name: 'AGY Research Control', version: '0.3.0-preview.6' });
 const el = id => document.getElementById(id);
 const refresh = el('refresh'), select = el('sessions'), native = el('native'), hybrid = el('hybrid'), notice = el('notice'), details = el('details');
 const models = el('models'), catalog = el('catalog');
@@ -26,6 +26,11 @@ const tr=(en,cn=words[en])=>zh&&cn?cn:en;
 let lastNotice='Connecting to Antigravity…';
 const say=text=>{lastNotice=text;notice.textContent=tr(text)};
 const filter=el('session-filter');
+const clickKey=el('click-key')?.value;
+let preview=null;
+function clearPreview(){
+  preview=null;el('excerpts').textContent='';el('inline-preview').hidden=true;
+}
 const historyButton=el('history'), sendHistory=el('handoff'), skipHistory=el('without-history'), cancelPending=el('cancel-pending');
 let historyItems=[];
 const selectedHistory=()=>historyItems.find(item=>item.key===select.value);
@@ -89,6 +94,12 @@ function render() {
   model.disabled = !connected || busy || !(s||past) || !options.length;
   effort.disabled = !connected || busy || !(s||past) || !m || !m.efforts.length;
   sendHistory.disabled=skipHistory.disabled=!past||effort.disabled||!m?.efforts.includes(effort.value);
+  if(clickKey){
+    if(preview&&(preview.key!==past?.key||preview.model!==m?.model||preview.effort!==effort.value))clearPreview();
+    sendHistory.textContent=tr('Preview excerpts','预览交接片段');
+    el('share-once').disabled=sendHistory.disabled||!preview;
+    el('click-hint').textContent=tr('Direct clicks enabled. Model and mode changes save immediately.','已开启直接操作，切换模式和保存配置立即生效。');
+  }
   save.disabled = !connected || busy || !s || !m || !m.efforts.includes(effort.value);
   native.disabled = !connected || busy || !s || s.mode === 'native';
   hybrid.disabled = !connected || busy || !s || s.mode === 'hybrid';
@@ -121,7 +132,7 @@ function render() {
     tr('Task governance: ','任务治理：') + (s.governanceEnabled === true ? tr('enabled','已启用') : tr('disabled','未启用')),
     tr('Codex profile: ','Codex 配置：') + (s.modelPreference ? s.modelPreference.model + ' / ' + s.modelPreference.effort : '(unset — new Codex work is blocked)'),
     s.snapshotStale ? tr('Ownership and reservation: refresh required','归属与占用：待刷新') : tr('Owned threads: ','所属线程：') + (s.ownedThreadIds.join(', ') || tr('(none)','（无）')) + '\n' + tr('Reservation: ','占用：') + (s.reservation?.state ?? tr('none','无'))
-  ].join('\n') : tr('No conversation selected.');
+  ].join('\n') : past?past.conversationId:tr('No conversation selected.');
 }
 function fillSessionOptions(preserve='') {
   select.replaceChildren(new Option(tr('Choose a conversation'), ''));
@@ -184,13 +195,14 @@ function clearTasks() {
   for(const input of planInputs) input.value = '';
 }
 function clearSnapshots() {
+  clearPreview();
   historyItems=[];
   sessions = []; options = []; catalog.textContent = ''; fill();
 }
 const cancelRequest=el('cancel-request'),requestClock=el('request-clock');
 const stageMessages={
-  sent:'Request sent. Waiting for local confirmation (window visibility not verified).',
-  received:'Server received the request. Waiting for local confirmation (window visibility not verified).',
+  sent:clickKey?'Processing…':'Request sent. Waiting for local confirmation (window visibility not verified).',
+  received:clickKey?'Processing…':'Server received the request. Waiting for local confirmation (window visibility not verified).',
   child_started:'Confirmation process started; window visibility not yet verified.',
   window_visible:'Server verified the native confirmation window was visible. Review and decide there.'
 };
@@ -208,7 +220,7 @@ const errorMessages={
 const clientRequest=new PanelClientRequest((name,args,opts)=>app.callServerTool({name,arguments:args},opts),{
   onStage:stage=>{say(stageMessages[stage])}
 });
-async function request(name,args){return clientRequest.run(name,args)}
+async function request(name,args){return clientRequest.run(name,clickKey?{...args,clickKey}:args)}
 cancelRequest.addEventListener('click',()=>clientRequest.cancel());
 function closePanel(){
   clientRequest.cancel();
@@ -248,7 +260,7 @@ models.addEventListener('click', () => act(async () => {
   const data = await request('panel_models', {});
   showCatalog(data.models); fillModels();
   if(!options.length){say('Catalog unavailable. Retry Load models.');return}
-  say('Catalog loaded. Explicitly select a model and effort, then save with local confirmation. Nothing has changed.');
+  say(clickKey?'Select a model and effort.':'Catalog loaded. Explicitly select a model and effort, then save with local confirmation. Nothing has changed.');
 },{catalogOnly:true}));
 historyButton.addEventListener('click',()=>act(async()=>{
   const data=await request('panel_history',{});
@@ -269,15 +281,30 @@ function prepareHistory(action){
   if(!item)return;
   const args={key:item.key,action};
   if(action!=='cancel')Object.assign(args,{model:model.value,effort:effort.value});
+  if(action==='handoff'&&clickKey){
+    if(!preview||preview.key!==args.key||preview.model!==args.model||preview.effort!==args.effort)return;
+    args.previewId=preview.previewId;
+  }
   return act(async()=>{
     const result=await request('panel_prepare',args);
+    if(action==='preview'){
+      if(item!==selectedHistory()||result.conversationId!==item.conversationId||
+         typeof result.previewId!=='string'||typeof result.excerpts!=='string'||!result.excerpts||result.excerpts.length>3200)
+        throw Error('Missing private preview');
+      preview={key:item.key,model:args.model,effort:args.effort,previewId:result.previewId};
+      el('excerpts').textContent=result.excerpts;
+      el('inline-preview').hidden=false;
+      say('Review the excerpts or enable without sharing.');
+      return;
+    }
     if(result.conversationId!==item.conversationId||!(action==='cancel'?result.status==='cancelled':['pending','enabled'].includes(result.status)))throw Error('Invalid receipt');
     clearSnapshots();
     say(result.status==='pending'?'Setup pending. Send your next real task in the original chat within 24 hours.':
       result.status==='enabled'?'Hybrid enabled for this chat. Return to it for your next task.':'Pending setup cancelled.');
   },{catalogOnly:true});
 }
-sendHistory.addEventListener('click',()=>prepareHistory('handoff'));
+sendHistory.addEventListener('click',()=>prepareHistory(clickKey?'preview':'handoff'));
+el('share-once').addEventListener('click',()=>prepareHistory('handoff'));
 skipHistory.addEventListener('click',()=>prepareHistory('enable'));
 cancelPending.addEventListener('click',()=>prepareHistory('cancel'));
 select.addEventListener('change', () => { clearTasks(); fillThreads(); fillModels();say(selectedHistory()?'Choose an existing Gemini chat.':chosen()?'Check the selected conversation and profile.':'Choose the exact conversation. Nothing has been changed.'); });

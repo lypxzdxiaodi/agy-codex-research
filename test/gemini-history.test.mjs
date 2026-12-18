@@ -7,6 +7,7 @@ import {randomUUID} from 'node:crypto';
 import {SessionPolicy} from '../src/session-policy.mjs';
 import {ControlPanel} from '../src/control-panel.mjs';
 import {capture,discover} from '../src/gemini-history.mjs';
+import {clickDecision,directPanelEnabled} from '../src/panel-clicks.mjs';
 
 const user=content=>({type:'USER_INPUT',source:'USER_EXPLICIT',content:'<USER_REQUEST>'+content+'</USER_REQUEST><ADDITIONAL_METADATA>hidden'});
 const reply=content=>({type:'PLANNER_RESPONSE',source:'MODEL',thinking:'hidden',content});
@@ -91,6 +92,30 @@ test('observed revision CAS, no-sharing mode and changed log fail closed',async 
   await stage();
   policy.setMode(id,'native',3);
   assert.equal(policy.takeHistory(id,3,dir),null);
+});
+test('direct click policy fails closed, never grants execution, recovery or governance writes',t=>{
+  const {dir}=fixture(t);
+  assert.equal(directPanelEnabled(dir),false);
+  const file=path.join(dir,'panel-preferences.json');
+  fs.writeFileSync(file,'{"directPanelClicks":"true"}');
+  assert.equal(directPanelEnabled(dir),false);
+  fs.writeFileSync(file,'{"directPanelClicks":true}');
+  assert.equal(directPanelEnabled(dir),true);
+  for(const kind of ['command','question','recovery','governance-opt-in','governance-approve-task','governance-accept-task','other'])
+    assert.equal(clickDecision(kind),undefined);
+  assert.equal(clickDecision('panel-mode'),'change-mode');
+});
+test('inline handoff requires a matching preview, pinned text and profile',async t=>{
+  const {panel,policy,id,pick,log}=fixture(t);
+  const args={key:(await pick()).key,...profile};
+  await assert.rejects(panel.prepare({...args,action:'preview'}));
+  await assert.rejects(panel.prepare({...args,action:'handoff'},undefined,true));
+  const p=await panel.prepare({...args,action:'preview'},undefined,true);
+  const send={...args,action:'handoff',previewId:p.previewId};
+  await assert.rejects(panel.prepare({...send,effort:'other'},undefined,true));
+  fs.appendFileSync(log,line(user('later')));
+  await assert.rejects(panel.prepare(send,undefined,true));
+  assert.equal(policy.pending(id),null);
 });
 test('history discovery refuses traversal, links and untrusted types',t=>{
   const {id,brain,log,dir}=fixture(t);

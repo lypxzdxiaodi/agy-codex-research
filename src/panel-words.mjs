@@ -1,4 +1,9 @@
 export const words=Object.freeze({
+'Processing…':'处理中…',
+'Select a model and effort.':'请选择模型和推理强度。',
+'Review for sensitive data. Send these excerpts to Codex once?':'请核对隐私信息。仅向 Codex 交接以下片段一次？',
+'Enable and share once':'启用协作并交接一次',
+'Review the excerpts or enable without sharing.':'请核对下方片段，也可选择不交接。',
 'Existing Gemini chats':'已有 Gemini 会话',
 'Cancel pending setup':'撤销待生效配置',
 'Preview the opening request and recent messages locally. Only the next new non-governed Codex run can receive them within 24 hours.':'本机预览开头需求和近期消息。24 小时内仅向首次新建的非治理 Codex 任务交接一次。',
@@ -15,7 +20,7 @@ export const words=Object.freeze({
 'Load sessions and models':'载入会话和模型',
 'Catalog unavailable. Retry Load models.':'未取得可用模型。请检查专用 CLI 登录状态，再点加载模型。',
 'Check the selected conversation and profile.':'请核对当前会话与模型设置。',
-'Filter workspace or ID':'筛选工作区或 ID',
+'Filter workspace or ID':'筛选开头内容、工作区或 ID',
 'Choose the exact conversation':'明确选择会话',
 'Choose a conversation':'请选择会话',
 'Full conversation identity':'完整会话身份',
@@ -104,6 +109,6 @@ export const words=Object.freeze({
 'Model and effort saved. Refresh and reselect for current execution status.':'模型与强度已保存。刷新并重新选择可查看当前执行状态。',
 'Mode saved. Refresh and reselect for current execution status.':'模式已保存。可直接选择模型和推理强度。',
 'Governance saved; collaboration and existing work are unchanged. Refresh and reselect for task data.':'治理设置已保存，协作与已有工作不变。刷新并重新选择以查看任务数据。',
-'Ready. Show observed conversations to choose one explicitly.':'载入会话和模型后，请选择本次对话。',
+'Ready. Show observed conversations to choose one explicitly.':'旧对话请点“已有 Gemini 会话”，已登记的对话也可从“载入会话和模型”进入。',
 'Antigravity MCP Apps connection unavailable.':'Antigravity MCP Apps 连接不可用。请重开侧栏。'
 });

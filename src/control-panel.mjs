@@ -67,10 +67,12 @@ export class ControlPanel {
       return {items,models};
     });
   }
-  async prepare(args,signal){
+  async prepare(args,signal,direct=false){
     const cancel=args?.action==='cancel';
-    exactKeys(args,cancel?['key','action']:['key','action','model','effort']);
-    if(!['cancel','enable','handoff'].includes(args.action))fail();
+    const include=args?.action==='handoff', preview=args?.action==='preview';
+    exactKeys(args,cancel?['key','action']:['key','action','model','effort',...(direct&&include?['previewId']:[])]);
+    if(!['cancel','enable','handoff','preview'].includes(args.action)||(preview&&!direct))fail();
+    checkAbort(signal);
     const selected=this.#history.get(args.key);
     const conflict=()=>{throw new InteractionError('conflict')};
     if(!selected||selected.expires<=Date.now())conflict();
@@ -89,8 +91,17 @@ export class ControlPanel {
     if((state.observed?state.revision:null)!==revision||(state.observed&&!state.cwd))conflict();
     const snapshot=capture(this.policy.brain,id);
     if(snapshot.identity!==selected.identity||snapshot.size!==selected.size)conflict();
-    const include=args.action==='handoff';
-    if(include&&!snapshot.draft)throw new InteractionError('unavailable');
+    if((include||preview)&&!snapshot.draft)throw new InteractionError('unavailable');
+    if(preview){
+      const previewId=randomUUID();
+      selected.preview={previewId,hash:snapshot.hash,...preference};
+      return {conversationId:id,previewId,excerpts:snapshot.draft};
+    }
+    if(include&&direct){
+      const prior=selected.preview;
+      if(!prior||prior.previewId!==args.previewId||prior.hash!==snapshot.hash||
+          prior.model!==preference.model||prior.effort!==preference.effort)conflict();
+    }
     return this.#confirmed({
       kind:'panel-prepare',conversationId:id,workspace:state.cwd??'Only on the next matching workspace invocation within 24 hours',
       revision,model:preference.model,effort:preference.effort,

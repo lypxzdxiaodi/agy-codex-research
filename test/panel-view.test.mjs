@@ -25,8 +25,9 @@ class Node {
 const a={conversationId:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',cwd:'fixture-a',mode:'native',revision:0,governanceEnabled:false,modelPreference:null,ownedThreadIds:['thread-a'],reservation:null};
 const b={...a,conversationId:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',cwd:'fixture-b'};
 const tick=()=>new Promise(r=>setImmediate(r));
-async function fixture(){
+async function fixture(clickKey){
  const elements=Object.fromEntries([...html.matchAll(/id="([^"]+)"/g)].map(x=>[x[1],new Node()]));
+  if(clickKey)elements['click-key']={value:clickKey};
  const calls=[],events={},windowEvents={};let host, responder;
  const document={documentElement:{},getElementById:id=>elements[id],querySelectorAll:()=>[],visibilityState:'visible',addEventListener:(n,cb)=>events[n]=cb};
  class App {
@@ -48,6 +49,27 @@ async function fixture(){
  await tick();
  return {elements,calls,states,events,windowEvents,host,setResponder:r=>{responder=r}};
 }
+test('direct panel preview remains local to the view and is cleared on change',async()=>{
+ const clickKey=randomUUID(),key=randomUUID(),previewId=randomUUID(),conversationId=a.conversationId;
+ const {elements:e,calls,setResponder}=await fixture(clickKey);
+ setResponder(async(name,args)=>{
+   assert.equal(args.clickKey,clickKey);
+   if(name==='panel_history')return {structuredContent:{items:[{key,conversationId,updated:1,pending:false}],models:[
+     {name:'Fixture',model:'fixture',efforts:['low','high']}]}};
+   if(args.action==='preview')return {structuredContent:{conversationId,previewId},_meta:{excerpts:'private draft'}};
+   return {structuredContent:{conversationId,status:'pending'}};
+ });
+ await e.history.fire('click');
+ e.sessions.value=key;await e.sessions.fire('change');
+ e.model.value='fixture';await e.model.fire('change');
+ e.effort.value='low';await e.effort.fire('change');
+ await e.handoff.fire('click');assert.equal(e.excerpts.textContent,'private draft');
+ e.effort.value='high';await e.effort.fire('change');
+ assert.equal(e.excerpts.textContent,'');assert.equal(e['share-once'].disabled,true);
+ await e.handoff.fire('click');await e['share-once'].fire('click');
+ assert.equal(calls.at(-1).args.previewId,previewId);
+ assert.doesNotMatch(JSON.stringify(calls),/private draft/);assert.equal(e.excerpts.textContent,'');
+});
 test('history picker requires explicit selection, profile and action, then clears the snapshot',async()=>{
  const {elements:e,calls,setResponder}=await fixture();
  const key=randomUUID();

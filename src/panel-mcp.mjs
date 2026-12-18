@@ -6,14 +6,22 @@ import { ControlPanel } from './control-panel.mjs';
 import { TaskSessionLinks } from './task-session-links.mjs';
 import { Store } from './store.mjs';
 import { PanelInteraction, requestIdPattern } from './panel-interaction.mjs';
+import { randomUUID } from 'node:crypto';
+import { clickDecision } from './panel-clicks.mjs';
 
 export const PANEL_URI = 'ui://agy-research/control.html';
 const empty = z.strictObject({});
 const text = message => ({ content: [{ type: 'text', text: message }] });
-export function createPanelServer({ policy, reservations, presenter, html, catalogReader, statusReader, store = new Store() }) {
+export function createPanelServer({ policy, reservations, presenter, html, catalogReader, statusReader, store = new Store(), directClicks=false }) {
   if (typeof html !== 'string' || !html.length || Buffer.byteLength(html) > 10 * 1024 * 1024) throw Error('Build the offline control panel first.');
   const interactions = new PanelInteraction();
-  const present = (prompt, signal) => presenter(prompt, signal, stage => interactions.progress(signal,stage));
+  const key=directClicks===true?randomUUID():null;
+  if(key)html=html.replace('<body>','<body><input type="hidden" id="click-key" value="'+key+'">');
+  const clicks=new WeakSet();
+  const present = (prompt, signal) => {
+    const decision=clicks.has(signal)&&clickDecision(prompt.kind);
+    return decision?{decision}:presenter(prompt, signal, stage => interactions.progress(signal,stage));
+  };
   const panel = new ControlPanel(policy, reservations, present, catalogReader, statusReader);
   const governance = new TaskSessionLinks(policy, reservations, store, present);
   const server = new McpServer({ name: 'agy-research-control', version: '0.2.0' });
@@ -34,10 +42,16 @@ export function createPanelServer({ policy, reservations, presenter, html, catal
       _meta:{ui:{resourceUri:PANEL_URI,visibility:['app']}}},async ({requestId})=>({...text('Control panel request state.'),structuredContent:action(requestId)}));
   }
   const helper = (name, description, inputSchema, run) => registerAppTool(server, name, {
-    description, inputSchema:inputSchema.extend({requestId:idSchema.optional()}), _meta: { ui: { resourceUri: PANEL_URI, visibility: ['app'] } }
+    description, inputSchema:inputSchema.extend({requestId:idSchema.optional(),clickKey:z.string().uuid().optional()}), _meta: { ui: { resourceUri: PANEL_URI, visibility: ['app'] } }
   }, async (args, extra) => {
-    const {requestId,...scope}=args;
-    const outcome=await interactions.run(requestId,extra.signal,signal=>run(scope,signal));
+    const {requestId,clickKey,...scope}=args;
+    const outcome=await interactions.run(requestId,extra.signal,signal=>{
+      if(clickKey!==undefined){
+        if(!key||clickKey!==key)throw Error('Stale panel');
+        clicks.add(signal);
+      }
+      return run(scope,signal);
+    });
     if(outcome.diagnostic)return {...text('Control panel request not completed. Check the diagnostic category and retry safely.'),isError:true,structuredContent:{diagnostic:outcome.diagnostic}};
     // Titles are UI-only. Hosts that strip _meta still get date + exact ID.
     if(name==='panel_history'){
@@ -46,12 +60,16 @@ export function createPanelServer({ policy, reservations, presenter, html, catal
         items:items.map(({opening,...item})=>item),models
       },_meta:{openings:Object.fromEntries(items.map(x=>[x.key,x.opening]))}};
     }
-    return {...text('Local user confirmation completed. View the result in the panel.'),structuredContent:outcome.result};
+    if(name==='panel_prepare'&&scope.action==='preview'){
+      const {excerpts,...receipt}=outcome.result;
+      return {...text('Review excerpts in the panel.'),structuredContent:receipt,_meta:{excerpts}};
+    }
+    return {...text('Panel request completed. View the result in the panel.'),structuredContent:outcome.result};
   });
   helper('panel_history','Request local confirmation for existing Gemini sessions and the model catalog.',empty,(a,s)=>panel.history(a,s));
   helper('panel_prepare','Confirm a selected history entry, profile and optional one-time handoff or cancel pending setup.',
-    z.strictObject({key:z.string().uuid(),action:z.enum(['enable','handoff','cancel']),model:z.string().optional(),effort:z.string().optional()}),
-    (a,s)=>panel.prepare(a,s));
+    z.strictObject({key:z.string().uuid(),action:z.enum(['enable','handoff','cancel','preview']),model:z.string().optional(),effort:z.string().optional(),previewId:z.string().uuid().optional()}),
+    (a,s)=>panel.prepare(a,s,clicks.has(s)));
   helper('panel_list', 'Request local confirmation for observed conversations and optionally the model catalog.', z.strictObject({includeModels:z.literal(true).optional()}), (a,s) => panel.list(a,s));
   helper('panel_models', 'Request local confirmation to read the configured Codex model catalog. Does not start a task.', empty, (a,s) => panel.models(a,s));
   helper('panel_set_mode', 'Request local user confirmation to change the exact selected conversation mode.', z.strictObject({

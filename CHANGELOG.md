@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0-preview.6
+
+Add opt-in direct clicks and inline one-time history review for trusted local hosts. Keep native confirmation as the default and for privileged actions. See docs/SESSION_MODE.md for the trust boundary.
+
 ## 0.3.0-preview.5
 
 Add a local Gemini conversation picker, explicit profile setup before first observation, cancellable pending activation and an optional, fingerprint-bound one-time Codex history excerpt. No background inference. See docs/SESSION_MODE.md for limits.

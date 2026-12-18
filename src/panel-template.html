@@ -60,12 +60,17 @@ details{margin-top:8px}main>details{margin-top:0}summary,.muted{font-size:12px;o
 <div id="handoff-options" hidden>
 <p class="muted">Preview the opening request and recent messages locally. Only the next new non-governed Codex run can receive them within 24 hours.</p>
 <button id="handoff" disabled>Preview &amp; enable hybrid</button>
+<div id="inline-preview" hidden>
+<p>Review for sensitive data. Send these excerpts to Codex once?</p>
+<pre id="excerpts"></pre>
+<button id="share-once" disabled>Enable and share once</button>
+</div>
 <button id="without-history" disabled>Enable without excerpts</button>
 </div>
 </div>
 <details><summary>Model catalog details</summary><pre id="catalog" style="white-space:pre-wrap;overflow-wrap:anywhere" aria-live="polite"></pre></details>
 
-<p class="muted">Configured model and effort are not proof of actual inference. Each change requires local confirmation.</p>
+<p class="muted" id="click-hint">Configured model and effort are not proof of actual inference. Each change requires local confirmation.</p>
 <p id="readiness" class="ready" aria-live="polite"></p>
 </section>
 <details><summary>Execution and status</summary>

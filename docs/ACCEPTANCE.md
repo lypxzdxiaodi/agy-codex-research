@@ -1,5 +1,9 @@
 # Release gates / acceptance
 
+## Preview.6 direct panel mode
+
+Fixtures must reject invalid panel keys, missing or mismatched inline previews and stale profiles. Verify metadata-only preview delivery, clearing on reselection and unchanged privileged prompts. Manually check both desktop entry points with opt-in enabled, then disable and restart to verify the native defaults. No inference is necessary to verify the picker.
+
 ## Preview.5 existing Gemini conversations
 
 Offline fixtures must verify explicit selection, local consent, cancellation, stale snapshots, revision races, hard links, mismatched hook paths, expiry, an append after approval, one-time consumption and separation from resumed and governed work. Check the packaged MCP response keeps opening text in UI metadata only and never returns the handoff body.
