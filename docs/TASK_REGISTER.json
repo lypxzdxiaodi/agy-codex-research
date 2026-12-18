@@ -662,6 +662,12 @@
         {
           "result": "local",
           "scope": "Windows installer binding regression. Both native service configurations returned models and retained auto-review with no inherited CLI paths. Installed bridge codex_models and panel tool inventory succeeded. No inference or SSH in this check."
+        },
+        {
+          "commit": "6ee4dc981e5f635d98bc06b724f148d20946e408",
+          "run": 50270549155,
+          "result": "failure",
+          "scope": "Windows Node 20 and 22 failed invalid path rejection. Align native canonicalization across all installer comparisons and test a nested alias. Recheck the full matrix."
         }
       ],
       "next": "Verify installer binding CI and host model discovery after a normal Windows launch. Check picker usage snapshots, both desktop entry points, cancellations and inline history separately. Further paid tests require scoped user authorization.",

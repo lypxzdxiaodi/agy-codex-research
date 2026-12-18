@@ -62,7 +62,8 @@ test('invalid isolated paths never displace the active plugin or copy credential
   const original=servers(active),shared=path.join(home,'.codex');
   fs.mkdirSync(shared);fs.writeFileSync(binding.bin+'.cmd','fixture');
   for(const override of [{bin:'codex.exe'},{bin:binding.bin+'.cmd'},{home:shared},{home:active},{home:b},{home:'relative'}]){
-    assert.throws(()=>run('update',{source:b,isolatedCodex:{...binding,...override}}),/absolute|codex.exe|overlap/);
+    assert.throws(()=>run('update',{source:b,isolatedCodex:{...binding,...override}}),/absolute|codex.exe|overlap/,
+      'Expected rejected binding: '+JSON.stringify(override));
   }
   fs.unlinkSync(binding.bin);
   assert.throws(()=>run('update',{source:b}),/codex.exe/);
@@ -122,6 +123,14 @@ test('rejects directory links and unexpected private files before replacing acti
   fs.symlinkSync(a,path.join(b,'link'),'junction');
   assert.throws(()=>run('update',{source:b}),/Package link/);
   assert.equal(fs.readFileSync(path.join(active,'server.mjs'),'utf8'),'fixture 1');
+});
+
+test('a private home underneath an alias of the shared Codex home is rejected',t=>{
+  const {home,source,run}=fixture(t),binding=runtime(home);
+  const shared=path.join(home,'.codex'),alias=path.join(home,'shared-alias');
+  fs.mkdirSync(path.join(shared,'nested'),{recursive:true});
+  fs.symlinkSync(shared,alias,'junction');
+  assert.throws(()=>run('install',{source:source(1),isolatedCodex:{...binding,home:path.join(alias,'nested')}}),/overlap/);
 });
 
 test('future state paths under existing directory aliases are resolved before install',t=>{

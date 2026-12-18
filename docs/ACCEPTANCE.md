@@ -6,6 +6,8 @@ A Windows host reported a native executable lookup failure after a later launch.
 
 Offline coverage exercises reconfiguration, upgrade without inherited paths, rollback to the original configuration, missing executable, shell shim, overlap, and default home rejection. Keep paths and credentials out of portable packages. Confirm a failed update leaves the active plugin intact.
 
+Run 50270549155 failed the invalid-path rejection test on both Windows Node versions. Use native canonical paths for the installer root, candidate, existing ancestors and binding. Verify a directory underneath an alias of the default Codex home is also rejected.
+
 ## Preview.8 dispatch and usage
 
 The user authorized a live disposable desktop check. On Windows the first local build, based on Preview.7, received an eager Neon Low delegation of a synthetic arithmetic check. The exact receipt was consumed, an owned thread and turn returned, the isolated Codex rollout matched the returned ID and ended with task completion, and Gemini relayed the correct result. No repository changes, command approval or private prompts were required. A separate isolated bridge probe of a file read reached a pending approval, which was not granted. Do not infer successful command execution, production workspace readiness or governed delivery from this test.

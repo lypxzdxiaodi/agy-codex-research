@@ -3,6 +3,7 @@
 ## Unreleased
 
 The preview installer can bind a dedicated Windows Codex executable and data directory to both MCP services. Managed updates retain the local paths even when Antigravity starts without the launcher's environment.
+The installer resolves short Windows names and directory aliases consistently when checking for overlapping locations.
 
 ## 0.3.0-preview.8
 

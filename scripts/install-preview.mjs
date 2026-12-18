@@ -20,7 +20,8 @@ function sha(bytes){return createHash('sha256').update(bytes).digest('hex')}
 function canonicalFuture(p){
   p=path.resolve(p);const suffix=[];
   while(!stat(p)){const parent=path.dirname(p);if(parent===p)throw Error('Cannot resolve path');suffix.unshift(path.basename(p));p=parent}
-  return path.join(fs.realpathSync(p),...suffix);
+  // Resolve Windows short names (e.g. RUNNER~1) the same way as CLI paths.
+  return path.join(fs.realpathSync.native(p),...suffix);
 }
 function overlap(a,b){
   // Conservative case folding also prevents case-alias conflicts on Windows/macOS.
@@ -117,13 +118,13 @@ export function managePreview({action,source,backupId,isolatedCodex,hostStopped=
   if(isolatedCodex!==undefined && !source)throw Error('Binding requires install or update');
   if((action==='install'||action==='update')!==Boolean(source)||(action==='rollback')!==Boolean(backupId)||
      (backupId&&!idPattern.test(backupId)))throw Error('Invalid source or backup ID for action');
-  const root=fs.realpathSync(directory(home)),configPath=path.join(root,'.gemini','config');
+  const root=fs.realpathSync.native(directory(home)),configPath=path.join(root,'.gemini','config');
   const activePath=path.join(configPath,'plugins','codex'),archivePath=path.join(configPath,'agy-codex-research-backups');
   for(const state of [path.join(root,'.agy-codex-research'),...(stateHome?[stateHome]:[]),...(taskHome?[taskHome]:[])]){
     const resolved=canonicalFuture(state);
     if(overlap(resolved,activePath)||overlap(resolved,archivePath))throw Error('Runtime state overlaps plugin or backup path; refusing modification');
   }
-  const src=source?fs.realpathSync(directory(path.resolve(source))):null;
+  const src=source?fs.realpathSync.native(directory(path.resolve(source))):null;
   if(src&&(overlap(src,activePath)||overlap(src,archivePath)))throw Error('Source overlaps managed plugin or backup path');
   const config=childDir(childDir(root,'.gemini'),'config'),plugins=childDir(config,'plugins'),archives=childDir(config,'agy-codex-research-backups');
   const active=path.join(plugins,'codex'),lock=path.join(archives,'.operation-lock');
