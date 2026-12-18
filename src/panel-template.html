@@ -36,7 +36,9 @@ details{margin-top:8px}main>details{margin-top:0}summary,.muted{font-size:12px;o
 </header>
 <main>
 <section>
-<div class="head"><h2>Select a conversation</h2><button id="refresh" disabled>Load sessions and models</button></div>
+<h2>Select a conversation</h2>
+<div class="row"><button id="history" disabled>Existing Gemini chats</button><button id="refresh" disabled>Load sessions and models</button></div>
+<p id="history-info" class="muted" hidden></p>
 <label for="sessions" hidden>Choose the exact conversation</label>
 <select id="sessions" disabled><option value="">Choose a conversation</option></select>
 <details><summary>Filter workspace or ID</summary><input aria-label="Filter workspace or ID" id="session-filter" type="search" disabled></details>
@@ -45,7 +47,8 @@ details{margin-top:8px}main>details{margin-top:0}summary,.muted{font-size:12px;o
 <section>
 <h2>Configure collaboration</h2>
 <p id="current-config" class="ready"></p>
-<div class="row switch"><button id="native" disabled>Use native Gemini</button><button id="hybrid" disabled>Enable hybrid</button></div>
+<div class="row switch" id="mode-switch"><button id="native" disabled>Use native Gemini</button><button id="hybrid" disabled>Enable hybrid</button></div>
+<button id="cancel-pending" disabled hidden>Cancel pending setup</button>
 <p class="muted">Turning hybrid off does not stop existing work.</p>
 <div class="head"><span id="catalog-status" role="status"></span><button id="models" disabled>Show available Codex models</button></div>
 <div id="model-fields" hidden>
@@ -54,6 +57,11 @@ details{margin-top:8px}main>details{margin-top:0}summary,.muted{font-size:12px;o
 <label for="effort">Choose reasoning effort</label>
 <select id="effort" disabled><option value="">Choose an effort</option></select>
 <button id="save-model" disabled>Save model and effort</button>
+<div id="handoff-options" hidden>
+<p class="muted">Preview the opening request and recent messages locally. Only the next new non-governed Codex run can receive them within 24 hours.</p>
+<button id="handoff" disabled>Preview &amp; enable hybrid</button>
+<button id="without-history" disabled>Enable without excerpts</button>
+</div>
 </div>
 <details><summary>Model catalog details</summary><pre id="catalog" style="white-space:pre-wrap;overflow-wrap:anywhere" aria-live="polite"></pre></details>
 

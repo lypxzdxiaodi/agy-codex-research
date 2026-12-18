@@ -50,6 +50,7 @@ export class PanelClientRequest {
         throw new InteractionError('denied');
       }
       if(!response?.structuredContent||typeof response.structuredContent!=='object')throw new InteractionError('invalid_response');
+      if(name==='panel_history')return {...response.structuredContent,openings:response._meta?.openings??{}};
       return response.structuredContent;
     }catch(error){
       if(signal.aborted)throw signal.reason;

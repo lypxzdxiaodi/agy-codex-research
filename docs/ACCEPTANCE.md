@@ -1,5 +1,11 @@
 # Release gates / acceptance
 
+## Preview.5 existing Gemini conversations
+
+Offline fixtures must verify explicit selection, local consent, cancellation, stale snapshots, revision races, hard links, mismatched hook paths, expiry, an append after approval, one-time consumption and separation from resumed and governed work. Check the packaged MCP response keeps opening text in UI metadata only and never returns the handoff body.
+
+Manual Windows gate remains open. In a disposable workspace select an existing local conversation, check its opening, exact ID and profile, cancel the preview and retry without sharing. Verify the pending badge and cancellation before sending any message. Verify actual hook path, activation and delivery only in a separately authorized live test.
+
 ## Offline CI
 - node --test: state transitions, approval gate, duplicate dispatch, canonical Git root, wrong thread, new thread reuse, independent review, model profile, crash uncertainty, protocol errors, assembly fixture and no overwrite.
 - CI matrix Linux/Windows/macOS, Node 20/22. No paid models, no credentials.

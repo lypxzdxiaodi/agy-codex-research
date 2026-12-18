@@ -3,7 +3,7 @@ import { PanelClientRequest } from './panel-client-request.mjs';
 import { validSessions, filteredSessions, validCatalog, applySelectedMutation } from './panel-selection.mjs';
 import { words } from './panel-words.mjs';
 import { CLIENT_MS } from './interaction-budget.mjs';
-const app = new App({ name: 'AGY Research Control', version: '0.3.0-preview.4' });
+const app = new App({ name: 'AGY Research Control', version: '0.3.0-preview.5' });
 const el = id => document.getElementById(id);
 const refresh = el('refresh'), select = el('sessions'), native = el('native'), hybrid = el('hybrid'), notice = el('notice'), details = el('details');
 const models = el('models'), catalog = el('catalog');
@@ -26,6 +26,9 @@ const tr=(en,cn=words[en])=>zh&&cn?cn:en;
 let lastNotice='Connecting to Antigravity…';
 const say=text=>{lastNotice=text;notice.textContent=tr(text)};
 const filter=el('session-filter');
+const historyButton=el('history'), sendHistory=el('handoff'), skipHistory=el('without-history'), cancelPending=el('cancel-pending');
+let historyItems=[];
+const selectedHistory=()=>historyItems.find(item=>item.key===select.value);
 function localize(){
   document.documentElement.lang=zh?'zh-CN':'en';
   for(const node of staticTexts)node.textContent=tr(node.originalText);
@@ -49,6 +52,16 @@ const chosenModel = () => options.find(m => m.model === model.value);
 const chosen = () => sessions.find(s => s.conversationId === select.value);
 function render() {
   const s = chosen();
+  const past=selectedHistory();
+  historyButton.disabled=!connected||busy;
+  el('history-info').hidden=!historyItems.length;
+  el('history-info').textContent=past?[past.opening,past.conversationId,new Date(past.updated).toLocaleString()].filter(Boolean).join(' · '):
+    tr('Search by opening words or ID.','可按开头内容或会话 ID 筛选。');
+  el('mode-switch').hidden=!!past;
+  el('handoff-options').hidden=!past;
+  cancelPending.hidden=!past?.pending;
+  cancelPending.disabled=!past?.pending||busy||!connected;
+  save.hidden=!!past;
   refresh.disabled = !connected || busy;
   models.disabled = !connected || busy;
   el('catalog-status').textContent=options.length
@@ -56,7 +69,7 @@ function render() {
     : tr('No models loaded','未加载模型');
   models.textContent=options.length?tr('Refresh models','刷新模型'):tr('Load models','加载模型');
   el('model-fields').hidden=!options.length;
-  filter.disabled=!connected||busy||!sessions.length;
+  filter.disabled=!connected||busy||!(sessions.length||historyItems.length);
   el('connection').textContent=connected?tr('Connected','已连接'):failedConnection?tr('Not connected — reopen the panel','未连接 — 请重新打开侧栏'):tr('Connecting to Antigravity…');
   const matches=s?.modelPreference&&options.some(m=>m.model===s.modelPreference.model&&m.efforts.includes(s.modelPreference.effort));
   el('step').textContent=!s?tr('1 · Select conversation','1 · 选择会话'):s.mode==='hybrid'&&(!s.modelPreference||(options.length&&!matches))?tr('2 · Configure collaboration','2 · 配置协作'):tr('3 · Ready','3 · 已就绪');
@@ -64,12 +77,18 @@ function render() {
   el('current-config').textContent=s?tr(s.mode==='native'?'Native Gemini':'Gemini + Codex',s.mode==='native'?'原生 Gemini':'Gemini + Codex')+' · '+(s.modelPreference?s.modelPreference.model+' / '+s.modelPreference.effort:tr('Codex profile not set','尚未配置 Codex')):tr('Choose a conversation first','请先选择会话');
   el('readiness').textContent=!s?tr('No conversation selected.'):s.mode==='native'?tr('Ready for native Gemini.','原生 Gemini 已就绪。'):!s.modelPreference?tr('New Codex work blocked: save an exact model and effort.','禁止新 Codex 任务：请保存模型及推理强度。'):!options.length?tr('Saved profile; bridge revalidates before dispatch.','已有配置；桥接层派发前会再次校验。'):matches?tr('Hybrid configured; dispatch still requires current authorization.','协作已配置；派发仍须当前授权。'):tr('Saved profile not in this catalog; select a valid pair.','当前目录不包含已保存配置；请选择有效组合。');
   el('runtime-summary').textContent=!s?tr('Select a conversation to inspect status.','选择会话以查看状态。'):s.snapshotStale?tr('Ownership, reservation and task data require refresh and explicit selection.','线程归属、占用和任务数据待刷新，请重新选择。'):tr('Owned threads: ','所属线程：')+s.ownedThreadIds.length+' · '+tr('Reservation: ','占用：')+(s.reservation?.state??tr('none','无'));
-  select.disabled = !connected || busy || !sessions.length;
+  if(past){
+    el('step').textContent=tr('2 · Configure collaboration','2 · 配置协作');
+    el('current-config').textContent=past.pending?tr('Pending next invocation','等待原会话下一次请求'):tr('Choose a model and effort','选择模型和推理强度');
+    el('readiness').textContent=tr('Return to the original chat after confirmation.','确认后回到原会话发送实际任务。');
+  }
+  select.disabled = !connected || busy || !(sessions.length||historyItems.length);
   const m = chosenModel();
   thread.disabled = !connected || busy || !s || !s.ownedThreadIds.length;
   readStatus.disabled = !connected || busy || !s || !s.ownedThreadIds.includes(thread.value);
-  model.disabled = !connected || busy || !s || !options.length;
-  effort.disabled = !connected || busy || !s || !m || !m.efforts.length;
+  model.disabled = !connected || busy || !(s||past) || !options.length;
+  effort.disabled = !connected || busy || !(s||past) || !m || !m.efforts.length;
+  sendHistory.disabled=skipHistory.disabled=!past||effort.disabled||!m?.efforts.includes(effort.value);
   save.disabled = !connected || busy || !s || !m || !m.efforts.includes(effort.value);
   native.disabled = !connected || busy || !s || s.mode === 'native';
   hybrid.disabled = !connected || busy || !s || s.mode === 'hybrid';
@@ -106,6 +125,15 @@ function render() {
 }
 function fillSessionOptions(preserve='') {
   select.replaceChildren(new Option(tr('Choose a conversation'), ''));
+  if(historyItems.length){
+    const search=filter.value.trim().toLowerCase();
+    for(const item of historyItems){
+      const label=[item.pending?'◷':'',item.opening,new Date(item.updated).toLocaleString(),item.conversationId.slice(0,8)].filter(Boolean).join(' · ');
+      if(item.key===preserve||(label+' '+item.conversationId).toLowerCase().includes(search))select.append(new Option(label,item.key));
+    }
+    select.value=historyItems.some(item=>item.key===preserve)?preserve:'';
+    return;
+  }
   // Always keep the explicitly selected item visible until user changes it.
   const visible=filteredSessions(sessions,filter.value);
   if(preserve&&!visible.some(s=>s.conversationId===preserve)){
@@ -156,6 +184,7 @@ function clearTasks() {
   for(const input of planInputs) input.value = '';
 }
 function clearSnapshots() {
+  historyItems=[];
   sessions = []; options = []; catalog.textContent = ''; fill();
 }
 const cancelRequest=el('cancel-request'),requestClock=el('request-clock');
@@ -208,6 +237,7 @@ function showCatalog(items){
   options=items.filter(m=>m.efforts.length);
 }
 refresh.addEventListener('click', () => act(async () => {
+  historyItems=[];
   const data = await request('panel_list', {includeModels:true});
   if (!validSessions(data)) throw Error('Unexpected response');
   sessions = data.conversations; showCatalog(validCatalog(data.models)?data.models:[]); fill();
@@ -220,7 +250,37 @@ models.addEventListener('click', () => act(async () => {
   if(!options.length){say('Catalog unavailable. Retry Load models.');return}
   say('Catalog loaded. Explicitly select a model and effort, then save with local confirmation. Nothing has changed.');
 },{catalogOnly:true}));
-select.addEventListener('change', () => { clearTasks(); fillThreads(); fillModels();say(chosen()?'Check the selected conversation and profile.':'Choose the exact conversation. Nothing has been changed.'); });
+historyButton.addEventListener('click',()=>act(async()=>{
+  const data=await request('panel_history',{});
+  if(!Array.isArray(data.items)||data.items.length>200)throw Error('Unexpected history');
+  const ids=new Set();
+  const items=data.items.map(({key,conversationId,updated,pending})=>{
+    if(![key,conversationId].every(x=>typeof x==='string'&&/^[0-9a-f-]{36}$/.test(x))||
+       ids.has(key)||!Number.isSafeInteger(updated)||typeof pending!=='boolean')throw Error('Invalid item');
+    ids.add(key);
+    const opening=data.openings?.[key];
+    return {key,conversationId,updated,pending,opening:typeof opening==='string'?opening.slice(0,84):''};
+  });
+  sessions=[];historyItems=items;showCatalog(validCatalog(data.models)?data.models:[]);fill();
+  say(!items.length?'No local transcripts found.':options.length?'Choose an existing Gemini chat.':'Catalog unavailable. Retry Load models.');
+}));
+function prepareHistory(action){
+  const item=selectedHistory();
+  if(!item)return;
+  const args={key:item.key,action};
+  if(action!=='cancel')Object.assign(args,{model:model.value,effort:effort.value});
+  return act(async()=>{
+    const result=await request('panel_prepare',args);
+    if(result.conversationId!==item.conversationId||!(action==='cancel'?result.status==='cancelled':['pending','enabled'].includes(result.status)))throw Error('Invalid receipt');
+    clearSnapshots();
+    say(result.status==='pending'?'Setup pending. Send your next real task in the original chat within 24 hours.':
+      result.status==='enabled'?'Hybrid enabled for this chat. Return to it for your next task.':'Pending setup cancelled.');
+  },{catalogOnly:true});
+}
+sendHistory.addEventListener('click',()=>prepareHistory('handoff'));
+skipHistory.addEventListener('click',()=>prepareHistory('enable'));
+cancelPending.addEventListener('click',()=>prepareHistory('cancel'));
+select.addEventListener('change', () => { clearTasks(); fillThreads(); fillModels();say(selectedHistory()?'Choose an existing Gemini chat.':chosen()?'Check the selected conversation and profile.':'Choose the exact conversation. Nothing has been changed.'); });
 listTasks.addEventListener('click', () => {
   const s=chosen(); if(!s||s.snapshotStale) return;
   return act(async()=>{

@@ -48,6 +48,25 @@ async function fixture(){
  await tick();
  return {elements,calls,states,events,windowEvents,host,setResponder:r=>{responder=r}};
 }
+test('history picker requires explicit selection, profile and action, then clears the snapshot',async()=>{
+ const {elements:e,calls,setResponder}=await fixture();
+ const key=randomUUID();
+ setResponder(async name=>name==='panel_history'?{structuredContent:{
+   items:[{key,conversationId:a.conversationId,updated:1,pending:false}],
+   models:[{model:'fixture',name:'Fixture',efforts:['low']}]
+ },_meta:{openings:{[key]:'开头'}}}:{structuredContent:{conversationId:a.conversationId,status:'pending'}});
+ await e.history.fire('click');
+ assert.match(e.sessions.children[1].textContent,/开头/);
+ assert.equal(e.sessions.value,'');assert.equal(e.handoff.disabled,true);
+ e.sessions.value=key;await e.sessions.fire('change');
+ assert.equal(e.model.disabled,false);assert.equal(e.hybrid.disabled,true);
+ e.model.value='fixture';await e.model.fire('change');
+ e.effort.value='low';await e.effort.fire('change');
+ await e.handoff.fire('click');
+ assert.equal(calls[1].name,'panel_prepare');assert.equal(calls[1].args.key,key);
+ assert.equal(calls[1].args.action,'handoff');
+ assert.equal(e.sessions.value,'');assert.match(e.notice.textContent,/待生效/);
+});
 test('actual panel wiring: connect without sensitive requests; choose A, configure, preserve selection and native B',async()=>{
  const {elements:e,calls,states}=await fixture();
  assert.equal(calls.length,0);

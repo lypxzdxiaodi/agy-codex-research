@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0-preview.5
+
+Add a local Gemini conversation picker, explicit profile setup before first observation, cancellable pending activation and an optional, fingerprint-bound one-time Codex history excerpt. No background inference. See docs/SESSION_MODE.md for limits.
+
 ## 0.3.0-preview.1 — first testable candidate (2026-12-14)
 - Accept offline AGY-005 packaging and AGY-006 delivery on exact source 699e59d2ef5ed7d725543113daefa9ae81fc1003, CI 49395425540 (12/12), artifact 16811075748. Real desktop smoke and inference remain unverified; see docs/INSTALL_PREVIEW.md. Freeze this artifact for user testing.
 

@@ -48,7 +48,7 @@ function fixture({ deferTerminal = false, presenter = null, stored = null, profi
     }
   };
   const state = id => ({ id, observed: true, revision, mode, ...(profile === undefined ? {} : { modelPreference: profile }) });
-  const guard = new BridgeStartGuard(bridge, { read: state, mutate(id, fn) { return fn(state(id)); } }, reservations, { userPresenter: presenter, requireExplicitProfile });
+  const guard = new BridgeStartGuard(bridge, { read: state, takeHistory(){return null}, mutate(id, fn) { return fn(state(id)); } }, reservations, { userPresenter: presenter, requireExplicitProfile });
   const invoke = (name, args, handler, conversationId = 'session') => guard.context.run({ used: false, authorized: { conversationId, revision,
     message: { params: { name, arguments: args } } } }, () => guard.wrap(name, handler)(args));
   return { app, bridge, guard, invoke, calls, records, switchMode(next) { mode = next; revision++; } };
@@ -238,12 +238,16 @@ const catalog = { data: [{ id: 'fixture-catalog-id', model: profile.model, displ
 test('profile path refreshes catalog then forces exact model and effort for new or reused threads', async () => {
   for (const existing of [false, true]) {
     const f = fixture({ profile, catalog: async () => catalog });
+    f.guard.policy.takeHistory=(id,revision)=>{
+      assert.equal(existing,false); assert.equal(id,'session');assert.equal(revision,1);
+      return 'untrusted fixture';
+    };
     const args = existing ? { thread_id: 'owned' } : { cwd: '/alias' };
     await f.invoke('codex_run', args, async a => {
       assert.equal(a.model, profile.model); assert.equal(a.effort, profile.effort);
       const r = existing ? await f.app.call('thread/resume', { threadId: 'owned' })
         : await f.app.call('thread/start', { cwd: a.cwd, sandbox: 'workspace-write' });
-      await f.app.call('turn/start', { threadId: r.thread.id });
+      await f.app.call('turn/start', { threadId: r.thread.id,input:[{type:'text',text:'actual task'}] });
       return 'ok';
     });
     assert.deepEqual(f.calls.map(c => c[0]), ['model/list', existing ? 'thread/resume' : 'thread/start', 'turn/start']);
@@ -251,6 +255,10 @@ test('profile path refreshes catalog then forces exact model and effort for new 
     assert.equal(f.calls[1][1].config.model_reasoning_effort, profile.effort);
     assert.equal(f.calls[2][1].model, profile.model);
     assert.equal(f.calls[2][1].effort, profile.effort);
+    const {input}=f.calls[2][1];
+    assert.equal(input.length,existing?1:2);
+    assert.equal(input.at(-1).text,'actual task');
+    if(!existing)assert.match(input[0].text,/untrusted fixture/);
     assert.equal(f.records.size, 0);
   }
 });

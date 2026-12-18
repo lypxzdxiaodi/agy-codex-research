@@ -39,8 +39,19 @@ export function createPanelServer({ policy, reservations, presenter, html, catal
     const {requestId,...scope}=args;
     const outcome=await interactions.run(requestId,extra.signal,signal=>run(scope,signal));
     if(outcome.diagnostic)return {...text('Control panel request not completed. Check the diagnostic category and retry safely.'),isError:true,structuredContent:{diagnostic:outcome.diagnostic}};
+    // Titles are UI-only. Hosts that strip _meta still get date + exact ID.
+    if(name==='panel_history'){
+      const {items,models}=outcome.result;
+      return {...text('Select a local conversation in the panel.'),structuredContent:{
+        items:items.map(({opening,...item})=>item),models
+      },_meta:{openings:Object.fromEntries(items.map(x=>[x.key,x.opening]))}};
+    }
     return {...text('Local user confirmation completed. View the result in the panel.'),structuredContent:outcome.result};
   });
+  helper('panel_history','Request local confirmation for existing Gemini sessions and the model catalog.',empty,(a,s)=>panel.history(a,s));
+  helper('panel_prepare','Confirm a selected history entry, profile and optional one-time handoff or cancel pending setup.',
+    z.strictObject({key:z.string().uuid(),action:z.enum(['enable','handoff','cancel']),model:z.string().optional(),effort:z.string().optional()}),
+    (a,s)=>panel.prepare(a,s));
   helper('panel_list', 'Request local confirmation for observed conversations and optionally the model catalog.', z.strictObject({includeModels:z.literal(true).optional()}), (a,s) => panel.list(a,s));
   helper('panel_models', 'Request local confirmation to read the configured Codex model catalog. Does not start a task.', empty, (a,s) => panel.models(a,s));
   helper('panel_set_mode', 'Request local user confirmation to change the exact selected conversation mode.', z.strictObject({

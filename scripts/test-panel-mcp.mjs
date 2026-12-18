@@ -20,6 +20,12 @@ test('assembled offline panel MCP tool/resource contract, local presenter fixtur
   // directory can use /var while realpath returns /private/var.
   const canonicalCwd = fs.realpathSync.native(cwd);
   const policy = new SessionPolicy(path.join(base, 'state'));
+  const oldId=randomUUID(),brain=path.join(base,'brain');
+  const logs=path.join(brain,oldId,'.system_generated','logs');
+  fs.mkdirSync(logs,{recursive:true});
+  fs.writeFileSync(path.join(logs,'transcript.jsonl'),JSON.stringify({
+    type:'USER_INPUT',source:'USER_EXPLICIT',status:'DONE',content:'private fixture opening'
+  })+'\n');
   policy.observe(a,cwd); policy.observe(b,cwd);
   const here = new URL('.', import.meta.url);
   const module = f => JSON.stringify(new URL(f,here).href);
@@ -31,14 +37,15 @@ test('assembled offline panel MCP tool/resource contract, local presenter fixtur
     'import {Store} from ' + module('store.mjs') + ';',
     'import {createPanelServer} from ' + module('panel-mcp.mjs') + ';',
     'import {StoredThreadRecovery} from ' + module('stored-thread-recovery.mjs') + ';',
-    'const policy=new SessionPolicy(' + JSON.stringify(policy.base) + ');',
+    'const policy=new SessionPolicy(' + JSON.stringify(policy.base) + ','+JSON.stringify(brain)+');',
     'const presenter=async (p,signal)=>{if(p.kind==="panel-mode"&&p.conversationId==="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"){await new Promise(resolve=>{if(signal.aborted)resolve();else signal.addEventListener("abort",resolve,{once:true});});return {decision:"change-mode"};}return {decision:p.kind==="panel-access"?"view":p.kind==="panel-models"?"view-models":p.kind==="panel-model-preference"?(p.requestedModel==="denied"?"cancel":"change-model-preference"):p.kind==="panel-thread-status"?"view-thread-status":p.kind==="governance-opt-in"?"change-governance":p.kind==="governance-list"?"view-tasks":p.kind==="governance-plan"?"register-task":p.kind==="governance-detail"?"view-task-detail":p.kind==="governance-link"?"link-task":p.kind==="governance-approve-task"?"approve-task-scope":p.kind==="governance-revise"?"revise-task-scope":p.kind==="governance-accept-task"?"accept-task-result":p.kind==="governance-orphan-cancel"?"cancel-orphan":p.kind==="governance-archive"?"archive-task":"change-mode"};};',
     'const catalogReader=async()=>[{model:"fixture-model",name:"Fixture",efforts:["fixture-effort"],defaultEffort:"fixture-effort"}];',
     'const html=readFileSync(new URL(' + module('panel.html') + '),"utf8");',
     'const store=new Store(' + JSON.stringify(path.join(base,'tasks')) + ');',
     'const reservations=new WorkspaceReservations(policy,store);',
     'const statusReader=scope=>new StoredThreadRecovery(policy,reservations,async(method,params)=>{if(method==="thread/read")return {thread:{id:params.threadId,cwd:' + JSON.stringify(canonicalCwd) + ',status:{type:"idle"},secret:"not projected"}};if(method==="thread/turns/list")return {data:[{id:"fixture-turn",status:"completed",items:["not projected"]}]};throw Error("unexpected");}).inspect(scope);',
-    'await createPanelServer({policy,reservations,presenter,html,catalogReader,statusReader,store}).connect(new StdioServerTransport());'
+    'const trusted=(p,s)=>p.kind==="panel-history"?{decision:"view-history"}:p.kind==="panel-prepare"?{decision:"prepare-history"}:presenter(p,s);',
+    'await createPanelServer({policy,reservations,presenter:trusted,html,catalogReader,statusReader,store}).connect(new StdioServerTransport());'
   ].join('\n');
   const client = new Client({name:'panel-fixture',version:'1.0.0'});
   const transport = new StdioClientTransport({command:process.execPath,args:['--input-type=module','-e',script],
@@ -46,12 +53,12 @@ test('assembled offline panel MCP tool/resource contract, local presenter fixtur
   t.after(async()=>{ await client.close(); });
   await client.connect(transport);
   const tools = (await client.listTools()).tools;
-  assert.deepEqual(tools.map(x=>x.name).sort(), ['panel_accept_task','panel_approve_task','panel_archive_task','panel_cancel_orphan','panel_cancel_request','panel_link_task','panel_list','panel_models','panel_open','panel_plan_task','panel_request_state','panel_revise_task','panel_set_governance','panel_set_mode','panel_set_model','panel_task_detail','panel_tasks','panel_thread_status']);
+  assert.deepEqual(tools.map(x=>x.name).sort(), ['panel_accept_task','panel_approve_task','panel_archive_task','panel_cancel_orphan','panel_cancel_request','panel_history','panel_link_task','panel_list','panel_models','panel_open','panel_plan_task','panel_prepare','panel_request_state','panel_revise_task','panel_set_governance','panel_set_mode','panel_set_model','panel_task_detail','panel_tasks','panel_thread_status']);
   const open=tools.find(x=>x.name==='panel_open');
   assert.equal(open._meta.ui.resourceUri,uri);
   assert.equal(open._meta['com.google.antigravity/ui'].entrypoints[0].type,'aux_pane');
   assert.equal(open._meta['com.google.antigravity/ui'].entrypoints[1].type,'global');
-  for(const name of ['panel_accept_task','panel_approve_task','panel_archive_task','panel_cancel_orphan','panel_cancel_request','panel_link_task','panel_list','panel_models','panel_plan_task','panel_request_state','panel_revise_task','panel_set_governance','panel_set_mode','panel_set_model','panel_task_detail','panel_tasks','panel_thread_status']) assert.deepEqual(tools.find(x=>x.name===name)._meta.ui.visibility,['app']);
+  for(const name of ['panel_accept_task','panel_approve_task','panel_archive_task','panel_cancel_orphan','panel_cancel_request','panel_history','panel_link_task','panel_list','panel_models','panel_plan_task','panel_prepare','panel_request_state','panel_revise_task','panel_set_governance','panel_set_mode','panel_set_model','panel_task_detail','panel_tasks','panel_thread_status']) assert.deepEqual(tools.find(x=>x.name===name)._meta.ui.visibility,['app']);
   assert.ok((await client.listResources()).resources.some(x=>x.uri===uri));
   const resource = (await client.readResource({uri})).contents[0];
   assert.equal(resource.mimeType,'text/html;profile=mcp-app');
@@ -64,6 +71,17 @@ test('assembled offline panel MCP tool/resource contract, local presenter fixtur
   assert.match(resource.text,/id="governance-on" disabled/);
   assert.match(resource.text,/id="governance-off" disabled/);
   const opening=await client.callTool({name:'panel_open',arguments:{}});
+  const history=await client.callTool({name:'panel_history',arguments:{}});
+  const entry=history.structuredContent.items[0];
+  assert.equal(entry.conversationId,oldId);
+  assert.equal(history._meta.openings[entry.key],'private fixture opening');
+  assert.doesNotMatch(JSON.stringify(history.structuredContent),/private fixture/);
+  const prepared=await client.callTool({name:'panel_prepare',arguments:{
+    key:entry.key,action:'handoff',model:'fixture-model',effort:'fixture-effort'
+  }});
+  assert.equal(prepared.structuredContent.status,'pending');
+  assert.equal(policy.read(oldId).observed,false);
+  assert.doesNotMatch(JSON.stringify(prepared),/private fixture/);
   assert.ok(!opening.structuredContent);
   assert.ok(!JSON.stringify(opening).includes(a));
   const models=await client.callTool({name:'panel_models',arguments:{}});

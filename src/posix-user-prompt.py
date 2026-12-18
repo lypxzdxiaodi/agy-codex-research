@@ -3,6 +3,9 @@ import json
 import sys
 
 LABELS = {
+    "panel-history": ("Show history", "Review the requested history and catalog disclosure.", "view-history"),
+    "panel-prepare": ("Enable hybrid", "Review the conversation, profile and any excerpts for Codex.", "prepare-history"),
+    "panel-cancel-history": ("Clear pending", "Cancel this pending setup only.", "cancel-history"),
     "command": ("Approve once", "Review the complete command. Approve only this execution, not a session grant.", "accept"),
     "question": ("Submit my answers", "Enter a JSON object mapping each question ID to your own answer string.", None),
     "recovery": ("Writers stopped - release", "Release only after personally verifying all descendant and external writers have stopped. This does not stop any process.", "release"),

@@ -612,14 +612,24 @@
         {
           "result": "local",
           "scope": "Preview.2 Windows user report: immediate invalid response before consent. Reproduced in Chromium sandbox with installed HTML and mock host: no panel_list, retry busy. Preview.3 wraps browser timers and guards setup cleanup. Both regression tests fail before and pass after. Two clicks sent two requests and rendered synthetic choices in Chromium. No real user consent or inference tested."
+        },
+        {
+          "commit": "69c8689939fb46f1fee8b341a794dffac3fde622",
+          "run": 50082883500,
+          "result": "success",
+          "scope": "Preview.4 automated checks."
+        },
+        {
+          "result": "local",
+          "scope": "Preview.5 Windows root suite, 144 passed and 3 skipped. Synthetic history, policy, panel and guarded turn coverage. No inference."
         }
       ],
-      "next": "Check Preview.4 CI and real global and auxiliary panel launches. Verify combined list and catalog approval, model save after hybrid, retry after cancellation and native restoration. No inference.",
+      "next": "Verify Preview.5 CI, packaged history picker in both host views, native confirm/cancel and pending cancellation. Keep live inference gated.",
       "remaining": [
         "User-side real Windows HWND visibility and screen bounds, native cancel/close/timeout, explicit sidebar cancel and retry, hidden-frame close/reopen and actual host cancellation forwarding; direct panel discovery, layout and language, exact session selection, model/mode save, native restoration without inference.",
         "Real model inference, command approvals/questions, remote SSH, and external-writer/crash behavior remain unverified; do not spend quota or use production research workspaces without separate approval."
       ],
-      "blocker": "Preview.3 CI 50078597611 passed. Windows user reached hybrid but reported unavailable model picker. Dedicated CLI catalog succeeded. Preview.4 desktop acceptance pending."
+      "blocker": "Windows host acceptance and real hook path, activation and one-time delivery remain unverified."
     }
   ]
 }

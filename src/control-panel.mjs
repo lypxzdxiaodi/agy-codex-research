@@ -3,6 +3,8 @@
 // mode mutation requires a trusted local presenter; callers cannot supply consent.
 import { exactModelPreference, requireModelPreference } from './model-catalog.mjs';
 import { InteractionError, throwIfCancelled } from './interaction-budget.mjs';
+import { randomUUID } from 'node:crypto';
+import { capture, discover } from './gemini-history.mjs';
 const modes = new Set(['native', 'hybrid']);
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fail = () => { throw Error('Control panel request denied or unavailable.'); };
@@ -23,6 +25,7 @@ function project(s) {
 
 export class ControlPanel {
   #pending = false;
+  #history = new Map();
   constructor(policy, reservations, presenter, catalogReader = null, statusReader = null) {
     this.policy = policy;
     this.reservations = reservations;
@@ -43,6 +46,65 @@ export class ControlPanel {
       // No await between the final cancellation check and the synchronous CAS.
       return await action();
     } finally { this.#pending = false; }
+  }
+  async history(args,signal){
+    exactKeys(args,[]);
+    return this.#confirmed({
+      kind:'panel-history',
+      scope:'Read local Antigravity log headers, UUIDs and up to 42 characters of each opening user request for the picker. Host logs may see them. Allow local preview of selected excerpts and read the Codex catalog. No inference.'
+    },'view-history',signal,async()=>{
+      let models=null;
+      try{models=await this.catalogReader(signal)}catch{/* independent retry */}
+      checkAbort(signal);
+      const snapshot=new Map(), items=[];
+      for(const {id,identity,size,opening,updated} of discover(this.policy.brain)){
+        const state=this.policy.read(id), ticket=state.observed?null:this.policy.pending(id)?.ticket??null;
+        const key=randomUUID();
+        snapshot.set(key,{id,identity,size,ticket,revision:state.observed?state.revision:null,expires:Date.now()+600000});
+        items.push({key,conversationId:id,opening,updated,pending:!!ticket});
+      }
+      this.#history=snapshot;
+      return {items,models};
+    });
+  }
+  async prepare(args,signal){
+    const cancel=args?.action==='cancel';
+    exactKeys(args,cancel?['key','action']:['key','action','model','effort']);
+    if(!['cancel','enable','handoff'].includes(args.action))fail();
+    const selected=this.#history.get(args.key);
+    const conflict=()=>{throw new InteractionError('conflict')};
+    if(!selected||selected.expires<=Date.now())conflict();
+    const {id,revision,ticket}=selected;
+    if(cancel){
+      if(!ticket)conflict();
+      return this.#confirmed({kind:'panel-cancel-history',conversationId:id,scope:'Cancel this pending setup only.'},
+        'cancel-history',signal,()=>{
+          this.policy.cancelPending(id,ticket);
+          this.#history.delete(args.key);
+          return {conversationId:id,status:'cancelled'};
+        });
+    }
+    const preference=exactModelPreference({model:args.model,effort:args.effort});
+    const state=this.policy.read(id);
+    if((state.observed?state.revision:null)!==revision||(state.observed&&!state.cwd))conflict();
+    const snapshot=capture(this.policy.brain,id);
+    if(snapshot.identity!==selected.identity||snapshot.size!==selected.size)conflict();
+    const include=args.action==='handoff';
+    if(include&&!snapshot.draft)throw new InteractionError('unavailable');
+    return this.#confirmed({
+      kind:'panel-prepare',conversationId:id,workspace:state.cwd??'Only on the next matching workspace invocation within 24 hours',
+      revision,model:preference.model,effort:preference.effort,
+      scope:include?'Enable hybrid. Share exactly these untrusted excerpts with Codex on the next new non-governed run within 24h. Check for private data. No task starts now.':
+        'Enable hybrid without sharing history. Replace any queued handoff. No task starts now.',
+      ...(include?{excerpts:snapshot.draft.split('\n')}:{})
+    },'prepare-history',signal,async()=>{
+      const models=await this.catalogReader(signal);
+      checkAbort(signal);
+      if(this.#history.get(args.key)!==selected||selected.expires<=Date.now())conflict();
+      const status=this.policy.prepareHistory(id,revision,ticket,requireModelPreference(preference,models),snapshot,include);
+      this.#history.delete(args.key);
+      return {conversationId:id,status};
+    });
   }
   async list(args, signal) {
     const includeModels=args?.includeModels===true;
