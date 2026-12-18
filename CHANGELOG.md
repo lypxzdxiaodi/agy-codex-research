@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+The preview installer can bind a dedicated Windows Codex executable and data directory to both MCP services. Managed updates retain the local paths even when Antigravity starts without the launcher's environment.
+
 ## 0.3.0-preview.8
 
 Fix dispatch when the host strips toolSummary. Add a scoped usage panel with owned Codex execution evidence, Gemini-only counts, refresh deltas, seven-day trends and account quota windows. Keep titles and the history picker from Preview.7.

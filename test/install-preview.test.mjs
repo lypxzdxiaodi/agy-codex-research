@@ -20,7 +20,8 @@ function fixture(t){
     write('RESEARCH-BUILD.json',JSON.stringify({extension:version,guardedBridge:true,
       upstreamCommit:'ebdbfadab300f50eb6b9e0535767bfc57dbcafab',
       derivedLockSha256:createHash('sha256').update(lock).digest('hex')}));
-    for(const f of ['LICENSE','NOTICE','RESEARCH-LICENSE','server.mjs','hooks.json','mcp_config.json',
+    write('mcp_config.json',JSON.stringify({mcpServers:{bridge:{command:'node',env:{CODEX_APPROVAL:'on-request'}},panel:{command:'node'}}}));
+    for(const f of ['LICENSE','NOTICE','RESEARCH-LICENSE','server.mjs','hooks.json',
       'research-governance/panel-server.mjs','research-governance/panel.html',
       'node_modules/@modelcontextprotocol/sdk/package.json','node_modules/@modelcontextprotocol/ext-apps/package.json',
       'node_modules/zod/package.json','node_modules/.bin/some-shim'])write(f,'fixture '+n);
@@ -30,6 +31,44 @@ function fixture(t){
   const active=path.join(home,'.gemini','config','plugins','codex'),backups=path.join(home,'.gemini','config','agy-codex-research-backups');
   return {home,stateHome,run,active,backups,source};
 }
+function runtime(home){
+  const bin=path.join(home,'CLI with spaces','codex.exe'),dir=path.join(home,'personal CLI home');
+  fs.mkdirSync(path.dirname(bin));fs.writeFileSync(bin,'fixture');fs.mkdirSync(dir);
+  return {bin,home:dir};
+}
+const servers=dir=>JSON.parse(fs.readFileSync(path.join(dir,'mcp_config.json'))).mcpServers;
+test('opt-in binding survives update without shell environment and rollback restores the original bytes',t=>{
+  const {home,source,active,run}=fixture(t),a=source(1),b=source(2),isolatedCodex=runtime(home);
+  run('install',{source:a});
+  const original=servers(active);
+  const change=run('update',{source:a,isolatedCodex:{...isolatedCodex,token:'do-not-copy'}});
+  assert.deepEqual(servers(a),original);
+  const expected={CODEX_BIN:fs.realpathSync.native(isolatedCodex.bin),CODEX_HOME:fs.realpathSync.native(isolatedCodex.home),
+    CODEX_SQLITE_HOME:fs.realpathSync.native(isolatedCodex.home)};
+  function verifyBinding(){
+    const current=servers(active);
+    assert.deepEqual(current.panel.env,expected);
+    assert.deepEqual(current.bridge.env,{...expected,CODEX_APPROVAL:'on-request'});
+  }
+  verifyBinding();
+  run('update',{source:b});
+  verifyBinding();
+  run('rollback',{backupId:change.backupId});
+  assert.deepEqual(servers(active),original);
+});
+test('invalid isolated paths never displace the active plugin or copy credentials',t=>{
+  const {home,source,active,run}=fixture(t),a=source(1),b=source(2),binding=runtime(home);
+  run('install',{source:a,isolatedCodex:binding});
+  const original=servers(active),shared=path.join(home,'.codex');
+  fs.mkdirSync(shared);fs.writeFileSync(binding.bin+'.cmd','fixture');
+  for(const override of [{bin:'codex.exe'},{bin:binding.bin+'.cmd'},{home:shared},{home:active},{home:b},{home:'relative'}]){
+    assert.throws(()=>run('update',{source:b,isolatedCodex:{...binding,...override}}),/absolute|codex.exe|overlap/);
+  }
+  fs.unlinkSync(binding.bin);
+  assert.throws(()=>run('update',{source:b}),/codex.exe/);
+  assert.deepEqual(servers(active),original);
+  assert.equal(run('uninstall').active,null);
+});
 test('install, update, rollback and uninstall preserve the exact prior package and separate runtime state',t=>{
   const {run,source,active,backups,stateHome}=fixture(t);
   const a=source(1),b=source(2);

@@ -78,9 +78,43 @@ function restoreOrThrow(error,backup,active){
   }
   throw error;
 }
-export function managePreview({action,source,backupId,hostStopped=false,home=os.homedir(),stateHome=process.env.AGY_RESEARCH_SESSION_HOME,taskHome=process.env.AGY_RESEARCH_HOME}={}){
+// Read only the two paths from an integrity-checked installation. Never
+// persist the invoking shell's environment, credentials or approval settings.
+function installedBinding(active){
+  const {bridge,panel}=json(path.join(active,'mcp_config.json')).mcpServers;
+  const env=bridge?.env;
+  if(![env,panel?.env].some(e=>e && ('CODEX_BIN' in e || 'CODEX_HOME' in e || 'CODEX_SQLITE_HOME' in e)))return;
+  if(!env?.CODEX_BIN || !env.CODEX_HOME || [env,panel?.env].some(e=>
+    e?.CODEX_BIN!==env.CODEX_BIN || e.CODEX_HOME!==env.CODEX_HOME || e.CODEX_SQLITE_HOME!==env.CODEX_HOME))
+    throw Error('Incomplete isolated Codex binding. Specify --isolated-codex to rebind.');
+  return {bin:env.CODEX_BIN,home:env.CODEX_HOME};
+}
+function isolatedPaths({bin,home},root,protectedPaths){
+  for(const p of [bin,home]){
+    if(typeof p!=='string'||!path.isAbsolute(p)||/[\0\r\n$]/.test(p)||
+      (process.platform==='win32'&&!/^[a-z]:[\\/]/i.test(p)))throw Error('Expected absolute local Codex paths');
+  }
+  const file=stat(bin);
+  if(!file?.isFile()||file.isSymbolicLink()||!/^codex\.exe$/i.test(path.basename(bin)))
+    throw Error('Expected native codex.exe file');
+  const exe=fs.realpathSync.native(bin),dir=fs.realpathSync.native(directory(home));
+  if(overlap(dir,canonicalFuture(path.join(root,'.codex')))||overlap(dir,exe)||
+     protectedPaths.some(p=>overlap(p,dir)||overlap(p,exe)))throw Error('Isolated Codex paths overlap protected paths');
+  return {CODEX_BIN:exe,CODEX_HOME:dir,CODEX_SQLITE_HOME:dir};
+}
+function bindServers(stage,paths){
+  const file=path.join(stage,'mcp_config.json'),config=json(file);
+  for(const name of ['bridge','panel']){
+    const server=config.mcpServers?.[name];
+    if(!server || server.command!=='node')throw Error('Missing expected Codex MCP service: '+name);
+    server.env={...server.env,...paths};
+  }
+  fs.writeFileSync(file,JSON.stringify(config,null,2)+'\n');
+}
+export function managePreview({action,source,backupId,isolatedCodex,hostStopped=false,home=os.homedir(),stateHome=process.env.AGY_RESEARCH_SESSION_HOME,taskHome=process.env.AGY_RESEARCH_HOME}={}){
   if(hostStopped!==true)throw Error('Close Antigravity and independently verify all related workers have stopped; explicit --host-stopped required');
   if(!['install','update','uninstall','rollback'].includes(action))throw Error('Unknown preview action');
+  if(isolatedCodex!==undefined && !source)throw Error('Binding requires install or update');
   if((action==='install'||action==='update')!==Boolean(source)||(action==='rollback')!==Boolean(backupId)||
      (backupId&&!idPattern.test(backupId)))throw Error('Invalid source or backup ID for action');
   const root=fs.realpathSync(directory(home)),configPath=path.join(root,'.gemini','config');
@@ -102,11 +136,14 @@ export function managePreview({action,source,backupId,hostStopped=false,home=os.
     if(exists)managed(active);
     let candidate=null,version=null;
     if(src){
+      const binding=isolatedCodex ?? (exists ? installedBinding(active) : undefined);
+      const paths=binding && isolatedPaths(binding,root,[src,activePath,archivePath]);
       stage=fs.mkdtempSync(path.join(archives,'.stage-'));
       const sourceDigest=inspect(src,{source:true,copyTo:stage});
       version=validate(stage);
-      const digest=inspect(stage);
-      if(sourceDigest!==digest)throw Error('Staged copy differs from prepared candidate');
+      if(sourceDigest!==inspect(stage))throw Error('Staged copy differs from prepared candidate');
+      if(paths)bindServers(stage,paths);
+      const digest=paths?inspect(stage):sourceDigest;
       fs.writeFileSync(path.join(stage,marker),JSON.stringify({schema:1,version,digest})+'\n',{flag:'wx'});
       managed(stage);candidate=stage;
     }else if(action==='rollback'){
@@ -129,8 +166,9 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
   try{
     const [action,arg,flag,...rest]=process.argv.slice(2);
     const noArg=action==='uninstall';
-    if(rest.length||(noArg?flag!==undefined:flag!=='--host-stopped')||(noArg&&arg!=='--host-stopped'))throw Error('Usage: node install-preview.mjs install|update PREPARED_DIRECTORY --host-stopped; uninstall --host-stopped; rollback BACKUP_ID --host-stopped');
-    console.log(JSON.stringify(managePreview({action,source:['install','update'].includes(action)?arg:undefined,
+    const bind=rest.length===3 && rest[0]==='--isolated-codex' && ['install','update'].includes(action);
+    if((rest.length&&!bind)||(noArg?flag!==undefined:flag!=='--host-stopped')||(noArg&&arg!=='--host-stopped'))throw Error('Usage: node install-preview.mjs install|update PREPARED_DIRECTORY --host-stopped [--isolated-codex ABSOLUTE_CODEX_EXE ABSOLUTE_HOME]; uninstall --host-stopped; rollback BACKUP_ID --host-stopped');
+    console.log(JSON.stringify(managePreview({action,isolatedCodex:bind?{bin:rest[1],home:rest[2]}:undefined,source:['install','update'].includes(action)?arg:undefined,
       backupId:action==='rollback'?arg:undefined,hostStopped:true}),null,2));
   }catch(e){console.error(e.message);process.exitCode=1}
 }

@@ -652,9 +652,19 @@
         {
           "result": "local",
           "scope": "User-authorized Windows desktop synthetic arithmetic, local Preview.8 dispatch build. Real Neon Low planned and delegated via eager MCP; single-use authorization consumed, exact owned Codex rollout and task completion matched, Gemini returned the checked means and difference. No command approval exercised. Separate read-only quota probes returned actual Google model-group and Codex account windows."
+        },
+        {
+          "commit": "f1c784bcb0436de536718746b5362bfab5498cb6",
+          "run": 50232492312,
+          "result": "success",
+          "scope": "Preview.8 CI matrix."
+        },
+        {
+          "result": "local",
+          "scope": "Windows installer binding regression. Both native service configurations returned models and retained auto-review with no inherited CLI paths. Installed bridge codex_models and panel tool inventory succeeded. No inference or SSH in this check."
         }
       ],
-      "next": "Verify Preview.8 CI and installed picker usage snapshots. Check both desktop entry points, cancellations and inline history separately. Further paid tests require scoped user authorization.",
+      "next": "Verify installer binding CI and host model discovery after a normal Windows launch. Check picker usage snapshots, both desktop entry points, cancellations and inline history separately. Further paid tests require scoped user authorization.",
       "remaining": [
         "User-side real Windows HWND visibility and screen bounds, native cancel/close/timeout, explicit sidebar cancel and retry, hidden-frame close/reopen and actual host cancellation forwarding; direct panel discovery, layout and language, exact session selection, model/mode save, native restoration without inference.",
         "The desktop calculation verifies delegation only. Real file access with command approvals, governed work, history delivery, remote SSH and external-writer/crash behavior remain unverified."

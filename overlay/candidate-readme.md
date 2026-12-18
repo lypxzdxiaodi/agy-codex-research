@@ -26,6 +26,16 @@ Close Antigravity, and independently verify its related agent/worker processes a
 
     node install-preview.mjs install ./plugin --host-stopped
 
+### Bind a dedicated Windows CLI
+
+If a normal Antigravity launch loses the dedicated CLI environment, close the host and use this installer with a prepared plugin and an existing, authenticated private home. Replace both example paths. For a first installation use `install` in place of `update`.
+
+    node install-preview.mjs update ./plugin --host-stopped --isolated-codex "C:\LocalTools\Codex\bin\codex.exe" "C:\LocalTools\Codex\home"
+
+Both the bridge and panel receive the native executable as `CODEX_BIN` and the dedicated directory as `CODEX_HOME` and `CODEX_SQLITE_HOME`. Only those paths are copied. Use trusted paths outside the candidate, installed plugin, backups and default desktop home. The installer checks file type and location. Verify the CLI publisher and version separately. Keep using your dedicated launcher if it also cleans inherited credentials or configures other tools.
+
+Updates with this installer preserve the binding unless you supply a new pair. If you move the CLI, pass both new paths during update. Rollback restores the archived configuration exactly. Older installers can lose the binding. Avoid editing the installed files by hand because their digest is checked on update. After restarting, check the model picker or call `codex_models` before resuming work.
+
 For a subsequent verified prepared package use update instead of install. To uninstall or restore a specific archived managed package:
 
     node install-preview.mjs uninstall --host-stopped
