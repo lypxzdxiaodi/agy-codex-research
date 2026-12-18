@@ -33,7 +33,7 @@ export function conversationTitle(brain,id){
   finally{if(fd!==undefined)fs.closeSync(fd)}
 }
 
-function location(root,id) {
+export function transcriptLocation(root,id) {
   if(!uuid.test(id))fail();
   let dir=path.resolve(root);
   for(const part of ['',id,'.system_generated','logs']){
@@ -77,7 +77,7 @@ function rows(buffer,start,end){
 function clip(text,n){const chars=Array.from(text);return chars.length<=n?text:chars.slice(0,n-1).join('')+'…'}
 
 export function capture(root,id,{pin,previewOnly=false,transcriptPath}={}){
-  const {file,stat}=location(root,id);
+  const {file,stat}=transcriptLocation(root,id);
   if(transcriptPath!==undefined && (typeof transcriptPath!=='string'||!path.isAbsolute(transcriptPath)||
       path.relative(file,transcriptPath)!==''))fail();
   const fd=fs.openSync(file,fs.constants.O_RDONLY|(fs.constants.O_NOFOLLOW||0));
@@ -111,7 +111,7 @@ export function discover(root) {
   if(!fs.lstatSync(root).isDirectory())fail();
   const files=[];
   for(const id of fs.readdirSync(root).filter(x=>uuid.test(x))){
-    try{files.push({id,updated:Number(location(root,id).stat.mtimeMs)})}catch{/* unavailable */}
+    try{files.push({id,updated:Number(transcriptLocation(root,id).stat.mtimeMs)})}catch{/* unavailable */}
   }
   const items=[];
   for(const {id} of files.sort((a,b)=>b.updated-a.updated).slice(0,200)){

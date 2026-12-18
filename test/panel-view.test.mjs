@@ -90,6 +90,30 @@ test('search and inspect a named chat in either list without saving or dispatchi
  }
  assert.deepEqual(calls.map(x=>x.name),['panel_history','panel_list']);
 });
+test('usage refresh follows exact selection and ignores late replies after a switch',async()=>{
+ const {elements:e,states,setResponder,windowEvents}=await fixture();
+ let late,count=0;
+ const make=n=>({threads:1,status:'completed',at:Date.now(),...Object.fromEntries(['gemini','codex'].map(k=>[k,{
+   session:{input:n,cached:3,output:1,requests:1},today:{input:5,cached:0,output:1},trend:[0,0,0,0,0,0,1]
+ }]))});
+ setResponder(async(name,args)=>{
+   if(name==='panel_list')return {structuredContent:{selection:null,conversations:states},_meta:{usageView:randomUUID()}};
+   if(args.scope==='limits')return {_meta:{snapshot:{codex:{windows:[{minutes:10080,used:82}]}}}};
+   if(args.conversationId===a.conversationId)return new Promise(resolve=>late=()=>resolve({_meta:{snapshot:make(999)}}));
+   return {_meta:{snapshot:make(100+(count++))}};
+ });
+ await e.refresh.fire('click');
+ e.sessions.value=a.conversationId;await e.sessions.fire('change');
+ e.sessions.value=b.conversationId;await e.sessions.fire('change');await tick();
+ late();await tick();
+ assert.equal(e['g-in'].textContent,'100');assert.equal(e['c-bar'].value,82);
+ assert.match(e['usage-status'].textContent,/上次执行完成/);
+ await e.refresh.fire('click');await tick();
+ assert.equal(e.sessions.value,b.conversationId);
+ assert.equal(e['g-in'].textContent,'101');assert.match(e['usage-delta'].textContent,/\+1/);
+ e['usage-period'].value='today';await e['usage-period'].fire('change');assert.equal(e['c-in'].textContent,'5');
+ windowEvents.pagehide();assert.equal(e.usage.hidden,true);assert.equal(e['c-in'].textContent,'');
+});
 test('history picker requires explicit selection, profile and action, then clears the snapshot',async()=>{
  const {elements:e,calls,setResponder}=await fixture();
  const key=randomUUID();

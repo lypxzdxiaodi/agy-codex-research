@@ -46,7 +46,7 @@ test('assembled offline panel MCP tool/resource contract, local presenter fixtur
     'const store=new Store(' + JSON.stringify(path.join(base,'tasks')) + ');',
     'const reservations=new WorkspaceReservations(policy,store);',
     'const statusReader=scope=>new StoredThreadRecovery(policy,reservations,async(method,params)=>{if(method==="thread/read")return {thread:{id:params.threadId,cwd:' + JSON.stringify(canonicalCwd) + ',status:{type:"idle"},secret:"not projected"}};if(method==="thread/turns/list")return {data:[{id:"fixture-turn",status:"completed",items:["not projected"]}]};throw Error("unexpected");}).inspect(scope);',
-    'await createPanelServer({policy,reservations,presenter,html,catalogReader,statusReader,store,directClicks:true}).connect(new StdioServerTransport());'
+    'await createPanelServer({policy,reservations,presenter,html,catalogReader,statusReader,store,directClicks:true,usageReader:()=>({threads:1}),limits:async()=>({codex:null})}).connect(new StdioServerTransport());'
   ].join('\n');
   const client = new Client({name:'panel-fixture',version:'1.0.0'});
   const transport = new StdioClientTransport({command:process.execPath,args:['--input-type=module','-e',script],
@@ -54,12 +54,12 @@ test('assembled offline panel MCP tool/resource contract, local presenter fixtur
   t.after(async()=>{ await client.close(); });
   await client.connect(transport);
   const tools = (await client.listTools()).tools;
-  assert.deepEqual(tools.map(x=>x.name).sort(), ['panel_accept_task','panel_approve_task','panel_archive_task','panel_cancel_orphan','panel_cancel_request','panel_history','panel_link_task','panel_list','panel_models','panel_open','panel_plan_task','panel_prepare','panel_request_state','panel_revise_task','panel_set_governance','panel_set_mode','panel_set_model','panel_task_detail','panel_tasks','panel_thread_status']);
+  assert.deepEqual(tools.map(x=>x.name).sort(), ['panel_accept_task','panel_approve_task','panel_archive_task','panel_cancel_orphan','panel_cancel_request','panel_history','panel_link_task','panel_list','panel_models','panel_open','panel_plan_task','panel_prepare','panel_request_state','panel_revise_task','panel_set_governance','panel_set_mode','panel_set_model','panel_task_detail','panel_tasks','panel_thread_status','panel_usage']);
   const open=tools.find(x=>x.name==='panel_open');
   assert.equal(open._meta.ui.resourceUri,uri);
   assert.equal(open._meta['com.google.antigravity/ui'].entrypoints[0].type,'aux_pane');
   assert.equal(open._meta['com.google.antigravity/ui'].entrypoints[1].type,'global');
-  for(const name of ['panel_accept_task','panel_approve_task','panel_archive_task','panel_cancel_orphan','panel_cancel_request','panel_history','panel_link_task','panel_list','panel_models','panel_plan_task','panel_prepare','panel_request_state','panel_revise_task','panel_set_governance','panel_set_mode','panel_set_model','panel_task_detail','panel_tasks','panel_thread_status']) assert.deepEqual(tools.find(x=>x.name===name)._meta.ui.visibility,['app']);
+  for(const name of ['panel_accept_task','panel_approve_task','panel_archive_task','panel_cancel_orphan','panel_cancel_request','panel_history','panel_link_task','panel_list','panel_models','panel_plan_task','panel_prepare','panel_request_state','panel_revise_task','panel_set_governance','panel_set_mode','panel_set_model','panel_task_detail','panel_tasks','panel_thread_status','panel_usage']) assert.deepEqual(tools.find(x=>x.name===name)._meta.ui.visibility,['app']);
   assert.ok((await client.listResources()).resources.some(x=>x.uri===uri));
   const resource = (await client.readResource({uri})).contents[0];
   assert.equal(resource.mimeType,'text/html;profile=mcp-app');
@@ -79,6 +79,12 @@ test('assembled offline panel MCP tool/resource contract, local presenter fixtur
   const entry=history.structuredContent.items[0];
   assert.equal(entry.conversationId,oldId);
   assert.equal(history._meta.titles[oldId],'private label');
+  const readUsage=(id,scope,view=history._meta.usageView)=>client.callTool({name:'panel_usage',arguments:{view,conversationId:id,scope}});
+  assert.equal((await readUsage(oldId,'session'))._meta.snapshot.threads,1);
+  assert.equal((await readUsage(oldId,'limits'))._meta.snapshot.codex,null);
+  assert.equal((await readUsage(a,'session')).isError,true);
+  assert.equal((await readUsage(oldId,'session',randomUUID())).isError,true);
+  assert.doesNotMatch(JSON.stringify(history.structuredContent),/usageView/);
   assert.equal(history._meta.openings[entry.key],undefined);
   assert.equal(entry.mode,'native');
   assert.doesNotMatch(JSON.stringify(history.structuredContent),/private fixture|private label/);

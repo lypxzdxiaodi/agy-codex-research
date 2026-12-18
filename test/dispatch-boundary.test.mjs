@@ -35,6 +35,23 @@ test('eager and lazy shallow overwrite reach raw boundary, strip receipt, reject
     }
   }
 });
+test('optional host toolSummary is UI-only; no other raw arguments may change',t=>{
+  const p=setup(t);
+  for(const lazy of [false,true]){
+    const raw={...args,toolSummary:'describe the task'};
+    const e=event(a,lazy?'call_mcp_tool':'mcp_codex_bridge_codex_run',
+      lazy?{ServerName:'codex_bridge',ToolName:'codex_run',Arguments:raw}:raw,String(lazy));
+    const {overwrite}=authorizeHook(p,e,1000);
+    const fields=lazy?overwrite.Arguments:overwrite;
+    const wire={...args,[RECEIPT_KEY]:fields[RECEIPT_KEY]};
+    for(const change of [{prompt:'changed'},{cwd:'other'},{sandbox:'workspace-write'},{extra:true},{toolSummary:{x:1}}])
+      assert.throws(()=>authorizeBridgeRequest(p,request('codex_run',{...wire,...change}),1001));
+    if(lazy)wire.toolSummary='other label';
+    const result=authorizeBridgeRequest(p,request('codex_run',wire),1002);
+    assert.deepEqual(result.message.params.arguments,args);
+    assert.throws(()=>authorizeBridgeRequest(p,request('codex_run',wire),1003));
+  }
+});
 test('missing, forged, modified, expired, disabled and cross-session receipts fail closed', t => {
   const p = setup(t), name = 'mcp_codex_bridge_codex_run';
   assert.equal(authorizeHook(p, event(b, name, args), 1000).decision, 'deny');

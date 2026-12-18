@@ -51,7 +51,7 @@ export class ControlPanel {
     exactKeys(args,[]);
     return this.#confirmed({
       kind:'panel-history',
-      scope:'Read local titles, log headers, UUIDs, collaboration state, saved model preferences and up to 42 opening characters as fallback. Host logs may see them. Allow local preview of selected excerpts and read the Codex catalog. No inference.'
+      scope:'Read local titles, log headers, UUIDs, collaboration state, saved model preferences and up to 42 opening characters as fallback. Allow usage monitoring for selected chats for 30 minutes, including local token totals and Google and Codex account quota checks. Host logs may see them. Allow local preview of selected excerpts and read the Codex catalog. No inference.'
     },'view-history',signal,async()=>{
       let models=null;
       try{models=await this.catalogReader(signal)}catch{/* independent retry */}
@@ -127,7 +127,7 @@ export class ControlPanel {
       kind: 'panel-access',
       includeModels,
       scope: (includeModels ? 'Also read available Codex models and reasoning efforts. No inference. ' : '') +
-        'Observed conversation titles, UUIDs, workspace paths, modes, revisions, owned thread IDs and reservation status; this client may expose them to its model or logs.'
+        'Observed conversation titles, UUIDs, workspace paths, modes, revisions, owned thread IDs and reservation status. Allow usage monitoring for selected chats for 30 minutes, including local token totals and Google and Codex account quota checks. This client may expose them to its model or logs.'
     }, 'view', signal, async () => {
       // Catalog failure must not lock the user out of native mode or recovery.
       let models=null;

@@ -53,6 +53,7 @@ export class PanelClientRequest {
       if(name==='panel_list'||name==='panel_history'){
         const result={...response.structuredContent};
         if(response._meta?.titles)result.titles=response._meta.titles;
+        if(response._meta?.usageView)result.usageView=response._meta.usageView;
         if(name==='panel_history')result.openings=response._meta?.openings??{};
         return result;
       }

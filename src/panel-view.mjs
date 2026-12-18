@@ -3,7 +3,7 @@ import { PanelClientRequest } from './panel-client-request.mjs';
 import { validSessions, filteredSessions, validCatalog, applySelectedMutation } from './panel-selection.mjs';
 import { words } from './panel-words.mjs';
 import { CLIENT_MS } from './interaction-budget.mjs';
-const app = new App({ name: 'AGY Research Control', version: '0.3.0-preview.7' });
+const app = new App({ name: 'AGY Research Control', version: '0.3.0-preview.8' });
 const el = id => document.getElementById(id);
 const refresh = el('refresh'), select = el('sessions'), native = el('native'), hybrid = el('hybrid'), notice = el('notice'), details = el('details');
 const models = el('models'), catalog = el('catalog');
@@ -33,6 +33,10 @@ function clearPreview(){
 }
 const historyButton=el('history'), sendHistory=el('handoff'), skipHistory=el('without-history'), cancelPending=el('cancel-pending');
 let historyItems=[];
+let usageView=null,usageSerial=0,usageResult=null,usageLimits=null,usageLoading=false;
+const previousUsage=new Map();
+const priorLimits=new Map();
+const currentItem=()=>chosen()??selectedHistory();
 const selectedHistory=()=>historyItems.find(item=>item.key===select.value);
 function localize(){
   document.documentElement.lang=zh?'zh-CN':'en';
@@ -81,10 +85,124 @@ function showState(item){
   box.setAttribute('data-state',item.pending?'pending':item.mode);
   box.textContent=lines.filter(Boolean).join(' · ');
 }
+function resetUsage(){
+  usageSerial++;usageResult=usageLimits=null;usageLoading=false;
+  for(const k of ['usage-status','usage-trend','usage-delta','usage-caption','g-label','c-label','g-window','c-window',
+    'g-in','g-cache','g-out','c-in','c-cache','c-out'])el(k).textContent='';
+  el('usage').hidden=true;
+}
+function restoreUsage(data,prior){
+  resetUsage();usageView=data.usageView;
+  if(!prior||!usageView)return;
+  // Preserve only an explicit selection in this same picker after refresh.
+  const matches=[...sessions,...historyItems].filter(x=>x.conversationId===prior);
+  if(matches.length!==1)return;
+  select.value=matches[0].key??prior;
+  fillThreads();fillModels();refreshUsage();
+}
+function refreshUsage(){
+  resetUsage();
+  const conversationId=currentItem()?.conversationId,view=usageView,serial=usageSerial;
+  if(!view||!conversationId)return;
+  usageLoading=true;renderUsage();
+  const current=()=>serial===usageSerial&&currentItem()?.conversationId===conversationId;
+  const read=async scope=>{
+    try{
+      const r=await app.callServerTool({name:'panel_usage',arguments:{view,conversationId,scope}},{timeout:25000});
+      if(!current()||r?.isError||!r?._meta?.snapshot)return;
+      const value=r._meta.snapshot;
+      if(scope==='limits'){
+        const changes={};
+        for(const k of ['gemini','codex']){
+          const provider=value[k],w=provider?.windows?.find(x=>x.minutes===10080);
+          if(!w||provider.stale||!w.reset)continue;
+          const previous=priorLimits.get(k);
+          if(previous?.reset===w.reset&&previous.group===w.group&&previous.at<provider.at&&w.used>=previous.used)
+            changes[k]=Math.round((w.used-previous.used)*100)/100;
+          priorLimits.set(k,{...w,at:provider.at});
+        }
+        usageLimits={...value,changes};
+      }
+      else{
+        if(!value.gemini?.session||!value.codex?.session)return;
+        const previous=previousUsage.get(conversationId);
+        usageResult={...value,previous};
+        previousUsage.set(conversationId,{gemini:value.gemini.session,codex:value.codex.session});
+      }
+      renderUsage();
+    }catch{/* unavailable never means zero */}
+  };
+  Promise.all([read('session'),read('limits')]).finally(()=>{
+    if(current()){usageLoading=false;renderUsage()}
+  });
+}
+const nfmt=n=>Number.isSafeInteger(n)?n.toLocaleString():'—';
+const when=t=>new Date(t).toLocaleString(zh?'zh-CN':'en-GB',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
+function renderLimit(key,provider,name){
+  const windows=provider?.windows??[],weekly=windows.find(w=>w.minutes===10080);
+  const bar=el(key+'-bar'),label=el(key+'-label');
+  bar.hidden=!weekly;
+  const warn=weekly?.used>=80;
+  if(weekly){bar.value=weekly.used;bar.setAttribute('data-warn',warn?'yes':'no')}
+  label.textContent=name+' · '+tr('Account week','账号周额度')+' '+(weekly?
+    (warn?'⚠ ':'')+tr('used ','已用 ')+weekly.used+'%':'—');
+  const details=[];
+  if(provider?.stale)details.push(tr('Refresh failed · previous snapshot','刷新失败 · 上次快照'));
+  const change=usageLimits?.changes?.[key==='g'?'gemini':'codex'];
+  if(typeof change==='number')details.push(tr('Account change +','账号较上次 +')+change+tr(' pp',' 个百分点'));
+  for(const w of windows){
+    const windowName=w.minutes===10080?tr('Week','本周'):w.minutes%60===0?w.minutes/60+'h':w.minutes+' min';
+    details.push([w.group,windowName,tr('left ','剩余 ')+Math.round((100-w.used)*10)/10+'%',
+      w.reset?when(w.reset)+tr(' reset',' 重置'):''].filter(Boolean).join(' · '));
+  }
+  if(provider?.at)details.push(tr('Checked ','查询于 ')+when(provider.at));
+  el(key+'-window').textContent=details.join('\n')||(usageLoading?tr('Checking…','查询中…'):tr('Unavailable','暂无可用额度数据'));
+}
+function renderUsage(){
+  if(!usageView||!currentItem()){el('usage').hidden=true;return}
+  el('usage').hidden=false;el('usage-refresh').disabled=busy||usageLoading;
+  const chooser=el('usage-period');
+  if(chooser.options)for(const [i,text] of [tr('Entire chat','本会话累计'),tr('Today','今天'),tr('Last 7 days','近 7 天')].entries())chooser.options[i].textContent=text;
+  const period=chooser.value||'session';
+  el('input-label').textContent=tr('Input','输入');el('cache-label').textContent=tr('Cached','缓存');el('output-label').textContent=tr('Output','输出');
+  const v=usageResult;
+  const states={none:tr('No recorded dispatch','暂无派发记录'),denied:tr('Authorization denied','授权失败'),
+    authorizing:tr('Authorizing','等待授权校验'),unconfirmed:tr('Dispatch not confirmed','派发未确认'),
+    starting:tr('Starting','正在启动'),running:tr('Running or awaiting input','执行中或等待确认'),completed:tr('Last turn completed','上次执行完成'),
+    uncertain:tr('Check execution state','执行状态待核实'),aborted:tr('Last turn interrupted','上次执行已中断'),owned:tr('Linked thread','已关联线程')};
+  el('usage-status').textContent=v?'Codex · '+(states[v.status]??'—')+' · '+v.threads+tr(' threads',' 个线程'):
+    usageLoading?tr('Checking…','查询中…'):tr('Refresh conversation list','请重新载入会话列表');
+  const trend=[],delta=[];
+  for(const [k,key,name] of [['g','gemini','Gemini'],['c','codex','Codex']]){
+    const m=v?.[key],b=m?.session?.requests?m[period]:null;
+    for(const [suffix,field] of [['in','input'],['cache','cached'],['out','output']])el(k+'-'+suffix).textContent=nfmt(b?.[field]);
+    if(b){
+      const den=b.input+(k==='g'?b.cached:0);
+      const rate=den?Math.round(b.cached/den*1000)/10+'%':'—';
+      const peak=Math.max(1,...m.trend);
+      const bars=m.trend.map(x=>'▁▂▃▄▅▆▇█'[Math.round(x/peak*7)]).join('');
+      trend.push(name+' · '+tr('cache share ','缓存占比 ')+rate+'\n'+bars+'  '+m.trend.map(nfmt).join(' / '));
+      const old=v.previous?.[key];
+      if(old&&m.session.input>=old.input&&m.session.output>=old.output&&m.session.cached>=old.cached){
+        delta.push(name+'  +'+[m.session.input-old.input,m.session.cached-old.cached,m.session.output-old.output].map(nfmt).join(' / +'));
+      }
+    }
+    if(m?.partial)delta.push(name+tr(' · partial data',' · 记录不全'));
+    renderLimit(k,usageLimits?.[key],name);
+  }
+  el('usage-delta').textContent=(delta.length?tr('Since refresh · input / cached / output','较上次刷新 · 输入 / 缓存 / 输出')+'\n'+delta.join('\n')+'\n':'')+
+    (v?tr('Local snapshot ','本地统计 ')+when(v.at):'');
+  el('usage-trend').textContent=tr('Daily output · oldest first','每日输出 · 从早到晚')+'\n'+trend.join('\n')+
+    tr('\nGemini cache ÷ (input + cache) is an estimate. Codex cache is included in input.','\nGemini 缓存占比按缓存 ÷（输入 + 缓存）估算。Codex 输入已含缓存。');
+  el('usage-caption').textContent=tr('Account limits include other chats. Exact per-chat quota share unavailable. — means no evidence.','账号额度包含其他会话，无法精确拆分单个会话占比。— 表示缺少记录。');
+}
+el('usage-refresh').addEventListener('click',refreshUsage);
+el('usage-period').addEventListener('change',renderUsage);
 function render() {
   const s = chosen();
   const past=selectedHistory();
   showState(s??past);
+  renderUsage();
   filter.hidden=!(sessions.length||historyItems.length);
   filter.placeholder=tr('Search title, workspace or ID','搜索标题、工作区或会话 ID');
   historyButton.disabled=!connected||busy;
@@ -224,6 +342,7 @@ function clearTasks() {
   for(const input of planInputs) input.value = '';
 }
 function clearSnapshots() {
+  usageView=null;resetUsage();previousUsage.clear();priorLimits.clear();
   clearPreview();
   historyItems=[];
   sessions = []; options = []; catalog.textContent = ''; fill();
@@ -278,10 +397,12 @@ function showCatalog(items){
   options=items.filter(m=>m.efforts.length);
 }
 refresh.addEventListener('click', () => act(async () => {
+  const prior=chosen()?.conversationId;
   historyItems=[];
   const data = await request('panel_list', {includeModels:true});
   if (!validSessions(data)) throw Error('Unexpected response');
   sessions = data.conversations.map(s=>({...s,title:displayTitle(data,s.conversationId)})); showCatalog(validCatalog(data.models)?data.models:[]); fill();
+  restoreUsage(data,prior);
   if(sessions.length&&!options.length){say('Catalog unavailable. Retry Load models.');return}
   say(sessions.length ? 'Choose the exact conversation. Nothing has been changed.' : 'No observed conversations. Use the conversation once so the host hook can observe it.');
 }));
@@ -292,6 +413,7 @@ models.addEventListener('click', () => act(async () => {
   say(clickKey?'Select a model and effort.':'Catalog loaded. Explicitly select a model and effort, then save with local confirmation. Nothing has changed.');
 },{catalogOnly:true}));
 historyButton.addEventListener('click',()=>act(async()=>{
+  const prior=selectedHistory()?.conversationId;
   const data=await request('panel_history',{});
   if(!Array.isArray(data.items)||data.items.length>200)throw Error('Unexpected history');
   const ids=new Set();
@@ -306,6 +428,7 @@ historyButton.addEventListener('click',()=>act(async()=>{
       title:displayTitle(data,conversationId),opening:typeof opening==='string'?opening.slice(0,84):''};
   });
   sessions=[];historyItems=items;showCatalog(validCatalog(data.models)?data.models:[]);fill();
+  restoreUsage(data,prior);
   say(!items.length?'No local transcripts found.':options.length?'Choose an existing Gemini chat.':'Catalog unavailable. Retry Load models.');
 }));
 function prepareHistory(action){
@@ -339,7 +462,7 @@ sendHistory.addEventListener('click',()=>prepareHistory(clickKey?'preview':'hand
 el('share-once').addEventListener('click',()=>prepareHistory('handoff'));
 skipHistory.addEventListener('click',()=>prepareHistory('enable'));
 cancelPending.addEventListener('click',()=>prepareHistory('cancel'));
-select.addEventListener('change', () => { clearTasks(); fillThreads(); fillModels();say(selectedHistory()||chosen()?'Check the selected conversation and profile.':'Choose the exact conversation. Nothing has been changed.'); });
+select.addEventListener('change', () => { clearTasks(); fillThreads(); fillModels();refreshUsage();say(selectedHistory()||chosen()?'Check the selected conversation and profile.':'Choose the exact conversation. Nothing has been changed.'); });
 listTasks.addEventListener('click', () => {
   const s=chosen(); if(!s||s.snapshotStale) return;
   return act(async()=>{

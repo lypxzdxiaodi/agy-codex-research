@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0-preview.8
+
+Fix dispatch when the host strips toolSummary. Add a scoped usage panel with owned Codex execution evidence, Gemini-only counts, refresh deltas, seven-day trends and account quota windows. Keep titles and the history picker from Preview.7.
+
 ## 0.3.0-preview.7
 
 Show local Antigravity titles and collaboration state in both pickers. Search by title, distinguish pending setup from applied settings and explain task governance before enabling it.

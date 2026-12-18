@@ -642,14 +642,24 @@
         {
           "result": "local",
           "scope": "Preview.7 Windows root suite 150 passed and 3 skipped. Exact-ID title parsing, displayed modes, revision and pending status, search and selection without dispatch."
+        },
+        {
+          "commit": "9f30c436febe20139fe281fbf5f7a16c714fa16d",
+          "run": 50225349982,
+          "result": "success",
+          "scope": "Preview.7 CI matrix."
+        },
+        {
+          "result": "local",
+          "scope": "User-authorized Windows desktop synthetic arithmetic, local Preview.8 dispatch build. Real Neon Low planned and delegated via eager MCP; single-use authorization consumed, exact owned Codex rollout and task completion matched, Gemini returned the checked means and difference. No command approval exercised. Separate read-only quota probes returned actual Google model-group and Codex account windows."
         }
       ],
-      "next": "Verify Preview.7 CI and title refresh, state labels and search in both desktop pickers. Check inline preview, native defaults and pending cancellation. Keep live inference gated.",
+      "next": "Verify Preview.8 CI and installed picker usage snapshots. Check both desktop entry points, cancellations and inline history separately. Further paid tests require scoped user authorization.",
       "remaining": [
         "User-side real Windows HWND visibility and screen bounds, native cancel/close/timeout, explicit sidebar cancel and retry, hidden-frame close/reopen and actual host cancellation forwarding; direct panel discovery, layout and language, exact session selection, model/mode save, native restoration without inference.",
-        "Real model inference, command approvals/questions, remote SSH, and external-writer/crash behavior remain unverified; do not spend quota or use production research workspaces without separate approval."
+        "The desktop calculation verifies delegation only. Real file access with command approvals, governed work, history delivery, remote SSH and external-writer/crash behavior remain unverified."
       ],
-      "blocker": "Windows host acceptance and real hook path, activation and one-time delivery remain unverified."
+      "blocker": "Manual acceptance remains open for history delivery, governance, recovery and both panel layouts."
     }
   ]
 }

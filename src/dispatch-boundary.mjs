@@ -9,6 +9,16 @@ const object = v => v !== null && typeof v === 'object' && !Array.isArray(v) &&
 const deny = () => ({ decision: 'deny', reason: 'Codex session authorization unavailable.' });
 const fail = () => { throw Error('Codex session authorization unavailable.'); };
 
+// Antigravity attaches a UI-only summary at PreToolUse. It may be absent
+// on the MCP wire. Never pass this metadata to a handler or weaken binding
+// for any executable argument (including nested fields).
+function executable(input) {
+  if(!object(input))fail();
+  const {toolSummary,...args}=input;
+  if(toolSummary!==undefined&&typeof toolSummary!=='string')fail();
+  return args;
+}
+
 // Unknown bridge tools are deliberately denied until ownership is implemented.
 // All scoped operations need receipts; the bridge still verifies ownership.
 function classify(tool) {
@@ -33,7 +43,7 @@ export function authorizeHook(policy, event, now = Date.now()) {
     if (kind === 'public') return { decision: 'allow' };
     if (kind !== 'dispatch') return deny();
     const receipt = issueDispatch(policy, { conversationId: event.conversationId,
-      callId: event.toolCall.id, tool: call.tool, args: call.args, hostCwd: event.cwd }, now);
+      callId: event.toolCall.id, tool: call.tool, args: executable(call.args), hostCwd: event.cwd }, now);
     return { decision: 'allow', overwrite: call.lazy
       ? { Arguments: { ...call.args, [RECEIPT_KEY]: receipt } }
       : { [RECEIPT_KEY]: receipt } };
@@ -53,10 +63,14 @@ export function authorizeBridgeRequest(policy, message, now = Date.now()) {
     if (Object.hasOwn(raw, RECEIPT_KEY)) return fail();
     return { message, conversationId: null };
   }
-  if (!Object.hasOwn(raw, RECEIPT_KEY)) return fail();
-  const { [RECEIPT_KEY]: receipt, ...args } = raw;
+  if (!Object.hasOwn(raw, RECEIPT_KEY)) {
+    console.error('[agy-dispatch] missing hook receipt');
+    return fail();
+  }
+  const { [RECEIPT_KEY]: receipt, ...payload } = raw;
+  const args=executable(payload);
   try {
     const context = consumeDispatch(policy, receipt, name, args, now);
     return { ...context, message: { ...message, params: { ...message.params, arguments: args } } };
-  } catch { return fail(); }
+  } catch { console.error('[agy-dispatch] receipt rejected');return fail(); }
 }

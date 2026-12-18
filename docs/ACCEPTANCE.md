@@ -1,5 +1,11 @@
 # Release gates / acceptance
 
+## Preview.8 dispatch and usage
+
+The user authorized a live disposable desktop check. On Windows the first local build, based on Preview.7, received an eager Neon Low delegation of a synthetic arithmetic check. The exact receipt was consumed, an owned thread and turn returned, the isolated Codex rollout matched the returned ID and ended with task completion, and Gemini relayed the correct result. No repository changes, command approval or private prompts were required. A separate isolated bridge probe of a file read reached a pending approval, which was not granted. Do not infer successful command execution, production workspace readiness or governed delivery from this test.
+
+Offline gates cover presentation metadata stripping without changing execution arguments, wrong conversation and replay rejection, scoped panel reads, stale refreshes, quota timeouts, exact rollout attribution, malformed logs and deduplication. Check each production provider independently and verify the packaged panel in a narrow container. No CI inference.
+
 ## Preview.7 titles and collaboration status
 
 Check a rename on the next explicit refresh in both pickers. The ID must remain unchanged. Verify missing and malformed annotations, duplicate titles, metadata stripping, filtering, no automatic selection, pending vs applied state and independent task governance. Selecting a row must never start work or change the mode. Confirm in the host separately from SDK fixtures.

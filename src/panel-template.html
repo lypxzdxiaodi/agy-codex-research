@@ -28,6 +28,13 @@ details{margin-top:8px}main>details{margin-top:0}summary,.muted{font-size:12px;o
 #session-filter{margin:8px 0 0}#session-state{font-size:13px;padding:8px 10px;background:var(--soft);border-radius:6px}
 #session-state[data-state=hybrid]{border-left:3px solid var(--accent)}
 #session-state[data-state=pending]{border-left:3px solid #bd8622}
+#usage{margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:9px;font-variant-numeric:tabular-nums}
+#usage h2{font-size:13px}#usage button{font-size:12px;min-height:27px}
+#usage small,#usage p{font-size:12px;line-height:1.5}#usage table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:12px;margin:7px 0}
+#usage th,#usage td{text-align:right;padding:4px 0;overflow-wrap:anywhere}#usage th:first-child{text-align:left;width:33%}
+#usage tr+tr{border-top:1px solid var(--line)}#usage th{font-weight:500}#usage progress{width:100%;height:8px;display:block;accent-color:var(--accent)}
+#usage progress[data-warn=yes]{accent-color:#c57d17}#usage select{font-size:12px}#usage pre{font:inherit;font-size:12px;line-height:1.45;margin:6px 0}
+#usage-status{color:var(--accent);font-weight:600}#usage .limit{margin:10px 0}#usage-caption{display:block;margin-top:5px}
 </style>
 </head>
 <body>
@@ -47,6 +54,19 @@ details{margin-top:8px}main>details{margin-top:0}summary,.muted{font-size:12px;o
 <select id="sessions" disabled><option value="">Choose a conversation</option></select>
 <p id="session-state" role="status" hidden></p>
 <details><summary>Full conversation identity</summary><p id="details">No conversation selected.</p></details>
+<div id="usage" hidden>
+<div class="head"><h2>Conversation usage</h2><button id="usage-refresh">Refresh usage</button></div>
+<p id="usage-status" role="status"></p>
+<select id="usage-period" aria-label="Usage period"><option value="session">Entire chat</option><option value="today">Today</option><option value="week">Last 7 days</option></select>
+<table><thead><tr><th>Tokens</th><th id="input-label">Input</th><th id="cache-label">Cached</th><th id="output-label">Output</th></tr></thead>
+<tbody><tr><th>Gemini</th><td id="g-in"></td><td id="g-cache"></td><td id="g-out"></td></tr>
+<tr><th>Codex</th><td id="c-in"></td><td id="c-cache"></td><td id="c-out"></td></tr></tbody></table>
+<pre id="usage-delta"></pre>
+<details><summary>Cache and 7-day trend</summary><pre id="usage-trend"></pre></details>
+<div class="limit"><strong id="g-label"></strong><progress id="g-bar" max="100" aria-label="Gemini weekly quota"></progress><pre id="g-window"></pre></div>
+<div class="limit"><strong id="c-label"></strong><progress id="c-bar" max="100" aria-label="Codex weekly quota"></progress><pre id="c-window"></pre></div>
+<small class="muted" id="usage-caption"></small>
+</div>
 </section>
 <section>
 <h2>Configure collaboration</h2>

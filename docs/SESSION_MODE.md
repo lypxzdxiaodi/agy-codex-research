@@ -1,5 +1,15 @@
 # Conversation mode contract — development stage
 
+### Preview.8 dispatch and monitoring
+
+Antigravity can add a top-level toolSummary to eager tool arguments before dispatch. Both boundaries discard this display-only string before hashing and it never reaches the tool. Other raw arguments, trusted event identity, single use, expiry, revision and workspace admission remain mandatory. Enabling collaboration is a policy change. A confirmed dispatch needs its own owned thread and turn.
+
+Loading a list grants the panel a 30-minute read window for the listed IDs. Selecting a chat reads numeric aggregates and independently requests account limits. Refreshing the same list preserves the exact selection if it still exists. Switching chats discards late replies. Refresh usage does not start inference. Concurrent account checks are combined for 15 seconds and stale snapshots are labeled for up to 15 minutes. These values are host-visible UI metadata, not task authorization.
+
+Only completed Gemini planner steps with Gemini model labels are counted. Cached tokens are shown separately and the cache ratio is an estimate. For Codex, only unique response records in dated CODEX_HOME sessions with an exact plugin-owned thread filename and matching payload ID contribute. Cached input is part of Codex input. No default desktop home is searched. Reads are bounded to 32 MiB of the selected transcript and 48 MiB of owned rollouts, with partial or unavailable data indicated. The trend covers seven local calendar days ending today, not the provider's reset period.
+
+Weekly bars use actual account windows and may include other clients. Account changes are percentage points between checks with the same reset, not an attribution to the open chat. No per-chat quota percentage is inferred from token counts. The Google CLI is optional and not bundled. Use a trusted absolute AGY_RESEARCH_USAGE_BIN if outside the local install location. The quota probe runs only usage --json. It never initiates a model task.
+
 ### Preview.7 inspecting a conversation
 
 Open either picker and search by title or ID. The display title comes from the matching local annotations UUID file and is sent in UI metadata. This optional local format may change. Refresh after renaming or changing state elsewhere. If unavailable, use the short ID and date or workspace. Only the exact conversation ID controls selection. A pending setup needs a matching host invocation. Hybrid means configured. Applied means the hook processed the current revision, which does not establish successful Codex execution.

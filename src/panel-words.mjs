@@ -1,4 +1,7 @@
 export const words=Object.freeze({
+'Conversation usage':'会话用量',
+'Refresh usage':'刷新用量',
+'Cache and 7-day trend':'缓存与近 7 天趋势',
 'Leave off for everyday collaboration. When enabled, new Codex work requires a registered task linked to this conversation and explicit approval of its current scope. Automatic history handoff does not apply to governed work.':'日常协作建议关闭。开启后，新的 Codex 任务必须先登记、关联此会话并批准当前任务范围，否则无法派发。治理任务不会收到自动交接的历史片段。',
 'Processing…':'处理中…',
 'Select a model and effort.':'请选择模型和推理强度。',

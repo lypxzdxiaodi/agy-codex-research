@@ -13,7 +13,7 @@ import { conversationTitle } from './gemini-history.mjs';
 export const PANEL_URI = 'ui://agy-research/control.html';
 const empty = z.strictObject({});
 const text = message => ({ content: [{ type: 'text', text: message }] });
-export function createPanelServer({ policy, reservations, presenter, html, catalogReader, statusReader, store = new Store(), directClicks=false }) {
+export function createPanelServer({ policy, reservations, presenter, html, catalogReader, statusReader, store = new Store(), directClicks=false, usageReader, limits }) {
   if (typeof html !== 'string' || !html.length || Buffer.byteLength(html) > 10 * 1024 * 1024) throw Error('Build the offline control panel first.');
   const interactions = new PanelInteraction();
   const key=directClicks===true?randomUUID():null;
@@ -38,6 +38,24 @@ export function createPanelServer({ policy, reservations, presenter, html, catal
   }, async () => text('Open the collaboration side panel in Antigravity App. Select an observed conversation explicitly.'));
   // Opaque per-request identifier, no conversation identity or consent.
   const idSchema = z.string().regex(requestIdPattern);
+  // A short-lived view grant is issued after a confirmed list request only.
+  // It never authorizes model work, a mode change or an arbitrary thread.
+  const views=new Map();
+  registerAppTool(server,'panel_usage',{
+    description:'Read numeric token and account quota snapshots for one listed conversation only.',
+    inputSchema:z.strictObject({view:z.string().uuid(),conversationId:z.string().uuid(),scope:z.enum(['session','limits'])}),
+    _meta:{ui:{resourceUri:PANEL_URI,visibility:['app']}}
+  },async({view,conversationId,scope})=>{
+    const grant=views.get(view);
+    try{
+      if(grant&&grant.until>Date.now()&&grant.ids.has(conversationId)){
+        const snapshot=scope==='session'?await usageReader(conversationId):await limits();
+        if(grant.until>Date.now()&&views.get(view)===grant)
+          return {...text('Usage updated.'),_meta:{snapshot}};
+      }
+    }catch{/* missing data is not zero consumption */}
+    return {...text('Usage unavailable. Refresh the conversation list.'),isError:true};
+  });
   for (const [name,action] of [['panel_request_state', id=>interactions.status(id)],['panel_cancel_request',id=>interactions.cancel(id)]]) {
     registerAppTool(server,name,{description:'Inspect or cancel only the matching control-panel request. Never stops Codex work.',inputSchema:z.strictObject({requestId:idSchema}),
       _meta:{ui:{resourceUri:PANEL_URI,visibility:['app']}}},async ({requestId})=>({...text('Control panel request state.'),structuredContent:action(requestId)}));
@@ -65,7 +83,13 @@ export function createPanelServer({ policy, reservations, presenter, html, catal
       }
       const structuredContent=name==='panel_list'?result:
         {items:result.items.map(({opening,...item})=>item),models:result.models};
-      return {...text('Select a local conversation in the panel.'),structuredContent,_meta:{titles,openings}};
+      const meta={titles,openings};
+      if(usageReader&&limits){
+        meta.usageView=randomUUID();
+        views.set(meta.usageView,{ids:new Set((result.items??result.conversations).map(x=>x.conversationId)),until:Date.now()+1800000});
+        while(views.size>8)views.delete(views.keys().next().value);
+      }
+      return {...text('Select a local conversation in the panel.'),structuredContent,_meta:meta};
     }
     if(name==='panel_prepare'&&scope.action==='preview'){
       const {excerpts,...receipt}=outcome.result;

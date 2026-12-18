@@ -8,6 +8,8 @@ import { directPanelEnabled } from './panel-clicks.mjs';
 import { AppServer } from '../lib/app-server.mjs';
 import { modelCatalogReader } from './model-catalog.mjs';
 import { StoredThreadRecovery } from './stored-thread-recovery.mjs';
+import { quotaReader,readCodexWindows,readGoogleWindows } from './usage-limits.mjs';
+import { sessionUsage } from './session-usage.mjs';
 const catalogReader = modelCatalogReader(() => {
   const app = new AppServer(process.env.CODEX_BIN || 'codex', {
     onNotification() {}, onExit() {},
@@ -38,5 +40,13 @@ const statusReader = async (scope, signal) => {
     return await recovery.inspect(scope);
   } finally { signal?.removeEventListener('abort',abort); await close(); }
 };
-const server = createPanelServer({ policy, reservations, presenter: localUserPresenter, html, catalogReader, statusReader, directClicks:directPanelEnabled() });
+const limits=quotaReader(readGoogleWindows,()=>readCodexWindows(()=>{
+  const app=new AppServer(process.env.CODEX_BIN||'codex',{
+    onNotification(){},onExit(){},
+    onServerRequest(id){app.respondError(id,'Read-only limits connection')}
+  },{rpcTimeoutMs:18000});
+  return app;
+}));
+const usageReader=id=>sessionUsage(policy,reservations,id,process.env.CODEX_HOME);
+const server = createPanelServer({ policy, reservations, presenter: localUserPresenter, html, catalogReader, statusReader, directClicks:directPanelEnabled(), usageReader, limits });
 await server.connect(new StdioServerTransport());
