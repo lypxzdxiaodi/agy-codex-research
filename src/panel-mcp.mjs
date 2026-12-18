@@ -8,6 +8,7 @@ import { Store } from './store.mjs';
 import { PanelInteraction, requestIdPattern } from './panel-interaction.mjs';
 import { randomUUID } from 'node:crypto';
 import { clickDecision } from './panel-clicks.mjs';
+import { conversationTitle } from './gemini-history.mjs';
 
 export const PANEL_URI = 'ui://agy-research/control.html';
 const empty = z.strictObject({});
@@ -54,11 +55,17 @@ export function createPanelServer({ policy, reservations, presenter, html, catal
     });
     if(outcome.diagnostic)return {...text('Control panel request not completed. Check the diagnostic category and retry safely.'),isError:true,structuredContent:{diagnostic:outcome.diagnostic}};
     // Titles are UI-only. Hosts that strip _meta still get date + exact ID.
-    if(name==='panel_history'){
-      const {items,models}=outcome.result;
-      return {...text('Select a local conversation in the panel.'),structuredContent:{
-        items:items.map(({opening,...item})=>item),models
-      },_meta:{openings:Object.fromEntries(items.map(x=>[x.key,x.opening]))}};
+    if(name==='panel_history'||name==='panel_list'){
+      const result=outcome.result;
+      const titles={},openings={};
+      for(const {conversationId,key,opening} of result.items??result.conversations){
+        const title=conversationTitle(policy.brain,conversationId);
+        if(title)titles[conversationId]=title;
+        else if(key&&opening)openings[key]=opening;
+      }
+      const structuredContent=name==='panel_list'?result:
+        {items:result.items.map(({opening,...item})=>item),models:result.models};
+      return {...text('Select a local conversation in the panel.'),structuredContent,_meta:{titles,openings}};
     }
     if(name==='panel_prepare'&&scope.action==='preview'){
       const {excerpts,...receipt}=outcome.result;

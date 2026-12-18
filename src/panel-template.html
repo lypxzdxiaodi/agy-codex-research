@@ -25,6 +25,9 @@ button{margin:0;background:transparent}button:enabled:hover,summary:hover{backgr
 details{margin-top:8px}main>details{margin-top:0}summary,.muted{font-size:12px;opacity:.8}label{font-weight:500}
 #sessions{margin-top:6px}#catalog-status{font-size:12px}#model-fields[hidden]{display:none}
 @media(min-width:680px){main{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}main>section:nth-child(2){grid-column:2;grid-row:1/span 2;border-left:1px solid var(--line)}#governance{grid-column:1/-1}}
+#session-filter{margin:8px 0 0}#session-state{font-size:13px;padding:8px 10px;background:var(--soft);border-radius:6px}
+#session-state[data-state=hybrid]{border-left:3px solid var(--accent)}
+#session-state[data-state=pending]{border-left:3px solid #bd8622}
 </style>
 </head>
 <body>
@@ -39,9 +42,10 @@ details{margin-top:8px}main>details{margin-top:0}summary,.muted{font-size:12px;o
 <h2>Select a conversation</h2>
 <div class="row"><button id="history" disabled>Existing Gemini chats</button><button id="refresh" disabled>Load sessions and models</button></div>
 <p id="history-info" class="muted" hidden></p>
+<input aria-label="Search by title, workspace or ID" id="session-filter" type="search" hidden disabled>
 <label for="sessions" hidden>Choose the exact conversation</label>
 <select id="sessions" disabled><option value="">Choose a conversation</option></select>
-<details><summary>Filter workspace or ID</summary><input aria-label="Filter workspace or ID" id="session-filter" type="search" disabled></details>
+<p id="session-state" role="status" hidden></p>
 <details><summary>Full conversation identity</summary><p id="details">No conversation selected.</p></details>
 </section>
 <section>
@@ -83,6 +87,7 @@ details{margin-top:8px}main>details{margin-top:0}summary,.muted{font-size:12px;o
 <p class="muted">For interruption, use the explicit guarded Codex interrupt action in the same conversation. Stored status is not live process evidence.</p>
 </details>
 <details id="governance"><summary>Advanced: task governance</summary>
+<p>Leave off for everyday collaboration. When enabled, new Codex work requires a registered task linked to this conversation and explicit approval of its current scope. Automatic history handoff does not apply to governed work.</p>
 <p>Optional task governance is independent of collaboration mode. Changing it does not approve, start or stop work. Task summaries, plan registration, association and scope approval are available. Scope approval does not start a task.</p>
 <button id="governance-on" disabled>Enable task governance</button><button id="governance-off" disabled>Disable task governance</button>
 <button id="list-tasks" disabled>Show project task summaries</button>

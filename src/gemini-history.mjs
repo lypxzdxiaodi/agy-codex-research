@@ -10,6 +10,29 @@ const fail=()=>{throw Error('History snapshot unavailable')};
 const digest=value=>createHash('sha256').update(value).digest('hex');
 const tailBytes=192*1024, headBytes=32*1024;
 
+// Antigravity stores the display title separately from the transcript.
+// Only accept the leading quoted field. Never use a title as an identity.
+export function conversationTitle(brain,id){
+  if(typeof id!=='string'||!uuid.test(id)||typeof brain!=='string')return '';
+  const root=path.dirname(path.resolve(brain)),dir=path.join(root,'annotations');
+  const file=path.join(dir,id+'.pbtxt');
+  let fd;
+  try{
+    if(!fs.lstatSync(root).isDirectory()||!fs.lstatSync(dir).isDirectory())return '';
+    const st=fs.lstatSync(file,{bigint:true});
+    if(!st.isFile()||st.nlink!==1n||st.size>65536n)return '';
+    fd=fs.openSync(file,fs.constants.O_RDONLY|(fs.constants.O_NOFOLLOW||0));
+    const actual=fs.fstatSync(fd,{bigint:true});
+    if(actual.ino!==st.ino||actual.dev!==st.dev||actual.nlink!==1n||!actual.isFile())return '';
+    const input=readBytes(fd,0,Math.min(8192,Number(st.size))).toString('utf8');
+    const match=/^\s*title\s*:\s*("(?:[^"\\\r\n]|\\.)*")(?=\s|$)/.exec(input);
+    if(!match||match[1].includes('\ufffd'))return '';
+    const title=JSON.parse(match[1]).replace(/[\p{C}\s]+/gu,' ').trim();
+    return clip(title,180);
+  }catch{return ''}
+  finally{if(fd!==undefined)fs.closeSync(fd)}
+}
+
 function location(root,id) {
   if(!uuid.test(id))fail();
   let dir=path.resolve(root);

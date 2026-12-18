@@ -6,7 +6,7 @@ import path from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {SessionPolicy} from '../src/session-policy.mjs';
 import {ControlPanel} from '../src/control-panel.mjs';
-import {capture,discover} from '../src/gemini-history.mjs';
+import {capture,discover,conversationTitle} from '../src/gemini-history.mjs';
 import {clickDecision,directPanelEnabled} from '../src/panel-clicks.mjs';
 
 const user=content=>({type:'USER_INPUT',source:'USER_EXPLICIT',content:'<USER_REQUEST>'+content+'</USER_REQUEST><ADDITIONAL_METADATA>hidden'});
@@ -116,6 +116,38 @@ test('inline handoff requires a matching preview, pinned text and profile',async
   fs.appendFileSync(log,line(user('later')));
   await assert.rejects(panel.prepare(send,undefined,true));
   assert.equal(policy.pending(id),null);
+});
+test('title follows exact annotation ID and changes without caching, links and bad data fall back',t=>{
+  const {dir,id,brain}=fixture(t);
+  const file=path.join(dir,'annotations',id+'.pbtxt');
+  fs.mkdirSync(path.dirname(file));
+  assert.equal(conversationTitle(brain,id),'');
+  fs.writeFileSync(file,'title:"测试 \\"A\\"\\n记录" pinned:true');
+  assert.equal(conversationTitle(brain,id),'测试 "A" 记录');
+  assert.equal(conversationTitle(brain,randomUUID()),'');
+  assert.equal(conversationTitle(brain,'../'+id),'');
+  fs.writeFileSync(file,'title: "renamed"');
+  assert.equal(conversationTitle(brain,id),'renamed');
+  fs.writeFileSync(file,'other:{title:"wrong"}');
+  assert.equal(conversationTitle(brain,id),'');
+  fs.writeFileSync(file,'title:"hidden"');
+  fs.linkSync(file,path.join(dir,'duplicate'));
+  assert.equal(conversationTitle(brain,id),'');
+});
+test('history distinguishes pending, applied, changed and native modes without mutating',async t=>{
+  const {policy,dir,id,stage,pick,log}=fixture(t);
+  assert.equal((await pick()).mode,'native');
+  await stage('enable');
+  assert.equal((await pick()).pending,true);
+  assert.equal(policy.read(id).observed,false);
+  policy.invocation(id,dir,log);
+  const item=await pick();
+  assert.equal(item.mode,'hybrid');assert.equal(item.applied,true);
+  assert.equal(item.pending,false);assert.deepEqual(item.modelPreference,profile);
+  policy.setGovernanceEnabled(id,true,1);
+  assert.equal((await pick()).governanceEnabled,true);assert.equal((await pick()).applied,false);
+  policy.setMode(id,'native',2);
+  assert.equal((await pick()).mode,'native');
 });
 test('history discovery refuses traversal, links and untrusted types',t=>{
   const {id,brain,log,dir}=fixture(t);

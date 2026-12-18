@@ -18,7 +18,7 @@ export function validSessions(data){
 }
 export function filteredSessions(sessions,query){
   const q=query.trim().toLowerCase();
-  return sessions.filter(s=>!q||[s.conversationId,s.cwd??'',s.mode].some(v=>v.toLowerCase().includes(q)));
+  return sessions.filter(s=>!q||[s.title??'',s.conversationId,s.cwd??'',s.mode].some(v=>v.toLowerCase().includes(q)));
 }
 export function validCatalog(models){
   return Array.isArray(models)&&new Set(models.map(m=>m?.model)).size===models.length&&models.every(m=>m&&
@@ -44,5 +44,6 @@ export function applySelectedMutation(before,response,kind,value){
     throw Error('Unexpected mutation revision or configuration');
   }
   // A configuration receipt cannot refresh reservation, ownership or task data.
-  return {...next,ownedThreadIds:[],reservation:null,snapshotStale:true};
+  return {...next,applied:kind==='governance'?(changed?false:before.applied):response.applied,
+    ownedThreadIds:[],reservation:null,snapshotStale:true};
 }

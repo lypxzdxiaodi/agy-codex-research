@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0-preview.7
+
+Show local Antigravity titles and collaboration state in both pickers. Search by title, distinguish pending setup from applied settings and explain task governance before enabling it.
+
 ## 0.3.0-preview.6
 
 Add opt-in direct clicks and inline one-time history review for trusted local hosts. Keep native confirmation as the default and for privileged actions. See docs/SESSION_MODE.md for the trust boundary.

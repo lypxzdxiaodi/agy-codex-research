@@ -1,4 +1,5 @@
 export const words=Object.freeze({
+'Leave off for everyday collaboration. When enabled, new Codex work requires a registered task linked to this conversation and explicit approval of its current scope. Automatic history handoff does not apply to governed work.':'日常协作建议关闭。开启后，新的 Codex 任务必须先登记、关联此会话并批准当前任务范围，否则无法派发。治理任务不会收到自动交接的历史片段。',
 'Processing…':'处理中…',
 'Select a model and effort.':'请选择模型和推理强度。',
 'Review for sensitive data. Send these excerpts to Codex once?':'请核对隐私信息。仅向 Codex 交接以下片段一次？',
@@ -9,7 +10,7 @@ export const words=Object.freeze({
 'Preview the opening request and recent messages locally. Only the next new non-governed Codex run can receive them within 24 hours.':'本机预览开头需求和近期消息。24 小时内仅向首次新建的非治理 Codex 任务交接一次。',
 'Preview & enable hybrid':'预览交接并启用协作',
 'Enable without excerpts':'仅启用协作，不交接',
-'Choose an existing Gemini chat.':'请选择已有 Gemini 会话，再选择模型和推理强度。',
+'Choose an existing Gemini chat.':'选择会话即可查看协作状态，无需更改设置。',
 'No local transcripts found.':'没有找到本地可用的会话日志。',
 'Setup pending. Send your next real task in the original chat within 24 hours.':'配置待生效。请在 24 小时内回到原会话直接发送实际任务，无需预热。',
 'Hybrid enabled for this chat. Return to it for your next task.':'此会话已启用协作，回到原会话即可继续。',
@@ -20,7 +21,6 @@ export const words=Object.freeze({
 'Load sessions and models':'载入会话和模型',
 'Catalog unavailable. Retry Load models.':'未取得可用模型。请检查专用 CLI 登录状态，再点加载模型。',
 'Check the selected conversation and profile.':'请核对当前会话与模型设置。',
-'Filter workspace or ID':'筛选开头内容、工作区或 ID',
 'Choose the exact conversation':'明确选择会话',
 'Choose a conversation':'请选择会话',
 'Full conversation identity':'完整会话身份',

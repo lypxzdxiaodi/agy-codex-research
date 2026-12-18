@@ -21,6 +21,8 @@ test('assembled offline panel MCP tool/resource contract, local presenter fixtur
   const canonicalCwd = fs.realpathSync.native(cwd);
   const policy = new SessionPolicy(path.join(base, 'state'));
   const oldId=randomUUID(),brain=path.join(base,'brain');
+  fs.mkdirSync(path.join(base,'annotations'));
+  for(const id of [oldId,a])fs.writeFileSync(path.join(base,'annotations',id+'.pbtxt'),'title:"private label"');
   const logs=path.join(brain,oldId,'.system_generated','logs');
   fs.mkdirSync(logs,{recursive:true});
   fs.writeFileSync(path.join(logs,'transcript.jsonl'),JSON.stringify({
@@ -76,8 +78,10 @@ test('assembled offline panel MCP tool/resource contract, local presenter fixtur
   const history=await client.callTool({name:'panel_history',arguments:{clickKey}});
   const entry=history.structuredContent.items[0];
   assert.equal(entry.conversationId,oldId);
-  assert.equal(history._meta.openings[entry.key],'private fixture opening');
-  assert.doesNotMatch(JSON.stringify(history.structuredContent),/private fixture/);
+  assert.equal(history._meta.titles[oldId],'private label');
+  assert.equal(history._meta.openings[entry.key],undefined);
+  assert.equal(entry.mode,'native');
+  assert.doesNotMatch(JSON.stringify(history.structuredContent),/private fixture|private label/);
   const profile={key:entry.key,clickKey,model:'fixture-model',effort:'fixture-effort'};
   const preview=await client.callTool({name:'panel_prepare',arguments:{...profile,action:'preview'}});
   assert.match(preview._meta.excerpts,/private fixture/);
@@ -95,6 +99,8 @@ test('assembled offline panel MCP tool/resource contract, local presenter fixtur
   const forged=await client.callTool({name:'panel_models',arguments:{approved:true}});
   assert.equal(forged.isError,true);
   const list=await client.callTool({name:'panel_list',arguments:{}});
+  assert.equal(list._meta.titles[a],'private label');
+  assert.doesNotMatch(JSON.stringify(list.structuredContent),/private label/);
   assert.equal(list.structuredContent.selection,null);
   assert.deepEqual(list.structuredContent.conversations.map(x=>x.conversationId),[a,b]);
   const requestId=randomUUID();

@@ -632,9 +632,19 @@
         {
           "result": "local",
           "scope": "Preview.6 Windows root suite 147 passed and 3 skipped. Direct click opt-in, no delegated command approval, inline review and profile mismatch coverage."
+        },
+        {
+          "commit": "3c56385e6e6b755b746a1464865bc35155b246a4",
+          "run": 50216046666,
+          "result": "success",
+          "scope": "Preview.6 automated matrix passed. Installed MCP read-only direct listing verified locally."
+        },
+        {
+          "result": "local",
+          "scope": "Preview.7 Windows root suite 150 passed and 3 skipped. Exact-ID title parsing, displayed modes, revision and pending status, search and selection without dispatch."
         }
       ],
-      "next": "Verify Preview.6 CI, packaged history picker and inline previews in both host views, native defaults and pending cancellation. Keep live inference gated.",
+      "next": "Verify Preview.7 CI and title refresh, state labels and search in both desktop pickers. Check inline preview, native defaults and pending cancellation. Keep live inference gated.",
       "remaining": [
         "User-side real Windows HWND visibility and screen bounds, native cancel/close/timeout, explicit sidebar cancel and retry, hidden-frame close/reopen and actual host cancellation forwarding; direct panel discovery, layout and language, exact session selection, model/mode save, native restoration without inference.",
         "Real model inference, command approvals/questions, remote SSH, and external-writer/crash behavior remain unverified; do not spend quota or use production research workspaces without separate approval."

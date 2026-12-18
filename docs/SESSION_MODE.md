@@ -1,5 +1,11 @@
 # Conversation mode contract — development stage
 
+### Preview.7 inspecting a conversation
+
+Open either picker and search by title or ID. The display title comes from the matching local annotations UUID file and is sent in UI metadata. This optional local format may change. Refresh after renaming or changing state elsewhere. If unavailable, use the short ID and date or workspace. Only the exact conversation ID controls selection. A pending setup needs a matching host invocation. Hybrid means configured. Applied means the hook processed the current revision, which does not establish successful Codex execution.
+
+Ordinary collaboration needs no task governance. With governance enabled a new dispatch must match a registered, linked and approved task at the current revision, including its workspace, thread, sandbox and dependencies. Scope approval alone does not start work, approve commands or accept results. One-time history excerpts do not enter governed prompts.
+
 ### Preview.6 optional direct panel controls
 
 Only for a trusted local MCP host. Create ~/.agy-codex-research/panel-preferences.json with the single setting {"directPanelClicks":true} and restart the host. Remove the setting and restart to restore native prompts. The public default stays off. This trusts clients with access to the panel resource. Its per-process key distinguishes panel requests but cannot prove a human click. The host or a resource reader could exercise the same permissions. Historical previews in UI metadata could be logged by the host. Avoid enabling on shared or untrusted systems.

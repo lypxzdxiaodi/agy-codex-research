@@ -70,6 +70,26 @@ test('direct panel preview remains local to the view and is cleared on change',a
  assert.equal(calls.at(-1).args.previewId,previewId);
  assert.doesNotMatch(JSON.stringify(calls),/private draft/);assert.equal(e.excerpts.textContent,'');
 });
+test('search and inspect a named chat in either list without saving or dispatching',async()=>{
+ const {elements:e,states,calls,setResponder}=await fixture();
+ const key=randomUUID(),modelPreference={model:'demo',effort:'low'};
+ const titles={[a.conversationId]:'实验设计',[b.conversationId]:'重命名'};
+ Object.assign(states[1],{mode:'hybrid',applied:true,modelPreference});
+ setResponder(async name=>({_meta:{titles},structuredContent:name==='panel_history'?
+   {items:states.map((s,i)=>({...s,key:i?key:randomUUID(),updated:1,pending:!i}))}:
+   {selection:null,conversations:states}}));
+ for(const [button,id] of [['history',key],['refresh',b.conversationId]]){
+   await e[button].fire('click');
+   assert.equal(e.sessions.value,'');
+   if(button==='history')assert.match(e.sessions.children[1].textContent,/待生效/);
+   e['session-filter'].value='重命名';await e['session-filter'].fire('input');
+   assert.equal(e.sessions.children.length,2);
+   assert.match(e.sessions.children[1].textContent,/协作已开启.*重命名/);
+   e.sessions.value=id;await e.sessions.fire('change');
+   assert.match(e['session-state'].textContent,/重命名.*demo \/ low.*配置已应用/);
+ }
+ assert.deepEqual(calls.map(x=>x.name),['panel_history','panel_list']);
+});
 test('history picker requires explicit selection, profile and action, then clears the snapshot',async()=>{
  const {elements:e,calls,setResponder}=await fixture();
  const key=randomUUID();

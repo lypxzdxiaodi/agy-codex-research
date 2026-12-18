@@ -18,7 +18,7 @@ function project(s) {
       !Number.isSafeInteger(s.revision) || s.revision < 0 ||
       !(s.cwd === null || typeof s.cwd === 'string') ||
       typeof s.lastSeen !== 'string') fail();
-  return { conversationId: s.id, mode: s.mode, revision: s.revision,
+  return { conversationId: s.id, mode: s.mode, revision: s.revision, applied:s.appliedRevision===s.revision,
     cwd: s.cwd, lastSeen: s.lastSeen, governanceEnabled: s.governanceEnabled === true,
     modelPreference: Object.hasOwn(s, 'modelPreference') ? exactModelPreference(s.modelPreference) : null };
 }
@@ -51,17 +51,20 @@ export class ControlPanel {
     exactKeys(args,[]);
     return this.#confirmed({
       kind:'panel-history',
-      scope:'Read local Antigravity log headers, UUIDs and up to 42 characters of each opening user request for the picker. Host logs may see them. Allow local preview of selected excerpts and read the Codex catalog. No inference.'
+      scope:'Read local titles, log headers, UUIDs, collaboration state, saved model preferences and up to 42 opening characters as fallback. Host logs may see them. Allow local preview of selected excerpts and read the Codex catalog. No inference.'
     },'view-history',signal,async()=>{
       let models=null;
       try{models=await this.catalogReader(signal)}catch{/* independent retry */}
       checkAbort(signal);
       const snapshot=new Map(), items=[];
       for(const {id,identity,size,opening,updated} of discover(this.policy.brain)){
-        const state=this.policy.read(id), ticket=state.observed?null:this.policy.pending(id)?.ticket??null;
+        const state=this.policy.read(id), intent=state.observed?null:this.policy.pending(id);
+        const ticket=intent?.ticket??null;
         const key=randomUUID();
         snapshot.set(key,{id,identity,size,ticket,revision:state.observed?state.revision:null,expires:Date.now()+600000});
-        items.push({key,conversationId:id,opening,updated,pending:!!ticket});
+        items.push({key,conversationId:id,opening,updated,pending:!!ticket,
+          mode:state.mode,applied:state.observed&&state.appliedRevision===state.revision,governanceEnabled:state.governanceEnabled===true,
+          modelPreference:intent?exactModelPreference(intent.modelPreference):state.modelPreference??null});
       }
       this.#history=snapshot;
       return {items,models};
@@ -124,7 +127,7 @@ export class ControlPanel {
       kind: 'panel-access',
       includeModels,
       scope: (includeModels ? 'Also read available Codex models and reasoning efforts. No inference. ' : '') +
-        'Observed conversation UUIDs, workspace paths, modes, revisions, owned thread IDs and reservation status; this client may expose them to its model or logs.'
+        'Observed conversation titles, UUIDs, workspace paths, modes, revisions, owned thread IDs and reservation status; this client may expose them to its model or logs.'
     }, 'view', signal, async () => {
       // Catalog failure must not lock the user out of native mode or recovery.
       let models=null;

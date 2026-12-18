@@ -50,7 +50,12 @@ export class PanelClientRequest {
         throw new InteractionError('denied');
       }
       if(!response?.structuredContent||typeof response.structuredContent!=='object')throw new InteractionError('invalid_response');
-      if(name==='panel_history')return {...response.structuredContent,openings:response._meta?.openings??{}};
+      if(name==='panel_list'||name==='panel_history'){
+        const result={...response.structuredContent};
+        if(response._meta?.titles)result.titles=response._meta.titles;
+        if(name==='panel_history')result.openings=response._meta?.openings??{};
+        return result;
+      }
       if(name==='panel_prepare'&&args.action==='preview')return {...response.structuredContent,excerpts:response._meta?.excerpts};
       return response.structuredContent;
     }catch(error){

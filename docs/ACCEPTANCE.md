@@ -1,5 +1,9 @@
 # Release gates / acceptance
 
+## Preview.7 titles and collaboration status
+
+Check a rename on the next explicit refresh in both pickers. The ID must remain unchanged. Verify missing and malformed annotations, duplicate titles, metadata stripping, filtering, no automatic selection, pending vs applied state and independent task governance. Selecting a row must never start work or change the mode. Confirm in the host separately from SDK fixtures.
+
 ## Preview.6 direct panel mode
 
 Fixtures must reject invalid panel keys, missing or mismatched inline previews and stale profiles. Verify metadata-only preview delivery, clearing on reselection and unchanged privileged prompts. Manually check both desktop entry points with opt-in enabled, then disable and restart to verify the native defaults. No inference is necessary to verify the picker.
