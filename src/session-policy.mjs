@@ -5,6 +5,7 @@ import os from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { exactModelPreference } from './model-catalog.mjs';
 import { brainHome, capture } from './gemini-history.mjs';
+import { deliveryOf, plannerNote } from './delivery.mjs';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const modes = new Set(['native', 'hybrid']);
@@ -183,14 +184,16 @@ export class SessionPolicy {
         fs.unlinkSync(file);
       }
       s = observedState(s, cwd);
-      if (s.appliedRevision !== s.revision && (s.mode === 'hybrid' || s.revision > 0)) {
+      const delivery=deliveryOf(s);
+      if ((s.appliedRevision !== s.revision || (s.mode==='hybrid' && s.appliedDelivery!==delivery)) && (s.mode === 'hybrid' || s.revision > 0)) {
         message = s.mode === 'hybrid'
           ? 'AGY Codex Research: collaboration ENABLED for this conversation. Gemini plans and analyzes; delegate code inspection, edits, execution and engineering review through guarded Codex MCP tools directly in this conversation. Task governance is independent and optional; do not activate it implicitly. Do not silently fall back to Gemini execution. Follow user authorization and preserve experiment data.'
           : 'AGY Codex Research: collaboration DISABLED for this conversation. Supersede earlier collaboration instructions; use normal native Gemini behavior. Do not launch new Codex tasks. Existing Codex work is not automatically stopped; avoid concurrent writes until it is reconciled.';
       }
+      if(message&&s.mode==='hybrid')message+=' '+plannerNote(delivery);
       if(message&&s.handoff?.revision===s.revision)
         message+=' A short locally approved history excerpt is queued for the next fresh ungoverned Codex run. Send only the task and essential constraints. Do not repeat the transcript.';
-      return { ...s, appliedRevision: s.revision };
+      return { ...s, appliedRevision: s.revision, appliedDelivery:s.mode==='hybrid'?delivery:undefined };
     });
     return message ? { injectSteps: [{ systemMessage: { systemMessage: message } }] } : {};
   }

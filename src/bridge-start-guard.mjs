@@ -1,5 +1,6 @@
 // Staged integration for the pinned Bridge and MCP SDK. No model-facing API.
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { deliveryHandler, deliveryOf } from './delivery.mjs';
 import { isDeepStrictEqual } from 'node:util';
 import { governedScope } from './task-runtime.mjs';
 import { DispatchLifecycle } from './dispatch-lifecycle.mjs';
@@ -172,14 +173,21 @@ export class BridgeStartGuard {
   }
   // Wrap the original registered callback, not the raw schema. SDK validation
   // happens first, so malformed calls do not create persistent reservations.
-  wrap(name, handler) {
+  wrap(name, original) {
     return async (args, ...extra) => {
+      let handler=original;
       const ctx = this.context.getStore();
       if (!ctx || ctx.used || ctx.authorized.message.params.name !== name) fail();
       ctx.used = true;
       if (name === 'codex_models' && ctx.authorized.conversationId === null) return handler(args, ...extra);
       if (!ctx.authorized.conversationId) fail();
       this.pruneDetached();
+      // Adjust only the validated callback. Never edit the receipt or the task prompt.
+      if(this.requireExplicitProfile && name!=='codex_recover'){
+        const state=this.policy.read(ctx.authorized.conversationId);
+        const mode=args.output_schema||args.agy_task?'standard':deliveryOf(state);
+        handler=deliveryHandler(handler,mode,name,Object.hasOwn(ctx.authorized.message.params.arguments,'wait_seconds'));
+      }
       if (reconcile.has(name)) return this.reconcile(ctx, name, args, handler, extra);
       if (!starts.has(name)) fail();
       if (name === 'codex_run' && (args.worktree || (args.approval ?? this.bridge.defaults.approval) === 'never' ||

@@ -1,5 +1,9 @@
 # Release gates / acceptance
 
+## Preview.9 planner usage
+
+Verify a managed Windows upgrade retains dedicated paths. Check the three delivery settings on the selected hybrid conversation and rejection for other IDs, stale settings or missing direct access. Confirm the original prompt and authorization are preserved, pending decisions remain manual where required and a bounded wait leaves the writer running. Verify a 12-second activity check uses only local state and changing selection stops the watcher. Review the latest completed result through the explicit UI action. Verify retry accounting with repeated step numbers and separate timestamps. Any live planner test requires an authorized model and a disposable workspace. Measure actual savings separately, without extrapolating from fixtures.
+
 ## Dedicated Windows CLI binding
 
 A Windows host reported a native executable lookup failure after a later launch. The original dedicated executable passed the local launcher's digest check. The missing-path case reproduced with a clean environment. With the opt-in installer binding, both service configurations initialized the native App Server, returned the model catalog and preserved the configured reviewer. The installed bridge returned the requested model via MCP `codex_models` without inherited CLI paths. The installed panel listed its MCP tools. These checks started no inference or SSH sessions. A host-initiated task after a normal desktop launch remains a separate check.

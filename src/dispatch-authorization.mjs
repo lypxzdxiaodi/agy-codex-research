@@ -70,7 +70,8 @@ export function consumeDispatch(policy, authorization, tool, args, now = Date.no
     const receipt = list.find(r => r.token === token && r.call === call);
     if (!receipt || receipt.consumed !== false || receipt.op !== op || receipt.revision !== s.revision ||
         now < receipt.issued || now >= receipt.expires) fail();
-    return { ...s, dispatchReceipts: list.map(r => r === receipt ? { ...r, consumed: true } : r) };
+    return { ...s, ...(tool==='codex_run'?{lastDispatchAt:now}:{}),
+      dispatchReceipts: list.map(r => r === receipt ? { ...r, consumed: true } : r) };
   });
   return { conversationId: consumed.id, revision: consumed.revision };
 }

@@ -9,6 +9,8 @@ import { PanelInteraction, requestIdPattern } from './panel-interaction.mjs';
 import { randomUUID } from 'node:crypto';
 import { clickDecision } from './panel-clicks.mjs';
 import { conversationTitle } from './gemini-history.mjs';
+import { deliveryOf, deliveries, changeDelivery } from './delivery.mjs';
+import { latestReport } from './session-usage.mjs';
 
 export const PANEL_URI = 'ui://agy-research/control.html';
 const empty = z.strictObject({});
@@ -43,18 +45,47 @@ export function createPanelServer({ policy, reservations, presenter, html, catal
   const views=new Map();
   registerAppTool(server,'panel_usage',{
     description:'Read numeric token and account quota snapshots for one listed conversation only.',
-    inputSchema:z.strictObject({view:z.string().uuid(),conversationId:z.string().uuid(),scope:z.enum(['session','limits'])}),
+    inputSchema:z.strictObject({view:z.string().uuid(),conversationId:z.string().uuid(),scope:z.enum(['session','limits','activity'])}),
     _meta:{ui:{resourceUri:PANEL_URI,visibility:['app']}}
   },async({view,conversationId,scope})=>{
     const grant=views.get(view);
     try{
       if(grant&&grant.until>Date.now()&&grant.ids.has(conversationId)){
-        const snapshot=scope==='session'?await usageReader(conversationId):await limits();
+        let snapshot;
+        const dispatchAt=()=>policy.read(conversationId).lastDispatchAt??0;
+        if(scope==='activity'){
+          const ledger=reservations.read();
+          const active=ledger.active.find(a=>a.conversationId===conversationId);
+          snapshot={active:!!active,uncertain:!!active?.uncertain,dispatchAt:dispatchAt(),threads:ledger.owners.filter(o=>o.conversationId===conversationId).length};
+        }else if(scope==='session'){
+          const s=policy.read(conversationId);
+          snapshot={...await usageReader(conversationId),dispatchAt:dispatchAt(),delivery:deliveryOf(s),revision:s.revision,hybrid:s.mode==='hybrid'};
+        }else snapshot=await limits();
         if(grant.until>Date.now()&&views.get(view)===grant)
           return {...text('Usage updated.'),_meta:{snapshot}};
       }
     }catch{/* missing data is not zero consumption */}
     return {...text('Usage unavailable. Refresh the conversation list.'),isError:true};
+  });
+  registerAppTool(server,'panel_delivery',{
+    description:'Change response preferences or explicitly view the latest local result for a listed collaboration.',
+    inputSchema:z.strictObject({view:z.string().uuid(),conversationId:z.string().uuid(),clickKey:z.string().uuid(),
+      revision:z.number().int().nonnegative(),previous:z.enum(deliveries),action:z.enum(['result',...deliveries])}),
+    _meta:{ui:{resourceUri:PANEL_URI,visibility:['app']}}
+  },async({view,conversationId,clickKey,revision,previous,action})=>{
+    const grant=views.get(view);
+    try{
+      if(!key||key!==clickKey||!grant||grant.until<=Date.now()||!grant.ids.has(conversationId))throw Error();
+      const s=policy.read(conversationId);
+      if(!s.observed||s.mode!=='hybrid'||s.revision!==revision||deliveryOf(s)!==previous)throw Error();
+      if(action==='result'){
+        const report=latestReport(reservations,conversationId,process.env.CODEX_HOME);
+        if(grant.until<=Date.now())throw Error();
+        return {...text('Local result available in panel.'),_meta:{report}};
+      }
+      changeDelivery(policy,conversationId,revision,previous,action);
+      return {...text('Delivery preference saved.'),_meta:{delivery:action}};
+    }catch{return {...text('Unavailable. Refresh the current conversation.'),isError:true}}
   });
   for (const [name,action] of [['panel_request_state', id=>interactions.status(id)],['panel_cancel_request',id=>interactions.cancel(id)]]) {
     registerAppTool(server,name,{description:'Inspect or cancel only the matching control-panel request. Never stops Codex work.',inputSchema:z.strictObject({requestId:idSchema}),

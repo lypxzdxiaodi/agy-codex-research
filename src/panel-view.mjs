@@ -3,7 +3,7 @@ import { PanelClientRequest } from './panel-client-request.mjs';
 import { validSessions, filteredSessions, validCatalog, applySelectedMutation } from './panel-selection.mjs';
 import { words } from './panel-words.mjs';
 import { CLIENT_MS } from './interaction-budget.mjs';
-const app = new App({ name: 'AGY Research Control', version: '0.3.0-preview.8' });
+const app = new App({ name: 'AGY Research Control', version: '0.3.0-preview.9' });
 const el = id => document.getElementById(id);
 const refresh = el('refresh'), select = el('sessions'), native = el('native'), hybrid = el('hybrid'), notice = el('notice'), details = el('details');
 const models = el('models'), catalog = el('catalog');
@@ -34,6 +34,7 @@ function clearPreview(){
 const historyButton=el('history'), sendHistory=el('handoff'), skipHistory=el('without-history'), cancelPending=el('cancel-pending');
 let historyItems=[];
 let usageView=null,usageSerial=0,usageResult=null,usageLimits=null,usageLoading=false;
+let watchTimer=null,watching=false,deliveryBusy=false,watchEpoch=0;
 const previousUsage=new Map();
 const priorLimits=new Map();
 const currentItem=()=>chosen()??selectedHistory();
@@ -86,6 +87,9 @@ function showState(item){
   box.textContent=lines.filter(Boolean).join(' · ');
 }
 function resetUsage(){
+  stopWatching();deliveryBusy=false;
+  el('delivery-note').textContent=el('cold-input').textContent='';
+  el('delivery-box').hidden=true;
   usageSerial++;usageResult=usageLimits=null;usageLoading=false;
   for(const k of ['usage-status','usage-trend','usage-delta','usage-caption','g-label','c-label','g-window','c-window',
     'g-in','g-cache','g-out','c-in','c-cache','c-out'])el(k).textContent='';
@@ -166,6 +170,7 @@ function renderUsage(){
   const period=chooser.value||'session';
   el('input-label').textContent=tr('Input','输入');el('cache-label').textContent=tr('Cached','缓存');el('output-label').textContent=tr('Output','输出');
   const v=usageResult;
+  renderDelivery(v);
   const states={none:tr('No recorded dispatch','暂无派发记录'),denied:tr('Authorization denied','授权失败'),
     authorizing:tr('Authorizing','等待授权校验'),unconfirmed:tr('Dispatch not confirmed','派发未确认'),
     starting:tr('Starting','正在启动'),running:tr('Running or awaiting input','执行中或等待确认'),completed:tr('Last turn completed','上次执行完成'),
@@ -196,6 +201,84 @@ function renderUsage(){
     tr('\nGemini cache ÷ (input + cache) is an estimate. Codex cache is included in input.','\nGemini 缓存占比按缓存 ÷（输入 + 缓存）估算。Codex 输入已含缓存。');
   el('usage-caption').textContent=tr('Account limits include other chats. Exact per-chat quota share unavailable. — means no evidence.','账号额度包含其他会话，无法精确拆分单个会话占比。— 表示缺少记录。');
 }
+const deliveryModes=['standard','economy','background'];
+function renderDelivery(v){
+  const cold=v?.gemini?.coldToday;
+  el('cold-input').textContent=cold?.requests? (cold.input>=100000?'⚠ ':'')+
+    tr('Today without cache hits · ','今日缓存读取为零 · ')+cold.requests+tr(' calls · ',' 次 · ')+nfmt(cold.input)+
+    tr(' input tokens',' 输入 Token')+(cold.input>=100000?tr(' · Consider a shorter handoff',' · 建议精简交接或另开短会话'):''):'';
+  el('delivery-box').hidden=!v?.hybrid;
+  if(!v?.hybrid)return;
+  const locked=busy||deliveryBusy||usageLoading;
+  const labels=[tr('Standard','标准'),tr('Economy','节省额度'),tr('Background','Codex 主导')];
+  for(const [i,mode] of deliveryModes.entries()){
+    const b=el('delivery-'+mode);
+    b.textContent=labels[i];b.disabled=locked||!clickKey||v.delivery===mode;
+    b.setAttribute('aria-pressed',String(v.delivery===mode));
+  }
+  el('delivery-help').textContent=({standard:tr('Detailed tool reports.','详细工具报告，适合逐步核对。'),
+    economy:tr('One assignment, short report. Default wait 4 min.','一次派发，精简回报。默认等 4 分钟，超时继续执行。'),
+    background:tr('Return immediately. Keep Antigravity open.','派发即返回。请保持 Antigravity 运行，在这里查看结果。')})[v.delivery]??'';
+  el('watch').textContent=watching?tr('Stop watching','停止监看'):tr('Watch locally','本地监看');
+  el('watch').disabled=locked&&!watching;
+  el('delivery-result').textContent=tr('Last result','查看上次结果');
+  el('delivery-result').disabled=locked||!clickKey||!v.threads;
+  if(!clickKey)el('delivery-help').textContent+=tr(' Direct panel access required to change.',' 更改模式需要本机面板直连设置。');
+}
+function stopWatching(){
+  watchEpoch++;watching=false;
+  if(watchTimer!==null)clearTimeout(watchTimer);
+  watchTimer=null;el('watch-info').textContent='';
+}
+el('watch').addEventListener('click',()=>{
+  if(watching){stopWatching();renderUsage();return}
+  const conversationId=currentItem()?.conversationId,view=usageView,epoch=++watchEpoch;
+  if(!view||!conversationId||!usageResult?.hybrid)return;
+  watching=true;renderUsage();
+  const current=()=>watching&&epoch===watchEpoch&&view===usageView&&currentItem()?.conversationId===conversationId;
+  let running=['starting','running'].includes(usageResult.status);
+  const tick=async()=>{
+    if(!current())return;
+    try{
+      const r=await app.callServerTool({name:'panel_usage',arguments:{view,conversationId,scope:'activity'}},{timeout:10000});
+      if(!current())return;
+      const m=r?._meta?.snapshot;
+      if(r?.isError||typeof m?.active!=='boolean')throw Error();
+      if(m.uncertain||(!m.active&&(running||m.threads!==usageResult.threads||m.dispatchAt>usageResult.dispatchAt))){
+        const s=await app.callServerTool({name:'panel_usage',arguments:{view,conversationId,scope:'session'}},{timeout:25000});
+        if(!current())return;
+        if(!s?._meta?.snapshot?.gemini)throw Error();
+        usageResult=s._meta.snapshot;stopWatching();renderUsage();return;
+      }
+      running=m.active;
+      el('watch-info').textContent=(running?tr('Running or waiting for input','执行中或等待确认'):tr('Waiting for dispatch','等待派发'))+
+        tr(' · local checks every 12s',' · 每 12 秒检查本机状态');
+      watchTimer=setTimeout(tick,12000);
+    }catch{
+      if(current()){stopWatching();el('watch-info').textContent=tr('Reload conversations.','请重新载入会话。');renderUsage()}
+    }
+  };
+  tick();
+});
+for(const action of [...deliveryModes,'result'])el('delivery-'+action).addEventListener('click',async()=>{
+  const conversationId=currentItem()?.conversationId,view=usageView,serial=usageSerial,v=usageResult;
+  if(!clickKey||!conversationId||!v?.hybrid||deliveryBusy)return;
+  deliveryBusy=true;renderUsage();
+  const note=el('delivery-note');note.textContent=tr('Reading…','处理中…');
+  try{
+    const r=await app.callServerTool({name:'panel_delivery',arguments:{view,conversationId,clickKey,revision:v.revision,previous:v.delivery,action}},{timeout:25000});
+    if(serial!==usageSerial||conversationId!==currentItem()?.conversationId)return;
+    if(r?.isError||!r?._meta)throw Error();
+    if(action==='result'){
+      const report=r._meta.report;
+      note.textContent=new Date(report.at).toLocaleString()+'\n'+report.text+(report.truncated?'…':'');
+    }else{
+      usageResult.delivery=r._meta.delivery;
+      note.textContent=tr('Saved for the next assignment.','已保存，下次派发时使用。');
+    }
+  }catch{if(serial===usageSerial)note.textContent=tr('No result or stale view. Refresh.','暂无可读结果或视图已过期，请刷新。')}
+  finally{if(serial===usageSerial){deliveryBusy=false;renderUsage()}}
+});
 el('usage-refresh').addEventListener('click',refreshUsage);
 el('usage-period').addEventListener('change',renderUsage);
 function render() {

@@ -102,6 +102,9 @@ test('configured bridge and hook subprocess enforce native/hybrid and owned disp
   const authorized={...args,...eager.overwrite};
   const report=ok(await call('codex_run',authorized));
   assert.equal(report.status,'completed');
+  assert.equal(report.delivery,'economy');
+  assert.equal(report.recent_commands,undefined);
+  assert.ok(policy.read(A).lastDispatchAt>0);
   const tid=report.thread_id;
   assert.ok(reservations.owned(A,tid));
   denied(await call('codex_run',authorized));
@@ -116,9 +119,12 @@ test('configured bridge and hook subprocess enforce native/hybrid and owned disp
   assert.equal(status.decision,'allow');
   assert.equal(ok(await call('codex_status',status.overwrite.Arguments))[0].thread_id,tid);
   policy.setMode(A,'hybrid',policy.read(A).revision); invoke(A);
+  policy.mutate(A,s=>({...s,delivery:'standard'}));
   const follow=issue(A,'codex_run',{thread_id:tid,prompt:'echo follow',wait_seconds:2},true);
   assert.equal(follow.decision,'allow');
   const continued=ok(await call('codex_run',follow.overwrite.Arguments));
+  assert.ok(Array.isArray(continued.recent_commands));
+  policy.mutate(A,s=>({...s,delivery:'economy'}));
   assert.equal(continued.thread_id,tid);assert.equal(continued.status,'completed');
   assert.equal(reservations.read().active.length,0);
   assert.equal(reservations.read().owners.length,1);

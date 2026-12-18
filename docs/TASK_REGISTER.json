@@ -668,9 +668,19 @@
           "run": 50270549155,
           "result": "failure",
           "scope": "Windows Node 20 and 22 failed invalid path rejection. Align native canonicalization across all installer comparisons and test a nested alias. Recheck the full matrix."
+        },
+        {
+          "commit": "68783c01faf8c555898dbf2f1f475263eb4ff45d",
+          "run": 50270961612,
+          "result": "success",
+          "scope": "All 12 installer binding checks passed after native path alignment."
+        },
+        {
+          "result": "local",
+          "scope": "Preview.9 delivery fixtures cover bounded waits, report projection, delivery CAS, retry usage and explicit terminal result checks. No paid model runs in CI."
         }
       ],
-      "next": "Verify installer binding CI and host model discovery after a normal Windows launch. Check picker usage snapshots, both desktop entry points, cancellations and inline history separately. Further paid tests require scoped user authorization.",
+      "next": "Verify Preview.9 CI and managed Windows upgrade. Exercise direct panel delivery choices, local activity and result retrieval. Desktop planning test restricted to the authorized free Low profile. Verify long-run savings separately.",
       "remaining": [
         "User-side real Windows HWND visibility and screen bounds, native cancel/close/timeout, explicit sidebar cancel and retry, hidden-frame close/reopen and actual host cancellation forwarding; direct panel discovery, layout and language, exact session selection, model/mode save, native restoration without inference.",
         "The desktop calculation verifies delegation only. Real file access with command approvals, governed work, history delivery, remote SSH and external-writer/crash behavior remain unverified."

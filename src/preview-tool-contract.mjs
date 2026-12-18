@@ -16,6 +16,7 @@ export function previewToolConfig(name, config, z) {
   if (blocked.has(name)) return null;
   if (!Object.hasOwn(descriptions, name)) throw Error('Unexpected preview tool');
   const inputSchema = { ...config.inputSchema };
+  if(inputSchema.wait_seconds)inputSchema.wait_seconds=inputSchema.wait_seconds.describe('Omit for the session default. Wait at most 300 seconds. Background runs return immediately. A timeout never cancels execution.');
   if (name === 'codex_run') {
     // The raw guard rejects these fields even if SDK parsing strips them.
     delete inputSchema.model;

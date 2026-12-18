@@ -4,7 +4,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
-const version='0.3.0-preview.8';
+const version='0.3.0-preview.9';
 const [out,...extra]=process.argv.slice(2);
 if(!out||extra.length)throw Error('Usage: node scripts/build-preview.mjs NEW_BUNDLE_DIRECTORY');
 const dest=path.resolve(out);

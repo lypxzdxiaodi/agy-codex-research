@@ -55,6 +55,7 @@ function scan(file,st,budget,m,onRow){
 }
 function gemini(root,id,now){
   const m=meter(),seen=new Set();
+  m.coldToday={requests:0,input:0};
   let rejected=false;
   try{
     const {file,stat}=transcriptLocation(root,id);
@@ -62,8 +63,13 @@ function gemini(root,id,now){
       if(r.type==='GENERIC'&&typeof r.content==='string'&&r.content.includes('Codex session authorization unavailable.'))rejected=true;
       if(r.type!=='PLANNER_RESPONSE'||r.source!=='MODEL'||r.status!=='DONE'||!/^gemini[-.]/i.test(r.model))return;
       if(!valid(r.step_index)){m.partial=true;return}
-      if(seen.has(r.step_index))return;
-      seen.add(r.step_index);
+      // Antigravity can reuse step numbers after retrying a branch.
+      const key=JSON.stringify([r.step_index,r.created_at,r.model,r.input_tokens,r.cache_read_tokens??0,r.output_tokens]);
+      if(seen.has(key))return;
+      seen.add(key);
+      if(valid(r.input_tokens)&&valid(r.output_tokens)&&r.cache_read_tokens===0&&day(now)===day(Date.parse(r.created_at))){
+        m.coldToday.requests++;m.coldToday.input+=r.input_tokens;
+      }
       add(m,now,r.created_at,r.input_tokens,r.cache_read_tokens??0,r.output_tokens);
     });
   }catch{m.partial=true}
@@ -132,4 +138,38 @@ export function sessionUsage(policy,reservations,id,home,now=Date.now()){
     receipt?.consumed===false?(receipt.expires>now?'authorizing':g.rejected?'denied':'unconfirmed'):
     c.terminal??(owners.length?'owned':g.rejected?'denied':'none');
   return {at:now,gemini:g.m,codex:c.m,status,threads:owners.length};
+}
+
+// Separate, explicit direct-panel read. Never include result text in usage snapshots.
+export function latestReport(reservations,id,home){
+  const ledger=reservations.read();
+  if(ledger.active.some(a=>a.conversationId===id))throw Error('Task active');
+  const ids=new Set(ledger.owners.filter(o=>o.conversationId===id).map(o=>o.threadId));
+  if(!home||!path.isAbsolute(home)||!fs.lstatSync(home).isDirectory()||!ids.size||
+     [...ids].some(t=>!uuid.test(t)))throw Error('No trusted thread');
+  const files=ownedFiles(path.join(home,'sessions'),ids);
+  const budget={left:48*1024*1024},meter={partial:false};
+  let latest=null;
+  for(const thread of ids){
+    const file=files.get(thread);
+    if(!file)throw Error('Missing thread');
+    let verified=false;
+    scan(file,fs.lstatSync(file,{bigint:true}),budget,meter,r=>{
+      const p=r.payload;
+      if(r.type==='session_meta'){
+        if(p?.id!==thread)throw Error('Wrong thread');
+        verified=true;
+      }
+      if(r.type!=='event_msg'||!['task_started','task_complete','task_aborted'].includes(p?.type))return;
+      const at=Date.parse(r.timestamp);
+      if(!verified||!Number.isFinite(at))throw Error('Unverified event');
+      if(latest&&at<latest.at)return;
+      const text=p.type==='task_complete'&&typeof p.last_agent_message==='string'
+        ?Buffer.from(p.last_agent_message,'latin1').toString('utf8'):'';
+      latest={at,text:text.slice(0,3200),truncated:text.length>3200};
+    });
+    if(!verified||meter.partial)throw Error('Incomplete history');
+  }
+  if(!latest?.text||reservations.read().active.some(a=>a.conversationId===id))throw Error('No completed result');
+  return latest;
 }

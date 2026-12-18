@@ -5,7 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import {randomUUID} from 'node:crypto';
 import {SessionPolicy} from '../src/session-policy.mjs';
-import {sessionUsage} from '../src/session-usage.mjs';
+import {sessionUsage,latestReport} from '../src/session-usage.mjs';
 import {codexWindows,googleWindows,quotaReader,readCodexWindows} from '../src/usage-limits.mjs';
 
 const now=new Date(2026,2,11,12).getTime();
@@ -38,6 +38,28 @@ test('Gemini meter counts completed Gemini steps once, with cache separate, day/
   assert.doesNotMatch(JSON.stringify(data),/private|neon|thread_id/);
   fs.appendFileSync(f.file,row(step(6))+'{');
   assert.equal(f.read().gemini.session.requests,4);assert.ok(f.read().gemini.partial);
+});
+test('retries sharing a step number count once per response and expose cold inputs',t=>{
+  const f=fixture(t),a=step(10),b={...a,created_at:new Date(now+3000).toISOString(),cache_read_tokens:0};
+  fs.writeFileSync(f.file,[a,b,b].map(row).join(''));
+  const m=f.read().gemini;
+  assert.equal(m.session.requests,2);
+  assert.deepEqual(m.coldToday,{requests:1,input:15});
+});
+test('explicit latest result requires exact owner, terminal event, no active turn and intact logs',t=>{
+  const f=fixture(t),id=f.id,threadId=f.threadId;
+  const result=()=>latestReport({read:()=>f.state},id,f.root);
+  const meta=row({type:'session_meta',payload:{id:threadId}});
+  const event=row({timestamp:stamp(0),type:'event_msg',payload:{type:'task_complete',last_agent_message:'测试完成'}});
+  fs.writeFileSync(f.rollout(),meta+event);
+  assert.throws(result);
+  f.state.owners.push({conversationId:id,threadId});
+  assert.equal(result().text,'测试完成');
+  assert.doesNotMatch(JSON.stringify(f.read()),/测试完成/);
+  f.state.active.push({conversationId:id});assert.throws(result);f.state.active=[];
+  fs.appendFileSync(f.rollout(),row({timestamp:stamp(0),type:'event_msg',payload:{type:'task_started'}}));
+  assert.throws(result);
+  fs.writeFileSync(f.rollout(),meta.replace(threadId,randomUUID())+event);assert.throws(result);
 });
 test('Codex meter binds both the owned filename and payload, ignoring totals and duplicated records',t=>{
   const {id,threadId,rollout,read,state}=fixture(t);

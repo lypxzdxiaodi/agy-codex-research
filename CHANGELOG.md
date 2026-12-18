@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.3.0-preview.9
+
+Add per-conversation Standard, Economy and Background delivery, bounded waits and compact tool reports. Add local activity monitoring, explicit latest-result viewing and a cold-input advisory. Count distinct Gemini retries that reuse a step number. No automatic host wake-up or quota savings claim.
 
 The preview installer can bind a dedicated Windows Codex executable and data directory to both MCP services. Managed updates retain the local paths even when Antigravity starts without the launcher's environment.
 The installer resolves short Windows names and directory aliases consistently when checking for overlapping locations.

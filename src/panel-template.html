@@ -57,6 +57,15 @@ details{margin-top:8px}main>details{margin-top:0}summary,.muted{font-size:12px;o
 <div id="usage" hidden>
 <div class="head"><h2>Conversation usage</h2><button id="usage-refresh">Refresh usage</button></div>
 <p id="usage-status" role="status"></p>
+<div id="delivery-box" hidden>
+<div class="row switch" role="group" aria-label="Codex delivery">
+<button id="delivery-standard">Standard</button><button id="delivery-economy">Economy</button><button id="delivery-background">Background</button>
+</div>
+<p id="delivery-help" class="muted"></p>
+<div class="row"><button id="watch">Watch locally</button><button id="delivery-result">Last result</button></div>
+<p id="watch-info" role="status"></p><pre id="delivery-note" role="status"></pre>
+</div>
+<p id="cold-input" class="muted"></p>
 <select id="usage-period" aria-label="Usage period"><option value="session">Entire chat</option><option value="today">Today</option><option value="week">Last 7 days</option></select>
 <table><thead><tr><th>Tokens</th><th id="input-label">Input</th><th id="cache-label">Cached</th><th id="output-label">Output</th></tr></thead>
 <tbody><tr><th>Gemini</th><td id="g-in"></td><td id="g-cache"></td><td id="g-out"></td></tr>
