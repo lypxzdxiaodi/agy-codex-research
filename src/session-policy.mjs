@@ -76,7 +76,8 @@ export class SessionPolicy {
     return this.mutate(id, s => {
       if (!s.observed) throw Error('Conversation has not been observed by the host hook');
       if (s.revision !== expectedRevision) throw Error('Stale configuration; reload before changing mode');
-      return s.mode === mode ? s : { ...s, mode, revision: s.revision + 1, handoff:undefined };
+      return s.mode === mode ? s : { ...s, mode, revision: s.revision + 1, handoff:undefined,
+        ...(s.delivery==='auto'?{delivery:'economy',automation:undefined}:{}) };
     });
   }
   // Staged internal opt-in. Not exposed until the runtime governance gate
@@ -190,7 +191,7 @@ export class SessionPolicy {
           ? 'AGY Codex Research: collaboration ENABLED for this conversation. Gemini plans and analyzes; delegate code inspection, edits, execution and engineering review through guarded Codex MCP tools directly in this conversation. Task governance is independent and optional; do not activate it implicitly. Do not silently fall back to Gemini execution. Follow user authorization and preserve experiment data.'
           : 'AGY Codex Research: collaboration DISABLED for this conversation. Supersede earlier collaboration instructions; use normal native Gemini behavior. Do not launch new Codex tasks. Existing Codex work is not automatically stopped; avoid concurrent writes until it is reconciled.';
       }
-      if(message&&s.mode==='hybrid')message+=' '+plannerNote(delivery);
+      if(message&&s.mode==='hybrid')message+=' '+plannerNote(delivery,s.automation);
       if(message&&s.handoff?.revision===s.revision)
         message+=' A short locally approved history excerpt is queued for the next fresh ungoverned Codex run. Send only the task and essential constraints. Do not repeat the transcript.';
       return { ...s, appliedRevision: s.revision, appliedDelivery:s.mode==='hybrid'?delivery:undefined };

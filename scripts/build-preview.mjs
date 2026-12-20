@@ -4,7 +4,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
-const version='0.3.0-preview.9';
+const version='0.3.0-preview.10';
 const [out,...extra]=process.argv.slice(2);
 if(!out||extra.length)throw Error('Usage: node scripts/build-preview.mjs NEW_BUNDLE_DIRECTORY');
 const dest=path.resolve(out);
@@ -23,7 +23,7 @@ try{
   // Explicit runtime inventory. No upstream launcher, unguarded developer tests, checkout or credentials.
   for(const name of ['LICENSE','NOTICE','UPSTREAM-README.md','RESEARCH-LICENSE','RESEARCH-THIRD-PARTY.md',
     'RESEARCH-DEPENDENCIES.json','RESEARCH-BUILD.json','plugin.json','mcp_config.json','hooks.json',
-    'package.json','package-lock.json','server.mjs','lib','assets','rules','research-governance']){
+    'package.json','package-lock.json','server.mjs','lib','assets','rules','research-governance','sidecars']){
     fs.cpSync(path.join(assembly,name),path.join(plugin,name),{recursive:true,errorOnExist:true,force:false,
       filter:p=>{const s=fs.lstatSync(p);if(s.isSymbolicLink()||(!s.isDirectory()&&!s.isFile()))throw Error('Unexpected assembly entry');return true}});
   }

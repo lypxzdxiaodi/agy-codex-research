@@ -95,6 +95,25 @@ function ownedFiles(root,ids){
   visit(root,0);
   return found;
 }
+// Called only for an already claimed event. Never substitute a different or latest turn.
+export function exactResult(home,thread,turn){
+  if(!home||!path.isAbsolute(home)||!uuid.test(thread)||!uuid.test(turn)||
+     !fs.lstatSync(home).isDirectory())return null;
+  const file=ownedFiles(path.join(home,'sessions'),new Set([thread])).get(thread);
+  if(!file)return null;
+  let verified=false,result=null;
+  const state={partial:false};
+  scan(file,fs.lstatSync(file,{bigint:true}),{left:48*1024*1024},state,r=>{
+    const p=r.payload;
+    if(r.type==='session_meta'){
+      if(verified||p?.id!==thread)throw Error('Wrong session');
+      verified=true;
+    }
+    if(verified&&r.type==='event_msg'&&p?.type==='task_complete'&&p.turn_id===turn&&typeof p.last_agent_message==='string')
+      result=Buffer.from(p.last_agent_message,'latin1').toString('utf8');
+  });
+  return state.partial?null:result;
+}
 function codex(home,owners,now){
   const m=meter(),budget={left:48*1024*1024};
   let terminal=null,last=0;

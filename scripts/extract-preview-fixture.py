@@ -10,7 +10,7 @@ if len(sys.argv) not in (3, 4) or (len(sys.argv) == 4 and sys.argv[3] != "--base
     raise ValueError("Expected source, destination and optional --baseline")
 base, dest = map(pathlib.Path, sys.argv[1:3])
 baseline = len(sys.argv) == 4
-version = "0.3.0-preview.1" if baseline else "0.3.0-preview.9"
+version = "0.3.0-preview.1" if baseline else "0.3.0-preview.10"
 commit = "699e59d2ef5ed7d725543113daefa9ae81fc1003" if baseline else os.environ["GITHUB_SHA"]
 name = f"agy-codex-research-{version}.zip"
 expected = (base / "SHA256SUMS").read_text(encoding="utf-8").split()

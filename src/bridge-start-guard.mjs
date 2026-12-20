@@ -1,6 +1,7 @@
 // Staged integration for the pinned Bridge and MCP SDK. No model-facing API.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { deliveryHandler, deliveryOf } from './delivery.mjs';
+import { markBackground } from './auto-flow.mjs';
 import { isDeepStrictEqual } from 'node:util';
 import { governedScope } from './task-runtime.mjs';
 import { DispatchLifecycle } from './dispatch-lifecycle.mjs';
@@ -237,6 +238,14 @@ export class BridgeStartGuard {
         const result = await this.context.run({ ...ctx, start }, () => handler(start.governed
           ? { ...canonical, prompt: start.governed.prompt } : canonical, ...extra));
         if (!start.turnBound) fail();
+        if(reservation?.relayKey){
+          // Never turn a delivery bookkeeping failure into a second dispatch.
+          try{
+            const report=JSON.parse(result.content[0].text);
+            if(report.status==='inProgress'&&report.thread_id===start.threadId)
+              markBackground(this.lifecycle.reservations,a.conversationId,start.id);
+          }catch{console.error('[agy] Automatic handoff unavailable. Check local status.')}
+        }
         return result;
       } catch {
         this.uncertain(start.id);

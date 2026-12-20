@@ -5,7 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import {randomUUID} from 'node:crypto';
 import {SessionPolicy} from '../src/session-policy.mjs';
-import {sessionUsage,latestReport} from '../src/session-usage.mjs';
+import {sessionUsage,latestReport,exactResult} from '../src/session-usage.mjs';
 import {codexWindows,googleWindows,quotaReader,readCodexWindows} from '../src/usage-limits.mjs';
 
 const now=new Date(2026,2,11,12).getTime();
@@ -60,6 +60,13 @@ test('explicit latest result requires exact owner, terminal event, no active tur
   fs.appendFileSync(f.rollout(),row({timestamp:stamp(0),type:'event_msg',payload:{type:'task_started'}}));
   assert.throws(result);
   fs.writeFileSync(f.rollout(),meta.replace(threadId,randomUUID())+event);assert.throws(result);
+});
+test('automatic reports require an exact terminal turn, ignoring later turns',t=>{
+  const f=fixture(t),turn=randomUUID();
+  const event=(id,text)=>row({type:'event_msg',payload:{type:'task_complete',turn_id:id,last_agent_message:text}});
+  fs.writeFileSync(f.rollout(),row({type:'session_meta',payload:{id:f.threadId}})+event(turn,'验证')+event(randomUUID(),'other'));
+  assert.equal(exactResult(f.root,f.threadId,turn),'验证');
+  assert.equal(exactResult(f.root,f.threadId,randomUUID()),null);
 });
 test('Codex meter binds both the owned filename and payload, ignoring totals and duplicated records',t=>{
   const {id,threadId,rollout,read,state}=fixture(t);

@@ -1,5 +1,9 @@
 # Release gates / acceptance
 
+## Preview.10 automatic handoff
+
+On a disposable observed conversation, a Windows Antigravity 2.42 plugin sidecar sent one fixed agent notification. The existing Low planner replied without user input. This proves the host channel only. Verify a full completion-triggered return separately. No paid model runs in CI. Test opt-in, pause and resume, replay after restart, inline versus asynchronous completion, exact owned turn selection, workspace exclusion, stale revisions, budget and uncertainty. Check the staged sidecar and rollback paths. No new workspace grants or implicit task approvals.
+
 ## Preview.9 planner usage
 
 Verify a managed Windows upgrade retains dedicated paths. Check the three delivery settings on the selected hybrid conversation and rejection for other IDs, stale settings or missing direct access. Confirm the original prompt and authorization are preserved, pending decisions remain manual where required and a bounded wait leaves the writer running. Verify a 12-second activity check uses only local state and changing selection stops the watcher. Review the latest completed result through the explicit UI action. Verify retry accounting with repeated step numbers and separate timestamps. Any live planner test requires an authorized model and a disposable workspace. Measure actual savings separately, without extrapolating from fixtures.

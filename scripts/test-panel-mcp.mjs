@@ -154,6 +154,14 @@ test('assembled offline panel MCP tool/resource contract, local presenter fixtur
   const saved=await client.callTool({name:'panel_set_model',arguments:pair});
   assert.equal(saved.isError,undefined);
   assert.equal(saved.structuredContent.revision,2);
+  const auto=args=>client.callTool({name:'panel_delivery',arguments:{...saveDelivery,revision:2,previous:'background',action:'auto',settings:{wakes:1,stages:2,retries:0,chars:400,checkpoints:true},...args}});
+  assert.equal((await auto({})).isError,true);
+  fs.writeFileSync(path.join(policy.base,'relay-heartbeat'),String(Date.now()));
+  const flow=(await auto({}))._meta.flow;
+  assert.equal(flow.used,0);
+  assert.equal((await auto({action:'pause',previous:'auto',flowKey:randomUUID()})).isError,true);
+  assert.equal((await auto({action:'pause',previous:'auto',flowKey:flow.key}))._meta.flow.paused,true);
+  assert.equal((await auto({action:'economy',previous:'auto',flowKey:flow.key}))._meta.delivery,'economy');
   assert.deepEqual(saved.structuredContent.modelPreference,{model:pair.model,effort:pair.effort});
   assert.deepEqual(new SessionPolicy(policy.base).read(a).modelPreference,saved.structuredContent.modelPreference);
   assert.equal(policy.read(b).modelPreference,undefined);

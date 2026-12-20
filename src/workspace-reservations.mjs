@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { workspaceFor, workspacesConflict } from './canonical-workspace.mjs';
 import { Store } from './store.mjs';
+import { beginStage,finishStage } from './auto-flow.mjs';
 import { admitTask, checkpointTask, settleTask, recordTaskModelResponse, recordTaskReroute } from './task-runtime.mjs';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -114,6 +115,7 @@ export class WorkspaceReservations {
         const r = { id: randomUUID(), conversationId: p.id, revision, workspace, threadId, turnId: null, uncertain: false };
         if (p.governanceEnabled === true) r.task = admitTask(this.taskStore,r,taskSelection,sandbox,p.modelPreference??null);
         else if (taskSelection !== undefined) fail();
+        beginStage(s,p,r);
         s.active.push(r);
         return r;
       });
@@ -182,6 +184,7 @@ export class WorkspaceReservations {
       const r = this.active(s, id);
       if (r.turnId === null || r.threadId !== threadId || r.turnId !== turnId || !terminal.has(status)) fail();
       if (r.task) settleTask(this.taskStore,r,status);
+      finishStage(s,r,status);
       s.active = s.active.filter(x => x !== r);
       return r;
     });
@@ -201,6 +204,7 @@ export class WorkspaceReservations {
             active.processWitness?.exited !== true ||
             !isDeepStrictEqual({ ...owner, active }, snapshot)) fail();
         if (active.task) settleTask(this.taskStore,active,status);
+        finishStage(s,active,status);
         s.active = s.active.filter(r => r !== active);
         return active;
       });

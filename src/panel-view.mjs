@@ -3,7 +3,7 @@ import { PanelClientRequest } from './panel-client-request.mjs';
 import { validSessions, filteredSessions, validCatalog, applySelectedMutation } from './panel-selection.mjs';
 import { words } from './panel-words.mjs';
 import { CLIENT_MS } from './interaction-budget.mjs';
-const app = new App({ name: 'AGY Research Control', version: '0.3.0-preview.9' });
+const app = new App({ name: 'AGY Research Control', version: '0.3.0-preview.10' });
 const el = id => document.getElementById(id);
 const refresh = el('refresh'), select = el('sessions'), native = el('native'), hybrid = el('hybrid'), notice = el('notice'), details = el('details');
 const models = el('models'), catalog = el('catalog');
@@ -88,6 +88,9 @@ function showState(item){
 }
 function resetUsage(){
   stopWatching();deliveryBusy=false;
+  el('auto-config').open=false;el('flow-state').textContent='';
+  for(const [k,n] of Object.entries({wakes:8,stages:10,retries:3,chars:1500}))el('auto-'+k).value=String(n);
+  el('auto-checkpoints').checked=true;
   el('delivery-note').textContent=el('cold-input').textContent='';
   el('delivery-box').hidden=true;
   usageSerial++;usageResult=usageLimits=null;usageLoading=false;
@@ -210,6 +213,7 @@ function renderDelivery(v){
   el('delivery-box').hidden=!v?.hybrid;
   if(!v?.hybrid)return;
   const locked=busy||deliveryBusy||usageLoading;
+  renderFlow(v,locked);
   const labels=[tr('Standard','标准'),tr('Economy','节省额度'),tr('Background','Codex 主导')];
   for(const [i,mode] of deliveryModes.entries()){
     const b=el('delivery-'+mode);
@@ -224,6 +228,33 @@ function renderDelivery(v){
   el('delivery-result').textContent=tr('Last result','查看上次结果');
   el('delivery-result').disabled=locked||!clickKey||!v.threads;
   if(!clickKey)el('delivery-help').textContent+=tr(' Direct panel access required to change.',' 更改模式需要本机面板直连设置。');
+}
+function renderFlow(v,locked){
+  const f=v.flow;
+  el('auto-title').textContent=tr('Automatic collaboration','自动协作')+(f?' · '+(f.paused?tr('Paused','已暂停'):tr('Enabled','已开启')):'');
+  el('auto-explain').textContent=tr('Sends a short result to this conversation after each Codex stage. Uses planner quota. No new permissions.','每个 Codex 阶段结束后向本会话发送摘要，唤醒规划模型并消耗其额度。不会授予新权限。');
+  for(const [k,label] of Object.entries({wake:tr('Wake limit','唤醒上限'),stage:tr('Stage limit','阶段上限'),retry:tr('Failure retries','失败重试上限'),
+    char:tr('Report chars','摘要字符数'),checkpoint:tr('Group work by decision','合并执行步骤，仅在决策点返回')}))el(k+'-label').textContent=label;
+  for(const k of ['wakes','stages','retries','chars','checkpoints']){
+    const input=el('auto-'+k);input.disabled=!!f||locked;
+    if(f){if(k==='checkpoints')input.checked=f[k];else input.value=String(f[k])}
+  }
+  const enable=el('delivery-auto'),pause=el('auto-pause');
+  enable.disabled=locked||!clickKey||!!f||!v.online;
+  enable.textContent=f?tr('Automatic','自动协作'):v.online?tr('Enable & allow wake-ups','开启并允许唤醒'):tr('Relay offline · refresh','接续服务离线，请刷新');
+  pause.hidden=!f;pause.disabled=locked||!f||!clickKey||f.stale;
+  pause.textContent=f?.paused?tr('Resume','恢复接续'):tr('Pause','暂停接续');
+  const line=el('flow-state');
+  if(!f){line.textContent='';return}
+  const status={running:tr('Running','执行中'),queued:tr('Queued','等待唤醒'),sending:tr('Sending','正在通知'),sent:tr('Sent','已通知'),
+    uncertain:tr('Unknown · check manually','送达未确认，请人工核对'),expired:tr('Expired','通知过期'),unavailable:tr('Unavailable','需人工接续'),
+    interrupted:tr('Interrupted','已中断'),inline:tr('Inline','直接返回')};
+  line.textContent=[tr('Wake attempts ','唤醒尝试 ')+f.used+'/'+f.wakes+' · '+tr('Stages ','阶段 ')+f.history.length+'/'+f.stages,
+    ...f.history.slice(-5).map((h,i)=>'#'+(Math.max(0,f.history.length-5)+i+1)+' '+new Date(h.started).toLocaleTimeString()+' · '+(status[h.notice]??'—')+(h.status==='failed'?tr(' · failed',' · 执行失败'):'')),
+    !v.online?tr('Relay offline','后台接续离线'):'',
+    f.paused?tr('Paused. Active work continues.','接续已暂停，运行中的任务不会停止。'):'',
+    f.stale||f.blocked||['interrupted','unavailable','expired','uncertain'].includes(f.history.at(-1)?.notice)?
+      tr('Review before re-arming. Switch to Economy to close this plan.','请核对结果。切回节省额度可结束本计划，重新开启时重置预算。'):''].filter(Boolean).join('\n');
 }
 function stopWatching(){
   watchEpoch++;watching=false;
@@ -244,13 +275,17 @@ el('watch').addEventListener('click',()=>{
       if(!current())return;
       const m=r?._meta?.snapshot;
       if(r?.isError||typeof m?.active!=='boolean')throw Error();
-      if(m.uncertain||(!m.active&&(running||m.threads!==usageResult.threads||m.dispatchAt>usageResult.dispatchAt))){
+      if(m.flow&&usageResult.flow?.key===m.flow.key){
+        usageResult.flow=m.flow;usageResult.online=m.online;renderUsage();
+      }
+      const relaying=['queued','sending'].includes(m.flow?.history.at(-1)?.notice);
+      if(m.uncertain||(!m.active&&!relaying&&(running||m.threads!==usageResult.threads||m.dispatchAt>usageResult.dispatchAt))){
         const s=await app.callServerTool({name:'panel_usage',arguments:{view,conversationId,scope:'session'}},{timeout:25000});
         if(!current())return;
         if(!s?._meta?.snapshot?.gemini)throw Error();
         usageResult=s._meta.snapshot;stopWatching();renderUsage();return;
       }
-      running=m.active;
+      running=m.active||relaying;
       el('watch-info').textContent=(running?tr('Running or waiting for input','执行中或等待确认'):tr('Waiting for dispatch','等待派发'))+
         tr(' · local checks every 12s',' · 每 12 秒检查本机状态');
       watchTimer=setTimeout(tick,12000);
@@ -260,23 +295,25 @@ el('watch').addEventListener('click',()=>{
   };
   tick();
 });
-for(const action of [...deliveryModes,'result'])el('delivery-'+action).addEventListener('click',async()=>{
+for(const choice of [...deliveryModes,'result','auto','pause'])el(choice==='pause'?'auto-pause':'delivery-'+choice).addEventListener('click',async()=>{
   const conversationId=currentItem()?.conversationId,view=usageView,serial=usageSerial,v=usageResult;
   if(!clickKey||!conversationId||!v?.hybrid||deliveryBusy)return;
+  const action=choice==='pause'&&v.flow?.paused?'resume':choice;
+  const settings=action==='auto'?{...Object.fromEntries(['wakes','stages','retries','chars'].map(k=>[k,Number(el('auto-'+k).value)])),checkpoints:el('auto-checkpoints').checked}:undefined;
   deliveryBusy=true;renderUsage();
   const note=el('delivery-note');note.textContent=tr('Reading…','处理中…');
   try{
-    const r=await app.callServerTool({name:'panel_delivery',arguments:{view,conversationId,clickKey,revision:v.revision,previous:v.delivery,action}},{timeout:25000});
+    const r=await app.callServerTool({name:'panel_delivery',arguments:{view,conversationId,clickKey,revision:v.revision,previous:v.delivery,action,settings,flowKey:v.flow?.key}},{timeout:25000});
     if(serial!==usageSerial||conversationId!==currentItem()?.conversationId)return;
     if(r?.isError||!r?._meta)throw Error();
     if(action==='result'){
       const report=r._meta.report;
       note.textContent=new Date(report.at).toLocaleString()+'\n'+report.text+(report.truncated?'…':'');
     }else{
-      usageResult.delivery=r._meta.delivery;
+      usageResult.delivery=r._meta.delivery;usageResult.flow=r._meta.flow;
       note.textContent=tr('Saved for the next assignment.','已保存，下次派发时使用。');
     }
-  }catch{if(serial===usageSerial)note.textContent=tr('No result or stale view. Refresh.','暂无可读结果或视图已过期，请刷新。')}
+  }catch{if(serial===usageSerial)note.textContent=action==='auto'?tr('Check profile, limits and idle status. Governance must be off.','请检查模型、预算和空闲状态。任务治理开启时不可自动接续。'):tr('No result or stale view. Refresh.','暂无可读结果或视图已过期，请刷新。')}
   finally{if(serial===usageSerial){deliveryBusy=false;renderUsage()}}
 });
 el('usage-refresh').addEventListener('click',refreshUsage);

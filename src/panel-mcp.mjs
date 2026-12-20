@@ -10,6 +10,9 @@ import { randomUUID } from 'node:crypto';
 import { clickDecision } from './panel-clicks.mjs';
 import { conversationTitle } from './gemini-history.mjs';
 import { deliveryOf, deliveries, changeDelivery } from './delivery.mjs';
+import { flowView,pauseFlow } from './auto-flow.mjs';
+import fs from 'node:fs';
+import path from 'node:path';
 import { latestReport } from './session-usage.mjs';
 
 export const PANEL_URI = 'ui://agy-research/control.html';
@@ -43,6 +46,10 @@ export function createPanelServer({ policy, reservations, presenter, html, catal
   // A short-lived view grant is issued after a confirmed list request only.
   // It never authorizes model work, a mode change or an arbitrary thread.
   const views=new Map();
+  const online=()=>{
+    try{const age=Date.now()-Number(fs.readFileSync(path.join(policy.base,'relay-heartbeat'),'utf8'));return age>=0&&age<60000}
+    catch{return false}
+  };
   registerAppTool(server,'panel_usage',{
     description:'Read numeric token and account quota snapshots for one listed conversation only.',
     inputSchema:z.strictObject({view:z.string().uuid(),conversationId:z.string().uuid(),scope:z.enum(['session','limits','activity'])}),
@@ -56,10 +63,12 @@ export function createPanelServer({ policy, reservations, presenter, html, catal
         if(scope==='activity'){
           const ledger=reservations.read();
           const active=ledger.active.find(a=>a.conversationId===conversationId);
-          snapshot={active:!!active,uncertain:!!active?.uncertain,dispatchAt:dispatchAt(),threads:ledger.owners.filter(o=>o.conversationId===conversationId).length};
+          snapshot={active:!!active,uncertain:!!active?.uncertain,dispatchAt:dispatchAt(),threads:ledger.owners.filter(o=>o.conversationId===conversationId).length,
+            flow:flowView(ledger,policy.read(conversationId)),online:online()};
         }else if(scope==='session'){
           const s=policy.read(conversationId);
-          snapshot={...await usageReader(conversationId),dispatchAt:dispatchAt(),delivery:deliveryOf(s),revision:s.revision,hybrid:s.mode==='hybrid'};
+          snapshot={...await usageReader(conversationId),dispatchAt:dispatchAt(),delivery:deliveryOf(s),revision:s.revision,hybrid:s.mode==='hybrid',
+            flow:flowView(reservations.read(),s),online:online()};
         }else snapshot=await limits();
         if(grant.until>Date.now()&&views.get(view)===grant)
           return {...text('Usage updated.'),_meta:{snapshot}};
@@ -70,9 +79,11 @@ export function createPanelServer({ policy, reservations, presenter, html, catal
   registerAppTool(server,'panel_delivery',{
     description:'Change response preferences or explicitly view the latest local result for a listed collaboration.',
     inputSchema:z.strictObject({view:z.string().uuid(),conversationId:z.string().uuid(),clickKey:z.string().uuid(),
-      revision:z.number().int().nonnegative(),previous:z.enum(deliveries),action:z.enum(['result',...deliveries])}),
+      revision:z.number().int().nonnegative(),previous:z.enum(deliveries),action:z.enum(['result','pause','resume',...deliveries]),
+      flowKey:z.string().uuid().optional(),settings:z.strictObject({wakes:z.number().int(),stages:z.number().int(),
+        retries:z.number().int(),chars:z.number().int(),checkpoints:z.boolean()}).optional()}),
     _meta:{ui:{resourceUri:PANEL_URI,visibility:['app']}}
-  },async({view,conversationId,clickKey,revision,previous,action})=>{
+  },async({view,conversationId,clickKey,revision,previous,action,settings,flowKey})=>{
     const grant=views.get(view);
     try{
       if(!key||key!==clickKey||!grant||grant.until<=Date.now()||!grant.ids.has(conversationId))throw Error();
@@ -83,8 +94,12 @@ export function createPanelServer({ policy, reservations, presenter, html, catal
         if(grant.until<=Date.now())throw Error();
         return {...text('Local result available in panel.'),_meta:{report}};
       }
-      changeDelivery(policy,conversationId,revision,previous,action);
-      return {...text('Delivery preference saved.'),_meta:{delivery:action}};
+      if(action==='auto'&&(!online()||!settings||reservations.read().active.some(r=>r.conversationId===conversationId)))throw Error();
+      if(previous==='auto'&&s.automation?.key!==flowKey)throw Error();
+      const changed=['pause','resume'].includes(action)?
+        pauseFlow(policy,conversationId,revision,flowKey,action==='pause'):
+        changeDelivery(policy,conversationId,revision,previous,action,settings);
+      return {...text('Delivery preference saved.'),_meta:{delivery:deliveryOf(changed),flow:flowView(reservations.read(),changed)}};
     }catch{return {...text('Unavailable. Refresh the current conversation.'),isError:true}}
   });
   for (const [name,action] of [['panel_request_state', id=>interactions.status(id)],['panel_cancel_request',id=>interactions.cancel(id)]]) {

@@ -1,0 +1,9 @@
+{
+  "command": "node",
+  "args": [
+    "relay.mjs"
+  ],
+  "restart_policy": "on-failure",
+  "display_name": "Codex completion relay",
+  "description": "Deliver approved completion events to the originating conversation only."
+}

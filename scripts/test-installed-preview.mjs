@@ -67,14 +67,14 @@ try{
     const original=oldInstaller({action:'install',home,stateHome,taskHome,hostStopped:true,source:path.join(legacy,'plugin')});
     assert.equal(original.version,'0.3.0-preview.1');
     await verify(original.active);
-    const first=run('update',{source});assert.equal(first.version,'0.3.0-preview.9');assert.ok(first.backupId);
+    const first=run('update',{source});assert.equal(first.version,'0.3.0-preview.10');assert.ok(first.backupId);
     await verify(first.active);
     const rolled=run('rollback',{backupId:first.backupId});assert.equal(rolled.version,'0.3.0-preview.1');
     await verify(rolled.active);
     assert.equal(fs.readFileSync(sentinel,'utf8'),'preserve');assert.equal(fs.readFileSync(sessionSentinel,'utf8'),'preserve-session');
-    console.log('Byte-verified delivered preview.1 installed, updated to preview.9 and rolled back with state preserved.');
+    console.log('Byte-verified delivered preview.1 installed, updated to preview.10 and rolled back with state preserved.');
   }
-  const installed=run(baselineArg?'update':'install',{source});assert.equal(installed.version,'0.3.0-preview.9');
+  const installed=run(baselineArg?'update':'install',{source});assert.equal(installed.version,'0.3.0-preview.10');
   await verify(installed.active);
   const updated=run('update',{source});assert.ok(updated.backupId);
   const restored=run('rollback',{backupId:updated.backupId});assert.equal(restored.version,installed.version);

@@ -36,6 +36,7 @@ try {
  try {
   fs.cpSync(source,tmp,{recursive:true,filter:p=>!['.git','node_modules'].includes(path.basename(p))&&!/^\.env(?:$|\.)/.test(path.basename(p))});
   fs.cpSync(path.join(here,'src'),path.join(tmp,'research-governance'),{recursive:true});
+  fs.cpSync(path.join(here,'sidecars'),path.join(tmp,'sidecars'),{recursive:true});
   // Legacy developer-only MCP and CLI must not ship as host entrypoints.
   for(const p of ['server.mjs','cli.mjs'])fs.rmSync(path.join(tmp,'research-governance',p));
   // Remove only incompatible upstream host entrypoints from the staged output.

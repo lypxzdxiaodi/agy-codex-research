@@ -678,9 +678,19 @@
         {
           "result": "local",
           "scope": "Preview.9 delivery fixtures cover bounded waits, report projection, delivery CAS, retry usage and explicit terminal result checks. No paid model runs in CI."
+        },
+        {
+          "commit": "b4004ede8820b478cba1f97788c2d2bce6b60a78",
+          "run": 50286201673,
+          "result": "success",
+          "scope": "Preview.9 matrix passed. Separate Windows checks exercised real Economy and Background read-only delivery in a disposable chat."
+        },
+        {
+          "result": "local",
+          "scope": "Preview.10 opt-in relay. A temporary bundled Windows sidecar reached a pre-existing disposable conversation and received an idle planner response. Offline fixtures cover exact-event delivery, failure limits, pause and replay protection."
         }
       ],
-      "next": "Verify Preview.9 CI and managed Windows upgrade. Exercise direct panel delivery choices, local activity and result retrieval. Desktop planning test restricted to the authorized free Low profile. Verify long-run savings separately.",
+      "next": "Check Preview.10 matrix and managed Windows upgrade. Confirm same-chat completion delivery from an actual owned Codex turn with the authorized free Low planner, and test recovery without duplicate delivery. Long-run quota savings remain unmeasured.",
       "remaining": [
         "User-side real Windows HWND visibility and screen bounds, native cancel/close/timeout, explicit sidebar cancel and retry, hidden-frame close/reopen and actual host cancellation forwarding; direct panel discovery, layout and language, exact session selection, model/mode save, native restoration without inference.",
         "The desktop calculation verifies delegation only. Real file access with command approvals, governed work, history delivery, remote SSH and external-writer/crash behavior remain unverified."

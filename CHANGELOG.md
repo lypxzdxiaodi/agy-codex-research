@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0-preview.10
+
+Add optional automatic collaboration with same-conversation notifications, configurable stage and wake limits, bounded result excerpts, pause and resume, and a recent stage history. The existing three delivery choices remain available. No automatic activation or shell fallback.
+
 ## 0.3.0-preview.9
 
 Add per-conversation Standard, Economy and Background delivery, bounded waits and compact tool reports. Add local activity monitoring, explicit latest-result viewing and a cold-input advisory. Count distinct Gemini retries that reuse a step number. No automatic host wake-up or quota savings claim.
