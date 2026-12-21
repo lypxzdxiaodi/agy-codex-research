@@ -9,6 +9,8 @@ import { SessionPolicy } from '../src/session-policy.mjs';
 import { WorkspaceReservations } from '../src/workspace-reservations.mjs';
 import { DispatchLifecycle } from '../src/dispatch-lifecycle.mjs';
 import { StoredThreadRecovery } from '../src/stored-thread-recovery.mjs';
+import {RestartPanel,restartNote} from '../src/restart-state.mjs';
+import {randomUUID} from 'node:crypto';
 import { authorizeHook, authorizeBridgeRequest } from '../src/dispatch-boundary.mjs';
 const a = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', b = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 function setup(t) {
@@ -21,6 +23,60 @@ function setup(t) {
   return { p, cwd, sibling, r: new WorkspaceReservations(p) };
 }
 const input = (conversationId, cwd, revision = 1) => ({ conversationId, cwd, revision });
+
+test('restart with two dead processes, exact terminal, one-use panel decision and no duplicate wake',async t=>{
+  const {p,cwd,r}=setup(t);
+  // Stable unavailable IDs. Windows quickly reuses short-lived subprocess IDs during parallel tests.
+  const pair={bridge:2147483646,server:2147483647};
+  const id=r.reserve(input(a,cwd)).id;
+  r.bindThread(id,'thread');r.bindProcessGeneration(id,'thread',randomUUID(),pair);r.bindTurn(id,'thread','turn');
+  const key=randomUUID();
+  r.transaction(s=>{
+    s.active[0].relayKey=key;
+    s.relays={[a]:{key,steps:[{id,notice:'running',armed:true}]}};
+  });
+  p.mutate(a,s=>({...s,delivery:'auto',automation:{key}}));
+  let status='interrupted';
+  const check=new RestartPanel(p,r,async()=>({thread_id:'thread',turn_id:'turn',
+    agy_recovery_state:'exact_terminal_observed',agy_observed_terminal_status:status}));
+  const inspect=(ticket,valid=()=>true)=>check.check({view:'view',conversationId:a,ticket},valid);
+  assert.equal((await check.check({view:'b',conversationId:b},()=>true)).state,'other');
+  assert.match(restartNote(r.read(),p.read(a)).text,/reserved/);
+  const first=await inspect();assert.equal(first.state,'ready');
+  status='completed';await assert.rejects(inspect(first.ticket));await assert.rejects(inspect(first.ticket));
+  await assert.rejects(inspect((await inspect()).ticket,()=>false));
+  const stale=await inspect();p.setMode(a,'native',1);
+  await assert.rejects(inspect(stale.ticket));assert.equal(r.read().active.length,1);
+  status='interrupted';
+  const ticket=(await inspect()).ticket;
+  assert.equal((await inspect(ticket)).state,'settled');
+  assert.equal(r.read().relays[a].steps[0].notice,'uncertain');
+  assert.notEqual(p.read(a).delivery,'auto');
+  assert.match(restartNote(r.read(),p.read(a)).text,/cleared/);
+  await assert.rejects(inspect(ticket));
+  assert.equal(r.owned(a,'thread').active,null);
+  assert.ok(r.reserve(input(b,cwd)));
+});
+
+test('unbound, legacy and live process records never yield panel settlement capability',async t=>{
+  const {p,cwd,r}=setup(t);
+  const id=r.reserve(input(a,cwd)).id;
+  const panel=new RestartPanel(p,r,()=>assert.fail('No RPC'));
+  const read=()=>panel.check({conversationId:a,view:'v'},()=>true);
+  assert.deepEqual(await read(),{state:'unbound'});
+  r.bindThread(id,'thread');r.bindProcessGeneration(id,'thread',randomUUID());r.bindTurn(id,'thread','turn');
+  assert.deepEqual(await read(),{state:'legacy'});
+  r.transaction(s=>{s.active[0].offlineStop={reservation:id,thread:'thread',turn:'turn',
+    generation:s.active[0].processWitness.generation,conversation:b}});
+  assert.deepEqual(await read(),{state:'legacy'});
+  r.transaction(s=>{s.active[0].offlineStop.conversation=a});
+  const verified=new RestartPanel(p,r,async()=>({thread_id:'thread',turn_id:'turn',
+    agy_recovery_state:'exact_terminal_observed',agy_observed_terminal_status:'interrupted'}));
+  assert.equal((await verified.check({conversationId:a,view:'v'},()=>true)).state,'ready');
+  r.transaction(s=>{s.active[0].originProcesses={bridge:process.pid,server:1}});
+  assert.deepEqual(await read(),{state:'live'});
+  assert.equal(r.read().active.length,1);
+});
 
 test('reservation survives restart and mode changes; only matching terminal turn releases', t => {
   const { p, cwd, r } = setup(t), first = r.reserve(input(a, cwd));

@@ -14,6 +14,7 @@ import { flowView,pauseFlow } from './auto-flow.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { latestReport } from './session-usage.mjs';
+import { RestartPanel } from './restart-state.mjs';
 
 export const PANEL_URI = 'ui://agy-research/control.html';
 const empty = z.strictObject({});
@@ -46,6 +47,21 @@ export function createPanelServer({ policy, reservations, presenter, html, catal
   // A short-lived view grant is issued after a confirmed list request only.
   // It never authorizes model work, a mode change or an arbitrary thread.
   const views=new Map();
+  const restart=new RestartPanel(policy,reservations,statusReader);
+  registerAppTool(server,'panel_recovery',{
+    description:'Inspect a listed workspace. Only an explicit panel confirmation can settle a verified terminal turn.',
+    inputSchema:z.strictObject({view:z.string().uuid(),conversationId:z.string().uuid(),
+      ticket:z.string().uuid().optional(),clickKey:z.string().uuid().optional(),writersStopped:z.literal(true).optional()}),
+    _meta:{ui:{resourceUri:PANEL_URI,visibility:['app']}}
+  },async(args,extra)=>{
+    const {view,conversationId,ticket,clickKey,writersStopped}=args,grant=views.get(view);
+    const valid=()=>!!grant&&views.get(view)===grant&&grant.until>Date.now()&&grant.ids.has(conversationId);
+    try{
+      if(ticket?(!key||key!==clickKey||!writersStopped):(clickKey||writersStopped))throw Error();
+      const recovery=await restart.check(args,valid,extra.signal);
+      return {...text('Workspace checked.'),_meta:{recovery}};
+    }catch{return {...text('Refresh workspace status.'),isError:true}}
+  });
   const online=()=>{
     try{const age=Date.now()-Number(fs.readFileSync(path.join(policy.base,'relay-heartbeat'),'utf8'));return age>=0&&age<60000}
     catch{return false}

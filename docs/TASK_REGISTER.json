@@ -688,9 +688,19 @@
         {
           "result": "local",
           "scope": "Preview.10 opt-in relay. A temporary bundled Windows sidecar reached a pre-existing disposable conversation and received an idle planner response. Offline fixtures cover exact-event delivery, failure limits, pause and replay protection."
+        },
+        {
+          "commit": "ce6d440281dfcd0d11d09cec212c99b61bbc4bd9",
+          "run": 50618673171,
+          "result": "success",
+          "scope": "Preview.10 matrix passed. Windows disposable Low planner test observed two owned read-only turns with automatic continuation."
+        },
+        {
+          "result": "local",
+          "scope": "Preview.11 Windows restart diagnosis matched an interrupted latest turn to an outstanding reservation. Local governance tests passed 173 with 3 skips. Assembled panel MCP fixture passed with a POSIX-only skip. No remote job termination inferred."
         }
       ],
-      "next": "Check Preview.10 matrix and managed Windows upgrade. Confirm same-chat completion delivery from an actual owned Codex turn with the authorized free Low planner, and test recovery without duplicate delivery. Long-run quota savings remain unmeasured.",
+      "next": "Check Preview.11 CI and managed Windows upgrade. Validate restart recovery in the installed panel, including surviving writers, an interrupted stage and no duplicate notification. Long-run quota savings remain unmeasured.",
       "remaining": [
         "User-side real Windows HWND visibility and screen bounds, native cancel/close/timeout, explicit sidebar cancel and retry, hidden-frame close/reopen and actual host cancellation forwarding; direct panel discovery, layout and language, exact session selection, model/mode save, native restoration without inference.",
         "The desktop calculation verifies delegation only. Real file access with command approvals, governed work, history delivery, remote SSH and external-writer/crash behavior remain unverified."

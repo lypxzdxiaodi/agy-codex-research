@@ -31,7 +31,8 @@ export class AppServerExitWitness {
     }
     // Persist generation before sending the turn RPC, without guessing a PID
     // from history or looking up a process after restart.
-    this.reservations.bindProcessGeneration(reservationId, threadId, g.id);
+    this.reservations.bindProcessGeneration(reservationId, threadId, g.id,
+      { bridge: process.pid, server: proc.pid });
     g.entries.set(reservationId, threadId);
     this.bindings.set(reservationId, g);
   }

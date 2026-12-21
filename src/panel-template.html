@@ -55,6 +55,13 @@ details{margin-top:8px}main>details{margin-top:0}summary,.muted{font-size:12px;o
 <p id="session-state" role="status" hidden></p>
 <details><summary>Full conversation identity</summary><p id="details">No conversation selected.</p></details>
 <div id="usage" hidden>
+<aside id="workspace" style="background:var(--soft);padding:10px;border-radius:8px;margin-bottom:12px">
+<div class="head"><strong id="workspace-title"></strong><button id="diagnose"></button></div>
+<p id="diagnosis" role="status" style="white-space:pre-wrap"></p>
+<div id="release" hidden>
+<label><input id="stopped" type="checkbox" style="width:auto;min-height:0"> <span id="stopped-label"></span></label>
+<button id="settle" disabled></button>
+</div></aside>
 <div class="head"><h2>Conversation usage</h2><button id="usage-refresh">Refresh usage</button></div>
 <p id="usage-status" role="status"></p>
 <div id="delivery-box" hidden>

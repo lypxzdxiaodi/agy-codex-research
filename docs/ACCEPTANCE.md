@@ -1,5 +1,11 @@
 # Release gates / acceptance
 
+## Preview.11 restart recovery
+
+Windows diagnosis reproduced a persisted running reservation after a host restart. Read-only App Server queries showed an interrupted latest turn on the same owned thread and workspace. The old exit callback never recorded an exit. This observation does not establish external job termination.
+
+Offline tests cover missing and live origins, exact terminal rechecks, revocation, stale scope, rejection of forged or replayed panel requests, conflicting workspaces and no automatic wake after recovery. Verify the installed host independently. Start a disposable job, restart the host, check a second chat cannot claim it, confirm the exact output checkpoint and external writers, then clear once. Verify no wake or replay, preserved thread ownership and successful new dispatch on explicit request. Also exercise a surviving worker, lost notification, changed view and a remote writer. No paid model calls in CI.
+
 ## Preview.10 automatic handoff
 
 On a disposable observed conversation, a Windows Antigravity 2.42 plugin sidecar sent one fixed agent notification. The existing Low planner replied without user input. This proves the host channel only. Verify a full completion-triggered return separately. No paid model runs in CI. Test opt-in, pause and resume, replay after restart, inline versus asynchronous completion, exact owned turn selection, workspace exclusion, stale revisions, budget and uncertainty. Check the staged sidecar and rollback paths. No new workspace grants or implicit task approvals.

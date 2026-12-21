@@ -54,12 +54,12 @@ test('assembled offline panel MCP tool/resource contract, local presenter fixtur
   t.after(async()=>{ await client.close(); });
   await client.connect(transport);
   const tools = (await client.listTools()).tools;
-  assert.deepEqual(tools.map(x=>x.name).sort(), ['panel_accept_task','panel_approve_task','panel_archive_task','panel_cancel_orphan','panel_cancel_request','panel_delivery','panel_history','panel_link_task','panel_list','panel_models','panel_open','panel_plan_task','panel_prepare','panel_request_state','panel_revise_task','panel_set_governance','panel_set_mode','panel_set_model','panel_task_detail','panel_tasks','panel_thread_status','panel_usage']);
+  assert.deepEqual(tools.map(x=>x.name).sort(), ['panel_accept_task','panel_approve_task','panel_archive_task','panel_cancel_orphan','panel_cancel_request','panel_delivery','panel_history','panel_link_task','panel_list','panel_models','panel_open','panel_plan_task','panel_prepare','panel_recovery','panel_request_state','panel_revise_task','panel_set_governance','panel_set_mode','panel_set_model','panel_task_detail','panel_tasks','panel_thread_status','panel_usage']);
   const open=tools.find(x=>x.name==='panel_open');
   assert.equal(open._meta.ui.resourceUri,uri);
   assert.equal(open._meta['com.google.antigravity/ui'].entrypoints[0].type,'aux_pane');
   assert.equal(open._meta['com.google.antigravity/ui'].entrypoints[1].type,'global');
-  for(const name of ['panel_accept_task','panel_approve_task','panel_archive_task','panel_cancel_orphan','panel_cancel_request','panel_delivery','panel_history','panel_link_task','panel_list','panel_models','panel_plan_task','panel_prepare','panel_request_state','panel_revise_task','panel_set_governance','panel_set_mode','panel_set_model','panel_task_detail','panel_tasks','panel_thread_status','panel_usage']) assert.deepEqual(tools.find(x=>x.name===name)._meta.ui.visibility,['app']);
+  for(const name of ['panel_accept_task','panel_approve_task','panel_archive_task','panel_cancel_orphan','panel_cancel_request','panel_delivery','panel_history','panel_link_task','panel_list','panel_models','panel_plan_task','panel_prepare','panel_recovery','panel_request_state','panel_revise_task','panel_set_governance','panel_set_mode','panel_set_model','panel_task_detail','panel_tasks','panel_thread_status','panel_usage']) assert.deepEqual(tools.find(x=>x.name===name)._meta.ui.visibility,['app']);
   assert.ok((await client.listResources()).resources.some(x=>x.uri===uri));
   const resource = (await client.readResource({uri})).contents[0];
   assert.equal(resource.mimeType,'text/html;profile=mcp-app');
@@ -171,6 +171,22 @@ test('assembled offline panel MCP tool/resource contract, local presenter fixtur
   assert.equal(refreshed.structuredContent.conversations[1].modelPreference,null);
   assert.equal((await client.callTool({name:'panel_set_model',arguments:pair})).isError,true);
   const reservations = new WorkspaceReservations(policy);
+  const checkWorkspace=options=>client.callTool({name:'panel_recovery',arguments:{view:localView._meta.usageView,conversationId:a,...options}});
+  assert.equal((await checkWorkspace({}))._meta.recovery.state,'free');
+  assert.equal((await checkWorkspace({view:randomUUID()})).isError,true);
+  const interrupted=reservations.reserve({conversationId:a,revision:2,cwd});
+  const generation=randomUUID();
+  reservations.bindThread(interrupted.id,'previous');
+  reservations.bindProcessGeneration(interrupted.id,'previous',generation);
+  reservations.bindTurn(interrupted.id,'previous','fixture-turn');
+  reservations.recordProcessExit(interrupted.id,'previous',generation);
+  const {ticket}= (await checkWorkspace({}))._meta.recovery;
+  assert.ok(ticket);
+  for(const wrong of [{ticket,clickKey},{ticket,writersStopped:true},{ticket,writersStopped:true,clickKey:randomUUID()}])
+    assert.equal((await checkWorkspace(wrong)).isError,true);
+  const confirm={ticket,writersStopped:true,clickKey};
+  assert.equal((await checkWorkspace(confirm))._meta.recovery.state,'settled');
+  assert.equal((await checkWorkspace(confirm)).isError,true);
   const r = reservations.reserve({conversationId:a,revision:2,cwd});
   assert.equal(r.workspace.cwd,canonicalCwd);
   reservations.bindThread(r.id,'fixture-thread');

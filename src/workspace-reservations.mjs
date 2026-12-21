@@ -7,6 +7,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { workspaceFor, workspacesConflict } from './canonical-workspace.mjs';
 import { Store } from './store.mjs';
 import { beginStage,finishStage } from './auto-flow.mjs';
+import { detachedPair,verifiedOffline } from './restart-state.mjs';
 import { admitTask, checkpointTask, settleTask, recordTaskModelResponse, recordTaskReroute } from './task-runtime.mjs';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -154,12 +155,13 @@ export class WorkspaceReservations {
   }
   // Internal exact request-bound process identity. An exit event is only a
   // necessary condition for a future explicit recovery, not a settlement.
-  bindProcessGeneration(id, threadId, generation) {
+  bindProcessGeneration(id, threadId, generation, processes) {
     return this.transaction(s => {
       const r = this.active(s, id);
       if (r.threadId === null || r.threadId !== threadId || r.turnId !== null ||
           r.uncertain || Object.hasOwn(r, 'processWitness') || !uuid.test(generation ?? '')) fail();
       r.processWitness = { generation, exited: false };
+      if(processes)r.originProcesses={...processes};
       return r;
     });
   }
@@ -192,7 +194,7 @@ export class WorkspaceReservations {
   // Internal recovery coordinator only. Must be called after a trusted local
   // confirmation and fresh read-only terminal observation of this exact
   // snapshot. Both policy and reservation are checked under their locks.
-  settleRecovered({ conversationId, revision, snapshot, status }) {
+  settleRecovered({ conversationId, revision, snapshot, status, panel = false }) {
     if (!snapshot?.active || !terminal.has(status)) fail();
     let settled;
     this.policy.mutate(conversationId, p => {
@@ -200,14 +202,22 @@ export class WorkspaceReservations {
       settled = this.transaction(s => {
         const owner = s.owners.find(o => o.conversationId === p.id && o.threadId === snapshot.threadId);
         const active = s.active.find(r => r.threadId === snapshot.threadId);
-        if (!owner || !active || !active.uncertain || !active.turnId ||
-            active.processWitness?.exited !== true ||
+        const witnessed = active?.uncertain && active.processWitness?.exited === true;
+        if (!owner || !active || !active.turnId ||
+            !(witnessed || (panel && (detachedPair(active)||verifiedOffline(active)))) ||
             !isDeepStrictEqual({ ...owner, active }, snapshot)) fail();
         if (active.task) settleTask(this.taskStore,active,status);
-        finishStage(s,active,status);
+        // Reconciliation never generates a completion wake or repeats an old stage.
+        finishStage(s,{...active,uncertain:true},status);
+        s.lastRecovery??={};
+        s.lastRecovery[p.id]={id:active.id,thread:active.threadId,turn:active.turnId,status,at:Date.now()};
         s.active = s.active.filter(r => r !== active);
         return active;
       });
+      if(p.delivery==='auto'){
+        const {automation,...rest}=p;
+        return {...rest,delivery:'economy'};
+      }
       return p;
     });
     return settled;

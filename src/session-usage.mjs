@@ -145,7 +145,7 @@ function codex(home,owners,now){
       if(!seen.size)m.partial=true;
     }
   }catch{m.partial=true}
-  return {m,terminal};
+  return {m,terminal,last};
 }
 export function sessionUsage(policy,reservations,id,home,now=Date.now()){
   const s=policy.read(id),ledger=reservations.read();
@@ -153,7 +153,10 @@ export function sessionUsage(policy,reservations,id,home,now=Date.now()){
   const active=ledger.active.find(r=>r.conversationId===s.id);
   const g=gemini(policy.brain,s.id,now),c=codex(home,owners,now);
   const receipt=s.dispatchReceipts?.at(-1);
+  const recovery=ledger.lastRecovery?.[s.id];
+  const recovered=recovery&&recovery.at>(c.last??0)&&recovery.at>(s.lastDispatchAt??0);
   const status=active?.uncertain?'uncertain':active?.turnId?'running':active?'starting':
+    recovered?'reconciled':
     receipt?.consumed===false?(receipt.expires>now?'authorizing':g.rejected?'denied':'unconfirmed'):
     c.terminal??(owners.length?'owned':g.rejected?'denied':'none');
   return {at:now,gemini:g.m,codex:c.m,status,threads:owners.length};

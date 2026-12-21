@@ -169,7 +169,7 @@ export class SessionPolicy {
     });
     return note;
   }
-  invocation(id, cwd, transcriptPath) {
+  invocation(id, cwd, transcriptPath, restart) {
     let message = null;
     this.mutate(id, s => {
       const file=this.file(id)+'.pending';
@@ -192,6 +192,15 @@ export class SessionPolicy {
           : 'AGY Codex Research: collaboration DISABLED for this conversation. Supersede earlier collaboration instructions; use normal native Gemini behavior. Do not launch new Codex tasks. Existing Codex work is not automatically stopped; avoid concurrent writes until it is reconciled.';
       }
       if(message&&s.mode==='hybrid')message+=' '+plannerNote(delivery,s.automation);
+      if(restart&&s.mode==='hybrid'){
+        try{
+          const note=restart(s);
+          if(note&&s.restartNotice!==note.key){
+            message=((message??'')+' '+note.text).trim();
+            s={...s,restartNotice:note.key};
+          }
+        }catch{/* Diagnostic failure grants no new authority. */}
+      }
       if(message&&s.handoff?.revision===s.revision)
         message+=' A short locally approved history excerpt is queued for the next fresh ungoverned Codex run. Send only the task and essential constraints. Do not repeat the transcript.';
       return { ...s, appliedRevision: s.revision, appliedDelivery:s.mode==='hybrid'?delivery:undefined };

@@ -2,6 +2,7 @@
 // No resumption, model invocation, or history output. Settlement requires local confirmation.
 // Only trusted local code may inject a confirmation presenter.
 import { isDeepStrictEqual } from 'node:util';
+import { recoveryRoute } from './restart-state.mjs';
 const fail = () => { throw Error('Codex session authorization unavailable.'); };
 const terminal = new Set(['completed', 'failed', 'interrupted']);
 const runtime = new Set(['notLoaded', 'idle', 'active', 'systemError']);
@@ -97,6 +98,10 @@ export class StoredThreadRecovery {
     // Keep exclusion until a separate, explicitly scoped reconciliation step.
     const observed = report('exact_terminal_observed');
     observed.report.agy_observed_terminal_status = latest.status;
+    observed.report.agy_next_action = ({
+      live:'Original process may still be active. Do not retry, recover or poll. Check the workspace panel.',
+      legacy:'Legacy reservation without process records. Request offline verification. Do not retry or poll.'
+    })[recoveryRoute(active)] ?? 'Open the workspace panel to verify writers and settle. Do not retry, wait or poll.';
     return observed;
   }
 }

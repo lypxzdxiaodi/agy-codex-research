@@ -1,5 +1,13 @@
 # Conversation mode contract — development stage
 
+### Preview.11 collaboration and restart contract
+
+1. Plan in the selected conversation. Record the authorized goal, stop conditions and verification criteria. One Codex writer per overlapping workspace. Keep an owned thread ID and a durable checkpoint with outputs and remote job IDs. Never invent a new task on reconnect.
+2. Acknowledge one dispatch. For automatic delivery the planner yields on inProgress. Only a verified completion may trigger a bounded wake. An ambiguous send is never retried automatically. Check outputs before advancing. Pause limits future notifications only. Switch to Economy to close a stopped plan.
+3. On reconnect, read one owned status. The panel checks the selected workspace independently of usage and quota queries. A reservation alone means neither success nor a live process. Identity mismatch, missing turn, access failure, possible live owner or absent terminal evidence keeps exclusion. No retries through other tools.
+4. The panel-only recovery path below supersedes earlier preview guidance for unwitnessed restarts. Require either the recorded exit, both recorded origin processes absent, or an independently verified offline stop for an older isolated installation. For legacy maintenance stop the host, check the configured dedicated executable and bridge are absent, back up the ledger under the reservation lock and record the exact reservation, conversation, generation, thread and turn in offlineStop. No model tool can attest this. Do not invent an exit event, change the owner or delete lock files. A PID, elapsed time, history or a restarted runtime reporting interrupted is insufficient on its own.
+5. Check canonical workspace and exact latest owned terminal turn before issuing a 90-second ticket and again after explicit confirmation that local and remote writers stopped. Require the same view, panel key, policy revision and reservation snapshot. Record the outcome without resending a notification. Close automatic delivery and keep ownership. Reconcile prior output and job IDs before any new assignment. If the host died before turn binding, keep the workspace quarantined for offline review.
+
 ### Preview.8 dispatch and monitoring
 
 Antigravity can add a top-level toolSummary to eager tool arguments before dispatch. Both boundaries discard this display-only string before hashing and it never reaches the tool. Other raw arguments, trusted event identity, single use, expiry, revision and workspace admission remain mandatory. Enabling collaboration is a policy change. A confirmed dispatch needs its own owned thread and turn.

@@ -98,6 +98,7 @@ test('usage refresh follows exact selection and ignores late replies after a swi
  }]))});
  setResponder(async(name,args)=>{
    if(name==='panel_list')return {structuredContent:{selection:null,conversations:states},_meta:{usageView:randomUUID()}};
+   if(name==='panel_recovery')return {_meta:{recovery:{state:'free'}}};
    if(args.scope==='limits')return {_meta:{snapshot:{codex:{windows:[{minutes:10080,used:82}]}}}};
    if(args.conversationId===a.conversationId)return new Promise(resolve=>late=()=>resolve({_meta:{snapshot:make(999)}}));
    return {_meta:{snapshot:make(100+(count++))}};
@@ -107,6 +108,7 @@ test('usage refresh follows exact selection and ignores late replies after a swi
  e.sessions.value=b.conversationId;await e.sessions.fire('change');await tick();
  late();await tick();
  assert.equal(e['g-in'].textContent,'100');assert.equal(e['c-bar'].value,82);
+ assert.match(e.diagnosis.textContent,/没有冲突/);
  assert.match(e['usage-status'].textContent,/上次执行完成/);
  await e.refresh.fire('click');await tick();
  assert.equal(e.sessions.value,b.conversationId);

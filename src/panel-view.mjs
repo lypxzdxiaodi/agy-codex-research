@@ -3,7 +3,7 @@ import { PanelClientRequest } from './panel-client-request.mjs';
 import { validSessions, filteredSessions, validCatalog, applySelectedMutation } from './panel-selection.mjs';
 import { words } from './panel-words.mjs';
 import { CLIENT_MS } from './interaction-budget.mjs';
-const app = new App({ name: 'AGY Research Control', version: '0.3.0-preview.10' });
+const app = new App({ name: 'AGY Research Control', version: '0.3.0-preview.11' });
 const el = id => document.getElementById(id);
 const refresh = el('refresh'), select = el('sessions'), native = el('native'), hybrid = el('hybrid'), notice = el('notice'), details = el('details');
 const models = el('models'), catalog = el('catalog');
@@ -86,7 +86,53 @@ function showState(item){
   box.setAttribute('data-state',item.pending?'pending':item.mode);
   box.textContent=lines.filter(Boolean).join(' · ');
 }
+let health=null,checking=false;
+function drawWorkspace(){
+  el('workspace-title').textContent=tr('Workspace','工作区状态');
+  el('diagnose').textContent=tr('Check again','重新检查');
+  el('diagnose').disabled=busy||checking;
+  const r=health;
+  const status={completed:tr('Completed','已完成'),failed:tr('Failed','失败'),interrupted:tr('Interrupted','已中断')}[r?.status];
+  const lines={
+    free:tr('Available · no conflicting reservation','可用 · 没有冲突占用'),
+    other:tr('Another chat holds this workspace. Inspect its panel.','其他会话占用了此工作区，请切到对应会话检查。'),
+    live:tr('Original process may be running. Check progress before retrying.','原进程可能仍在运行，请查看进度，勿重复派发。'),
+    legacy:tr('Older task without process evidence. Verify offline before clearing.','旧版任务缺少进程记录，需离线核查。请勿删除锁文件。'),
+    unbound:tr('No bound turn. Verify offline.','派发时断开，缺少回合编号，需离线核查。'),
+    unverified:tr('No matching terminal evidence. Keep the reservation.','未找到同一回合的结束证据，保留占用。'),
+    ready:[status,tr('Old reservation · verify all writers','旧任务仍占用 · 请核实所有写入任务'),r?.cwd,r?.threadId,r?.turnId,
+      clickKey?tr('Clearing ends automatic delivery. No task will restart.','清理会结束自动接续，不会重跑任务。'):tr('Direct panel access required.','需开启面板直连。')].filter(Boolean).join('\n'),
+    settled:tr('Cleared. Verify previous outputs before continuing.','占用已清理，请先核对已有结果再继续。'),
+    error:tr('Unable to verify. Reload conversations and check again.','无法核实，请重新加载会话后检查。')
+  };
+  el('diagnosis').textContent=checking?tr('Checking…','正在核对…'):lines[r?.state]??'';
+  el('release').hidden=checking||!clickKey||!r?.ticket;
+  el('stopped-label').textContent=tr('I verified local and remote writers have stopped.','我已核实本地及远端写入任务均已停止');
+  el('settle').textContent=tr('Clear this reservation','清理本次占用');
+  el('settle').disabled=busy||checking||!r?.ticket||!el('stopped').checked;
+}
+async function diagnose(release=false){
+  const conversationId=currentItem()?.conversationId,view=usageView,serial=usageSerial;
+  if(checking||!view||!conversationId)return;
+  const args={view,conversationId};
+  if(release){
+    if(!health?.ticket||!clickKey||!el('stopped').checked)return;
+    Object.assign(args,{ticket:health.ticket,clickKey,writersStopped:true});
+  }
+  checking=true;health=null;el('stopped').checked=false;drawWorkspace();
+  try{
+    const r=await app.callServerTool({name:'panel_recovery',arguments:args},{timeout:30000});
+    if(serial!==usageSerial||conversationId!==currentItem()?.conversationId)return;
+    health=r?._meta?.recovery??{state:'error'};
+    if(health.state==='settled'){refreshUsage();return}
+  }catch{if(serial===usageSerial)health={state:'error'}}
+  finally{if(serial===usageSerial){checking=false;drawWorkspace()}}
+}
+el('diagnose').addEventListener('click',()=>diagnose());
+el('stopped').addEventListener('change',drawWorkspace);
+el('settle').addEventListener('click',()=>diagnose(true));
 function resetUsage(){
+  health=null;checking=false;el('stopped').checked=false;el('release').hidden=true;
   stopWatching();deliveryBusy=false;
   el('auto-config').open=false;el('flow-state').textContent='';
   for(const [k,n] of Object.entries({wakes:8,stages:10,retries:3,chars:1500}))el('auto-'+k).value=String(n);
@@ -111,7 +157,7 @@ function refreshUsage(){
   resetUsage();
   const conversationId=currentItem()?.conversationId,view=usageView,serial=usageSerial;
   if(!view||!conversationId)return;
-  usageLoading=true;renderUsage();
+  usageLoading=true;renderUsage();void diagnose();
   const current=()=>serial===usageSerial&&currentItem()?.conversationId===conversationId;
   const read=async scope=>{
     try{
@@ -168,6 +214,7 @@ function renderLimit(key,provider,name){
 function renderUsage(){
   if(!usageView||!currentItem()){el('usage').hidden=true;return}
   el('usage').hidden=false;el('usage-refresh').disabled=busy||usageLoading;
+  drawWorkspace();
   const chooser=el('usage-period');
   if(chooser.options)for(const [i,text] of [tr('Entire chat','本会话累计'),tr('Today','今天'),tr('Last 7 days','近 7 天')].entries())chooser.options[i].textContent=text;
   const period=chooser.value||'session';
@@ -175,8 +222,9 @@ function renderUsage(){
   const v=usageResult;
   renderDelivery(v);
   const states={none:tr('No recorded dispatch','暂无派发记录'),denied:tr('Authorization denied','授权失败'),
+    reconciled:tr('Cleared · check previous outputs','已清理占用 · 请先核对已有结果'),
     authorizing:tr('Authorizing','等待授权校验'),unconfirmed:tr('Dispatch not confirmed','派发未确认'),
-    starting:tr('Starting','正在启动'),running:tr('Running or awaiting input','执行中或等待确认'),completed:tr('Last turn completed','上次执行完成'),
+    starting:tr('Starting','正在启动'),running:tr('Reservation recorded','任务占用已登记'),completed:tr('Last turn completed','上次执行完成'),
     uncertain:tr('Check execution state','执行状态待核实'),aborted:tr('Last turn interrupted','上次执行已中断'),owned:tr('Linked thread','已关联线程')};
   el('usage-status').textContent=v?'Codex · '+(states[v.status]??'—')+' · '+v.threads+tr(' threads',' 个线程'):
     usageLoading?tr('Checking…','查询中…'):tr('Refresh conversation list','请重新载入会话列表');
@@ -283,7 +331,7 @@ el('watch').addEventListener('click',()=>{
         const s=await app.callServerTool({name:'panel_usage',arguments:{view,conversationId,scope:'session'}},{timeout:25000});
         if(!current())return;
         if(!s?._meta?.snapshot?.gemini)throw Error();
-        usageResult=s._meta.snapshot;stopWatching();renderUsage();return;
+        usageResult=s._meta.snapshot;stopWatching();renderUsage();void diagnose();return;
       }
       running=m.active||relaying;
       el('watch-info').textContent=(running?tr('Running or waiting for input','执行中或等待确认'):tr('Waiting for dispatch','等待派发'))+

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0-preview.11
+
+Add independent workspace diagnostics and explicit one-turn reconciliation in the conversation panel. Persist the originating process pair, check the exact latest turn twice, preserve ownership and suppress automatic replay. Guide the planner once on disconnect and recovery. Legacy tasks require separate offline verification.
+
 ## 0.3.0-preview.10
 
 Add optional automatic collaboration with same-conversation notifications, configurable stage and wake limits, bounded result excerpts, pause and resume, and a recent stage history. The existing three delivery choices remain available. No automatic activation or shell fallback.
